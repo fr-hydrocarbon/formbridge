@@ -55,6 +55,7 @@ Some details that matter:
 
 - **Free, with a stand-by for every job.** All four parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over. A question can also hang in Google's queue, so after 5 to 20 seconds of silence the next model is asked too, and the first complete answer counts ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
 - **The rules do not depend on the model.** They are ordinary code between the model and the form, so they came through unchanged when we moved from one AI provider to another.
+- **Ink lands where a person would write.** Models only know roughly where a place is on the page, and a stand-by model can be a whole line off. So the browser takes that place as a hint, finds the printed line or tick box in the picture, and writes along it, even if the photo is tilted ([`snap.ts`](lib/image/snap.ts)). This is plain image processing without AI, and it is [measured separately](#where-the-ink-lands).
 - **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
@@ -65,11 +66,22 @@ Some details that matter:
 **TODO: the final measurement is still open.** The real models have only run in development so far. `npm run eval` fills in this section.
 <!-- eval:end -->
 
-What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, how many crosses land inside the printed box and how many answers within 2 mm of their line, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
 
 Five made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic, English, French and Chinese. The agent was improved by watching the first three. The other two were written after that and were never used to improve it.
 
 The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. TODO: a person checks them against the pages.
+
+### Where the ink lands
+
+`npm run check:places` tests the line finder by itself, without AI. A fillable PDF stores the place of every field, so it brings the right answer along. The script takes five IRS forms with 17 pages, moves every place by a random amount, the way a model gets it wrong, and lets the finder look for the printed line or box. A cross counts if it is inside its box, an answer if both ends stand within 2 mm of the line. The finder was built with other forms. These five were opened for the first time when it was finished, on 23 December 2026:
+
+| Places moved by | Crosses before | after | Answers before | after |
+| --- | --- | --- | --- | --- |
+| up to 2 mm (15 pixels) | 891 of 918 | **918 of 918** | 1,911 of 1,968 | **1,942 of 1,968** |
+| up to 4 mm (30 pixels) | 452 of 918 | **851 of 918** | 1,022 of 1,968 | **1,683 of 1,968** |
+
+It can also do harm: of 656 places that were exactly right, it moved 6 to a wrong line.
 
 ## What the first real runs changed
 
@@ -85,6 +97,8 @@ We built the app against a script that plays the AI. Real models then made mista
 | It tried to write down an employer and an address that nobody had mentioned | Nothing. The rule about quotes had already refused both |
 | It read the Arabic number ٩٠٠ ٥٥ ٠١٢٣ from the wrong end | Nothing. The digits did not match the quote, so the app had already refused |
 | It made up to ten calls for a single answer | The app decides which tools may be used at each step. Most turns are now two calls |
+| In a run on a phone, a stand-by model had read the page. Its places were up to 8 mm off, so answers were printed over the labels and crosses next to their boxes | The browser now finds the line or box itself. With that model's own readings of three pages, crosses inside their box went from 26 to 34 of 34, and answers on their line from 37 to 52 of 52 |
+| It left "una vez al día" in Spanish on an English form, because it had changed the sentence a little and the check looked for the exact words | The check now compares single words |
 
 ## Run it
 
@@ -110,6 +124,7 @@ To put it online, import the repository into [Vercel](https://vercel.com/new) an
 npm test                # unit tests: rules, schemas, PDF filling, API routes
 npm run build
 npm run check:bundle    # no key, SDK or prompt in the files a browser downloads
+npm run check:places    # do crosses and answers land right on forms it has never seen? No key needed
 npm run e2e             # whole journeys in Chrome, with a script playing the AI
 npm run eval            # measures the real models. Needs a key and uses free requests
 ```
@@ -144,7 +159,7 @@ ID-like numbers are masked on screen until you ask to see them.
 - On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
 - The explanations and questions in languages other than English have not been checked by native speakers.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
-- If the place for an answer cannot be found, the answer goes on the answer sheet for you to copy by hand.
+- If the first reader gives no place for an answer, it goes on the answer sheet for you to copy by hand. An answer can also end up on the wrong line, so look at the printed page before you sign.
 - It needs an internet connection, and a dense page takes a while to read.
 
 ## Built with

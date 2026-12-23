@@ -32,6 +32,8 @@ Four AI components, each with its own job, and code that does not take their wor
 - **Interview agent, Gemini 3.1 Flash-Lite with tool use.** Asks for what is missing in the person's language. It can write on the form only through a tool, and the tool rejects any answer that is not backed by a quote from the person's own messages. It cannot skip a question it never asked, and it cannot use a date like 3/4/1988 until the person says which month they mean. The app decides at each step which tools it may use.
 - **Explainer, Gemini 3.1 Flash-Lite.** One or two sentences for every question, in English and one of 14 other languages, in parallel calls, with a reading-grade check.
 
+And one part without AI: a **line finder**. Models only know roughly where a place is on the page. So image processing in the browser finds the printed line or tick box near that place and writes along it, even on a tilted photo. We tested it on 17 pages of IRS forms that it had never seen, with every place moved by up to 4 mm. Crosses inside their box went from 452 to 851 of 918, and answers on their line from 1,022 to 1,683 of 1,968.
+
 Signatures, consent boxes, passwords, one-time codes and gift card numbers are blocked in code, whatever a form or a model says. Text on a form is always treated as data. One of our test forms is a scam that tries to give the AI orders, and the app shows that text to the person.
 
 Everything runs on free models. Each job has a stand-by model that takes over when the first choice is busy, stuck or used up for the day, and the two readers never share a model.
@@ -61,12 +63,13 @@ For the person: they understand what they are agreeing to before they sign, and 
 
 ## What we built during the hackathon
 
-Everything in the repository, from an empty folder: the four AI components and their checks, the interface in English and Spanish, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
+Everything in the repository, from an empty folder: the four AI components and their checks, the line finder, the interface in English and Spanish, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
 
 ## What was hard
 
 - **Zero budget.** We had built for a paid AI first and had to move to free models. That went quickly, because the rules about quotes, dates and signatures are ordinary code and not requests to a model. The free plan did bring limits of its own, on requests, on privacy and on countries, and the app now handles all three openly.
 - **Real models are not like a script.** With a script playing the AI, everything worked. In its first real interviews the agent opened with a question that was already answered, skipped one it had never asked, and tried to write down an employer nobody had mentioned. We stopped asking the model to behave and moved these rules into code. The README lists what went wrong and what we did about it.
+- **Ink has to land on the line.** In our first run on a phone, a stand-by model had read the page, and answers were printed over the labels. A better prompt does not fix that. Looking for the printed line in the picture does.
 - **A checker that agrees with everything looks the same as a perfect one.** That is why we plant decoys and mistakes, and why the second reader never sees the first one's answers.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
 

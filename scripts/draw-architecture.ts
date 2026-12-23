@@ -92,7 +92,7 @@ arrow("server", "gemini", y + 60, "picture");
 arrow("gemini", "server", y + 116, "fields", { back: true });
 
 y = ROWS.review;
-sheet("device", y, 180, "2  Review", "Every question with its confidence. Where the readers disagree, both readings are shown side by side and the person decides.");
+sheet("device", y, 180, "2  Review", "Every question with its confidence. Where the readers disagree, both readings are shown side by side and the person decides. The exact line or tick box for each answer is found here, in the picture, without AI.");
 sheet("server", y, 180, "Compare two readings", "The code compares them: wording, handwriting, choices, who fills it in. One or two made-up questions are hidden in the list. If the second reader accepts one, its approvals on that page do not count.", { tag: "/api/verify" });
 sheet("gemini", y, 180, "Second reader", "A different model. It gets the questions but not the first reader’s answers, so it has to look for itself.", { tag: `${firstChoice("second_reader")} · reads it again` });
 arrow("server", "gemini", y + 60, "picture +\nquestions");
