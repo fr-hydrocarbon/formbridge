@@ -91,35 +91,36 @@ const LABEL_FLOOR = 0.6;
 type Found = Pick<FormField, "id" | "page" | "label" | "options" | "box">;
 
 /**
- * Pairs each real field with at most one found field. The label has to match. The place on
- * the page only decides between fields with the same label, such as two "Phone number"s.
+ * Pairs each real field with at most one found field. The wording decides. The place on the
+ * page only decides between fields with the same wording, such as two "Phone number"s.
  */
 export function pairFields<F extends Found>(truth: readonly TruthField[], found: readonly F[]): Map<string, F> {
-  const candidates: { truth: TruthField; field: F; score: number }[] = [];
-  for (const t of truth) {
-    for (const f of found) {
-      if (t.page !== f.page) continue;
-      // The W-4 prints no label for its filing status, only the three choices. Many questions share
-      // "Yes" and "No", so the same choices count for less than the same wording.
-      const sameOptions = t.options.length > 0 ? sharedOptions(t, f) * 0.7 : 0;
-      // "Phone number" against "Emergency contact: Phone number": fine, if it is in the right place.
-      const partInPlace = f.box && t.box && lands(f.box, t.box) && isPartOf(t.label, f.label) ? 0.75 : 0;
-      const label = Math.max(similarity(t.label, f.label), sameOptions, partInPlace);
-      if (label < LABEL_FLOOR) continue;
-      candidates.push({ truth: t, field: f, score: label + 0.5 * nearness(t.box, f.box) });
-    }
-  }
-  candidates.sort((a, b) => b.score - a.score);
   const pairs = new Map<string, F>();
   const used = new Set<string>();
-  for (const { truth: t, field } of candidates) {
-    if (pairs.has(t.id) || used.has(field.id)) continue;
-    pairs.set(t.id, field);
-    used.add(field.id);
-  }
+  const pairBy = (likeness: (t: TruthField, f: F) => number) => {
+    const candidates: { truth: TruthField; field: F; score: number }[] = [];
+    for (const t of truth) {
+      for (const f of found) {
+        if (t.page !== f.page || pairs.has(t.id) || used.has(f.id)) continue;
+        const like = likeness(t, f);
+        if (like >= LABEL_FLOOR) candidates.push({ truth: t, field: f, score: like + 0.1 * nearness(t.box, f.box) });
+      }
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    for (const { truth: t, field } of candidates) {
+      if (pairs.has(t.id) || used.has(field.id)) continue;
+      pairs.set(t.id, field);
+      used.add(field.id);
+    }
+  };
+  // "Phone number" against "Emergency contact: Phone number": fine, if it is in the right place.
+  const partInPlace = (t: TruthField, f: F) => (f.box && t.box && lands(f.box, t.box) && isPartOf(t.label, f.label) ? 0.75 : 0);
+  pairBy((t, f) => Math.max(similarity(t.label, f.label), partInPlace(t, f)));
+  // The W-4 prints no label for its filing status, only the three choices. This comes last,
+  // because many questions share "Yes" and "No".
+  pairBy((t, f) => (t.options.length > 0 ? sharedOptions(t, f) : 0));
   return pairs;
 }
-
 function nearness(a: Box | null, b: Box | null): number {
   if (!a || !b) return 0;
   const gap = Math.hypot((a.x1 + a.x2 - b.x1 - b.x2) / 2, (a.y1 + a.y2 - b.y1 - b.y2) / 2);

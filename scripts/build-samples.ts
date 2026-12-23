@@ -88,9 +88,21 @@ async function measure(page: Page, fields: TruthField[], frame: string): Promise
 }
 
 /**
- * Paper grain and sensor noise, so nothing is as clean as a screenshot. The same every time:
- * stored answers are found by a hash of the picture, so a rebuild must not change a byte.
+ * Stored answers are found by a hash of the picture, so a rebuild must not change a file for nothing.
+ * Chrome does not draw every pixel the same each time: up to 15 of 255 steps of brightness were seen.
+ * If nothing differs by more than that and a bit, the old file stays. Delete it to force a new one.
  */
+async function savePicture(file: string, bytes: Buffer): Promise<void> {
+  const target = path.join(forms, file);
+  if (existsSync(target)) {
+    const [old, now] = await Promise.all([readFileSync(target), bytes].map((p) => sharp(p).greyscale().raw().toBuffer({ resolveWithObject: true })));
+    const sameSize = old!.info.width === now!.info.width && old!.info.height === now!.info.height;
+    if (sameSize && old!.data.every((value, i) => Math.abs(value - now!.data[i]!) <= 24)) return;
+  }
+  writeFileSync(target, bytes);
+}
+
+/** Paper grain and sensor noise, so nothing is as clean as a screenshot. The grain is the same every time. */
 async function withNoise(png: Buffer, sigma: number, quality: number): Promise<Buffer> {
   const { width, height } = await sharp(png).metadata();
   const grain = Buffer.alloc(width! * height!);
@@ -112,8 +124,8 @@ async function shoot(browser: Browser, form: MadeForm, viewport: { width: number
   const page = await context.newPage();
   await page.setContent(html(form, body, css));
   await page.evaluate(() => document.fonts.ready);
-  const fields = await measure(page, form.fields, "body");
   const png = await page.screenshot({ type: "png" });
+  const fields = await measure(page, form.fields, "body");
   await context.close();
   return { png, fields };
 }
@@ -124,7 +136,7 @@ async function cleanScan(browser: Browser, form: MadeForm, kind: Label["kind"]) 
   const css = `body{width:${PAGE.width}px;height:${PAGE.height}px;background:#f4f3ef;overflow:hidden}.page{transform:rotate(.35deg);background:#fdfdfb}`;
   const { png, fields } = await shoot(browser, form, PAGE, page1(form), css);
   const file = `${form.id}.jpg`;
-  writeFileSync(path.join(forms, file), await withNoise(png, 9, 86));
+  await savePicture(file, await withNoise(png, 9, 86));
   register(form, file, kind, "made", null, fields, 1);
 }
 
@@ -143,7 +155,7 @@ async function phonePhoto(browser: Browser, form: MadeForm, look: { css: string;
     fields = fields.map((f) => ({ ...f, box: turn(f.box), ...(f.line ? { line: turnLine(f.line) } : {}), option_boxes: f.option_boxes.map(turn) }));
   }
   const file = `${form.id}-photo.jpg`;
-  writeFileSync(path.join(forms, file), await withNoise(png, 13, 80));
+  await savePicture(file, await withNoise(png, 13, 80));
   register(form, file, "phone_photo", "made", null, fields, 1);
 }
 
@@ -151,8 +163,8 @@ async function printedPdf(browser: Browser, form: MadeForm) {
   const context = await browser.newContext({ viewport: PAGE });
   const page = await context.newPage();
   await page.setContent(html(form, form.pages.map((p) => `<div class="page">${p}</div>`).join(""), ".page{break-after:page}"));
-  const fields = await measure(page, form.fields, ".page");
   const pdf = await withoutClock(await page.pdf({ width: `${PAGE.width}px`, height: `${PAGE.height}px`, printBackground: true }));
+  const fields = await measure(page, form.fields, ".page");
   await context.close();
   writeFileSync(path.join(forms, `${form.id}.pdf`), pdf);
   await drawPages(form.id, pdf);
@@ -244,7 +256,7 @@ try {
 
   const english = medicareEnglish();
   const [page2] = await pdfToPages(new Uint8Array(await download("https://www.cms.gov/medicare/cms-forms/cms-forms/downloads/cms-l564e.pdf", "cms-l564e.pdf")), [2]);
-  writeFileSync(path.join(forms, `${english.id}.jpg`), await withNoise(Buffer.from(page2!.bytes), 9, 86));
+  await savePicture(`${english.id}.jpg`, await withNoise(Buffer.from(page2!.bytes), 9, 86));
   register(english, `${english.id}.jpg`, "clean_scan", "real", english.source, english.fields, 1);
 
   const spanish = medicareSpanish();
