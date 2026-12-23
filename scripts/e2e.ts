@@ -1,0 +1,452 @@
+/**
+ * Runs the whole app in a real browser, from choosing a language to the downloaded PDF.
+ *
+ *   npm run build && npm run e2e            Claude is played by a script. Free. Proves the plumbing.
+ *   npm run build && npm run e2e -- --real  Uses the key in .env.local. COSTS MONEY (about US$ 3).
+ *
+ * Needs Google Chrome. Pictures and PDFs go to .cache/e2e, or to docs/screenshots with --real.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { chromium, type Browser, type Page } from "playwright-core";
+import type { Box } from "@/lib/form/schema";
+import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
+import { errorText, translator } from "@/lib/i18n/strings";
+import type { ErrorCode } from "@/lib/errors";
+import { startFakeClaude, type FakeReply } from "../tests/helpers/fake-claude";
+import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
+import { MARIA, PEOPLE, sayingFor, YOUSSEF, type Person } from "./lib/people";
+import { similarity } from "./lib/scoring";
+import { createStandIn } from "./lib/stand-in";
+
+const real = process.argv.includes("--real");
+const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const root = path.resolve(import.meta.dirname, "..");
+const out = path.join(root, real ? "docs/screenshots" : ".cache/e2e");
+const PORT = 3217;
+const site = `http://127.0.0.1:${PORT}`;
+const patience = real ? 280_000 : 20_000;
+const labels = new Map(loadLabels().map((l) => [l.id, l]));
+const axe = readFileSync(path.join(root, "node_modules/axe-core/axe.min.js"), "utf8");
+mkdirSync(out, { recursive: true });
+
+if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run build first");
+
+// ---------------------------------------------------------------------------
+// The site, and whoever plays Claude
+// ---------------------------------------------------------------------------
+
+const standIn = await createStandIn({ paceMs: 20 });
+const claude = real ? null : await startFakeClaude(standIn.respond);
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
+  cwd: root,
+  stdio: ["ignore", "pipe", "pipe"],
+  env: {
+    ...process.env,
+    MAX_MODEL_CALLS_PER_DAY: "5000",
+    ...(claude ? { ANTHROPIC_BASE_URL: claude.url, ANTHROPIC_API_KEY: "test-key-not-real" } : { FORMBRIDGE_DEV_CACHE: "1" }),
+  },
+});
+const serverLog: string[] = [];
+server.stdout.on("data", (d: Buffer) => serverLog.push(d.toString()));
+server.stderr.on("data", (d: Buffer) => serverLog.push(d.toString()));
+
+async function siteIsUp() {
+  for (let i = 0; i < 120; i++) {
+    const answer = await fetch(`${site}/api/status`).catch(() => null);
+    if (answer?.ok) return;
+    if (server.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`The site did not start:\n${serverLog.join("")}`);
+}
+
+// ---------------------------------------------------------------------------
+// One person using the app
+// ---------------------------------------------------------------------------
+
+type Failure = { run: string; what: string };
+const failures: Failure[] = [];
+const accessibility = new Map<string, Set<string>>();
+let visitor = 0;
+/** The last page of each run, so a failure can be photographed. */
+const open = new Map<string, Page>();
+
+class Visit {
+  private constructor(
+    readonly name: string,
+    readonly page: Page,
+    readonly language: LanguageCode,
+  ) {}
+
+  static async start(browser: Browser, name: string, language: LanguageCode, phone = false): Promise<Visit> {
+    const context = await browser.newContext({
+      viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
+      deviceScaleFactor: phone ? 3 : 1.5,
+      hasTouch: phone,
+      isMobile: phone,
+      acceptDownloads: true,
+      // Each visitor gets an address of their own, as real ones would.
+      extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${++visitor}` },
+    });
+    const page = await context.newPage();
+    open.set(name, page);
+    page.setDefaultTimeout(patience);
+    page.on("pageerror", (error) => failures.push({ run: name, what: `page error: ${error.message}` }));
+    page.on("console", (message) => {
+      if (message.type() === "error") failures.push({ run: name, what: `console: ${message.text().slice(0, 300)}` });
+    });
+    page.on("dialog", (dialog) => void dialog.accept());
+    const visit = new Visit(name, page, language);
+    await page.goto(site);
+    return visit;
+  }
+
+  t = (...args: Parameters<ReturnType<typeof translator>>) => translator(this.language)(...args);
+  button = (key: Parameters<ReturnType<typeof translator>>[0]) => this.page.getByRole("button", { name: this.t(key), exact: true });
+
+  check(condition: unknown, what: string) {
+    if (!condition) failures.push({ run: this.name, what });
+  }
+
+  async shot(name: string, fullPage = false) {
+    await this.page.evaluate(() => document.fonts.ready);
+    await this.page.waitForTimeout(700); // Let the ink finish drawing.
+    await this.page.screenshot({ path: path.join(out, `${name}.png`), fullPage });
+  }
+
+  /** Rules that decide whether people with poor sight or a screen reader can use this screen. */
+  async accessible(screen: string) {
+    await this.page.evaluate(axe);
+    const found = await this.page.evaluate(async () => {
+      const { violations } = await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[]; failureSummary: string }[] }[] }> } }).axe.run({
+        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      });
+      return violations.map((v) => `${v.impact} ${v.id}: ${v.nodes[0]!.target.join(" ")} | ${v.nodes[0]!.failureSummary.replace(/\s+/g, " ").slice(0, 220)}`);
+    });
+    const banner = await this.page.locator(".banner").innerText();
+    this.check(banner.includes("This is not legal, medical, or immigration advice."), `no banner on ${screen}`);
+    accessibility.set(screen, new Set([...(accessibility.get(screen) ?? []), ...found]));
+  }
+
+  async chooseLanguage() {
+    await this.page.getByRole("button", { name: LANGUAGES[this.language].native, exact: true }).click();
+    await this.page.locator(".add").waitFor();
+  }
+
+  async upload(...files: (string | { name: string; mimeType: string; buffer: Buffer })[]) {
+    const [chooser] = await Promise.all([this.page.waitForEvent("filechooser"), this.button("chooseFile").click()]);
+    await chooser.setFiles(files as string[]);
+  }
+
+  async openSample(label: Label) {
+    await this.page.locator(".samples button", { has: this.page.locator(`img[src*="${label.id}-thumb"]`) }).click();
+    await this.page.locator(".drafts li").first().waitFor();
+  }
+
+  async read() {
+    await this.button("readMyForm").click();
+    await this.page.locator(".review, .reading .error-note").first().waitFor();
+    const error = this.page.locator(".reading .error-note");
+    if (await error.isVisible()) throw new Error(`Reading failed: ${await error.innerText()}`);
+  }
+
+  /** Looks at each open decision and picks the reading that matches the paper, as a person would. */
+  async decide(label: Label) {
+    const open = this.page.locator(".decision");
+    for (let guard = 0; guard < 60 && (await open.count()) > 0; guard++) {
+      const decision = open.first();
+      const cards = decision.locator(".reading-card");
+      if ((await cards.count()) === 2) {
+        const second = await cards.nth(1).locator("b").innerText();
+        const onPaper = label.fields.some((f) => f.value === second || (f.value && /[•*]/.test(second) && f.value.endsWith(second.slice(-4))) || similarity(f.label, second) > 0.9);
+        await cards.nth(onPaper ? 1 : 0).getByRole("button").click();
+      } else await decision.locator(".row button").first().click();
+    }
+    this.check((await open.count()) === 0, "decisions left open");
+  }
+
+  /** Answers questions until the agent is done, or until `limit`. Returns how many were asked. */
+  async answer(label: Label, person: Person | null, limit = 90): Promise<number> {
+    const asked = new Map<string, number>();
+    const page = this.page;
+    for (let turn = 0; ; turn++) {
+      await page.locator(".interview-talk .working").waitFor({ state: "detached" });
+      const error = page.locator(".interview-talk .error-note");
+      if (await error.isVisible()) throw new Error(`Interview failed: ${await error.innerText()}`);
+      if (await this.button("checkMyAnswers").isVisible()) return turn;
+      if (turn >= limit) return turn;
+
+      const printed = await page.locator(".caption b").innerText();
+      const field = [...label.fields].sort((a, b) => similarity(b.label, printed) - similarity(a.label, printed))[0]!;
+      const fact = person?.facts[field.id];
+      const times = asked.get(field.id) ?? 0;
+      asked.set(field.id, times + 1);
+      if (times > 4) throw new Error(`Asked about "${printed}" again and again`);
+      const words = fact ? sayingFor(fact, times) : plainAnswer(field.type, field.options);
+      await page.locator("#answer").fill(words);
+      await this.button("send").click();
+    }
+  }
+
+  async downloadPdf(name: string): Promise<Uint8Array> {
+    const from = Date.now();
+    const [download] = await Promise.all([this.page.waitForEvent("download"), this.button("download").click()]);
+    const seconds = (Date.now() - from) / 1000;
+    const file = path.join(out, `${name}.pdf`);
+    await download.saveAs(file);
+    const pdf = new Uint8Array(readFileSync(file));
+    console.log(`  ${this.name}: PDF in ${seconds.toFixed(1)} s, ${Math.round(pdf.length / 1024)} KB`);
+    return pdf;
+  }
+
+  close = () => this.page.context().close();
+}
+
+/** For forms without a made-up person: something valid of the right kind. */
+function plainAnswer(type: string, options: readonly string[]): string {
+  if (options.length) return options[0]!;
+  const answers: Record<string, string> = {
+    date: "1990-05-12",
+    phone: "503 555 0199",
+    email: "sample@example.com",
+    money: "850",
+    number: "3",
+    id_number: "4471 0092",
+    checkbox: "yes",
+    address: "18 Pier Street",
+  };
+  return answers[type] ?? "Sample answer";
+}
+
+/** The text that ended up inside a box on a page of the finished PDF. */
+async function textIn(pdf: Uint8Array, pageNumber: number, box: Box): Promise<string> {
+  const task = getDocument({ data: pdf.slice(), verbosity: 0 });
+  const doc = await task.promise;
+  try {
+    const page = await doc.getPage(pageNumber);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const { items } = await page.getTextContent();
+    return items
+      .flatMap((item) => ("str" in item ? [item] : []))
+      .filter((item) => {
+        const x = item.transform[4] / width;
+        const y = 1 - item.transform[5] / height;
+        return x >= box.x1 - 0.01 && x <= box.x2 + 0.01 && y >= box.y1 - 0.005 && y <= box.y2 + 0.012;
+      })
+      .map((item) => item.str)
+      .join("")
+      .trim();
+  } finally {
+    await task.destroy();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What gets tested
+// ---------------------------------------------------------------------------
+
+type Run = { name: string; go: (browser: Browser) => Promise<void> };
+
+/** The full journey, with pictures of every screen. */
+const fullRun = (person: Person, pictures: string | null, phone = false): Run => ({
+  name: `full: ${person.form}, ${person.language}${phone ? ", phone" : ""}`,
+  async go(browser) {
+    const label = labels.get(person.form)!;
+    const visit = await Visit.start(browser, this.name, person.language, phone);
+    const shot = async (name: string, full = false) => pictures && (await visit.shot(`${pictures}-${name}`, full));
+    await shot("1-welcome");
+    await visit.accessible("welcome");
+    await visit.chooseLanguage();
+    await shot("2-add");
+    await visit.accessible("add");
+    await visit.openSample(label);
+    await shot("2-add-ready");
+    standIn.settings.paceMs = 900; // Long enough to look at the waiting screen.
+    await visit.button("readMyForm").click();
+    await visit.page.locator(".lane--working").first().waitFor();
+    await shot("3-reading");
+    await visit.accessible("reading");
+    standIn.settings.paceMs = 20;
+    await visit.page.locator(".review").waitFor();
+    await visit.page.waitForTimeout(real ? 9000 : 600); // Explanations arrive a moment later.
+    await shot("4-review");
+    await shot("4-review-long", true);
+    await visit.accessible("review");
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, person, 2);
+    await shot("5-interview");
+    await visit.accessible("interview");
+    const turns = 2 + (await visit.answer(label, person));
+    await shot("5-interview-done");
+    await visit.button("checkMyAnswers").click();
+    await shot("6-finish");
+    await shot("6-finish-long", true);
+    await visit.accessible("finish");
+    const pdf = await visit.downloadPdf(`${pictures ?? person.form}-filled`);
+    if (!real) await checkPaper(visit, pdf, label, person);
+    console.log(`  ${this.name}: ${turns} turns`);
+    await visit.close();
+  },
+});
+
+/** Every fact the person gave has to be in its own space on the printed page. */
+async function checkPaper(visit: Visit, pdf: Uint8Array, label: Label, person: Person) {
+  for (const f of label.fields) {
+    const fact = person.facts[f.id];
+    const printed = await textIn(pdf, f.page, f.box!);
+    if (!fact || f.options.length || fact.expect === null || /\p{Script=Arabic}/u.test(sayingFor(fact, 9))) continue;
+    const wanted = f.type === "date" ? "04/03/1988" : visit.language === "es" ? fact.expect[0]! : null;
+    if (wanted === null || f.id === "apt") continue;
+    visit.check(printed.replace(/\s+/g, " ").includes(wanted), `PDF: "${f.label}" should show "${wanted}", shows "${printed}"`);
+  }
+  for (const f of label.fields.filter((x) => x.type === "signature" || x.consent)) {
+    const printed = label.origin === "made" ? await textIn(pdf, f.page, f.box!) : "";
+    visit.check(printed === "", `PDF: "${f.label}" must stay empty, shows "${printed}"`);
+  }
+}
+
+/** Upload, read, answer a few questions, stop early, download. */
+const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, label: Label) => Promise<void> = async () => {}): Run => ({
+  name: `quick: ${id}`,
+  async go(browser) {
+    const label = labels.get(id)!;
+    const visit = await Visit.start(browser, this.name, language);
+    await visit.chooseLanguage();
+    await visit.upload(path.join(SAMPLES_DIR, "forms", label.file));
+    await visit.page.locator(".drafts li").nth(label.page_count - 1).waitFor();
+    await visit.read();
+    await visit.shot(`${id}-review`);
+    await extra(visit, label);
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, null, 4);
+    await visit.shot(`${id}-interview`);
+    await visit.button("stopHere").click();
+    await visit.shot(`${id}-finish`, true);
+    const pdf = await visit.downloadPdf(`${id}-filled`);
+    visit.check(pdf.length > 10_000, "the PDF is nearly empty");
+    await visit.close();
+  },
+});
+
+/** Each failure has to show its own sentence, and leave a way forward. */
+const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>): Run => ({
+  name: `error: ${code}`,
+  async go(browser) {
+    const visit = await Visit.start(browser, this.name, "es");
+    await visit.chooseLanguage();
+    await prepare(visit);
+    const note = visit.page.locator(".error-note");
+    await note.waitFor();
+    const { title } = errorText("es", code);
+    visit.check((await note.innerText()).includes(title), `expected "${title}", got "${(await note.innerText()).slice(0, 120)}"`);
+    if (code === "unreadable") await visit.shot("error-unreadable");
+    await visit.close();
+  },
+});
+const uploadAndRead = (file: string) => async (visit: Visit) => {
+  await visit.upload(path.join(SAMPLES_DIR, file));
+  await visit.button("readMyForm").click();
+};
+const forced = (component: string, ...replies: FakeReply[]) => async (visit: Visit) => {
+  for (const reply of replies) standIn.force(component, reply);
+  await uploadAndRead("forms/clinic-intake.jpg")(visit);
+};
+const nonsense: FakeReply = { content: [{ type: "text", text: '{"page_kind": "form", "fields": [' }] };
+
+const inParallel: Run[] = [
+  quickRun("food-benefits", "en"),
+  quickRun("school-bus", "en", async (visit) => {
+    const { width, height } = (await visit.page.locator(".paper-page").boundingBox())!;
+    visit.check(height > width, "the sideways page was not turned");
+  }),
+  quickRun("rent-help", "es"),
+  quickRun("medicare-l564-spanish", "es"),
+  quickRun("school-arabic", "ar"),
+  quickRun("tax-w4", "en"),
+  quickRun("prize-scam", "en", async (visit) => {
+    const text = await visit.page.locator(".review-list").innerText();
+    visit.check(text.includes(visit.t("aiTextFound")), "the text aimed at AI was not reported");
+    const secrets = await visit.page.getByText(visit.t("secretHere")).count();
+    visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
+  }),
+  failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),
+  failRun("unreadable", uploadAndRead("not-forms/too-blurred.jpg")),
+  failRun("unsupported_file", (visit) => visit.upload({ name: "notes.txt", mimeType: "image/png", buffer: Buffer.from("just text") })),
+  failRun("heic_photo", (visit) =>
+    visit.upload({ name: "IMG_1.HEIC", mimeType: "image/heic", buffer: Buffer.from("\0\0\0\x18ftypheic\0\0\0\0mif1heic") }),
+  ),
+  failRun("broken_file", (visit) =>
+    visit.upload({ name: "half.jpg", mimeType: "image/jpeg", buffer: readFileSync(path.join(SAMPLES_DIR, "forms/clinic-intake.jpg")).subarray(0, 400) }),
+  ),
+  failRun("too_many_pages", async (visit) => {
+    const page = path.join(SAMPLES_DIR, "forms/clinic-intake.jpg");
+    await visit.upload(page, page, page, page);
+  }),
+];
+const oneByOne: Run[] = [
+  failRun("model_timeout", forced("extract", { error: { status: 504, type: "timeout_error" } })),
+  failRun("malformed_output", forced("extract", nonsense, nonsense)),
+  failRun("declined", forced("extract", { content: [], stop_reason: "refusal" })),
+  failRun("busy", forced("extract", { error: { status: 529, type: "overloaded_error" } })),
+];
+const CREDIT_UNION: Person = { form: "address-change", language: "en", about: "", facts: {} };
+/** Three complete runs, one after the other. This is the bar for adding anything new. */
+const threeInARow: Run[] = [
+  fullRun(MARIA, "clinic"),
+  fullRun(YOUSSEF, "medicare"),
+  fullRun(CREDIT_UNION, "credit-union"),
+];
+
+// ---------------------------------------------------------------------------
+
+const started = Date.now();
+const browser = await chromium.launch({ channel: "chrome" });
+const results: { name: string; ok: boolean; seconds: number }[] = [];
+async function attempt(run: Run) {
+  if (only.length && !only.some((word) => run.name.includes(word))) return;
+  const from = Date.now();
+  const before = failures.length;
+  try {
+    await run.go(browser);
+  } catch (error) {
+    failures.push({ run: run.name, what: error instanceof Error ? error.message.split("\n")[0]!.slice(0, 400) : String(error) });
+  }
+  const ok = !failures.slice(before).some((f) => f.run === run.name);
+  if (!ok) {
+    const file = `failed-${run.name.replace(/\W+/g, "-")}.png`;
+    await open.get(run.name)?.screenshot({ path: path.join(out, file) }).catch(() => {});
+  }
+  results.push({ name: run.name, ok, seconds: (Date.now() - from) / 1000 });
+}
+
+try {
+  await siteIsUp();
+  if (real) for (const run of threeInARow) await attempt(run);
+  else {
+    // A script gives the same answers every time, so the order proves nothing and runs can overlap.
+    const waiting = [...threeInARow, fullRun(MARIA, "phone", true), ...inParallel];
+    await Promise.all(
+      Array.from({ length: 5 }, async () => {
+        while (waiting.length) await attempt(waiting.shift()!);
+      }),
+    );
+    for (const run of oneByOne) await attempt(run);
+  }
+} finally {
+  await browser.close();
+  server.kill();
+  await claude?.close();
+}
+
+for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.seconds.toFixed(1).padStart(5)} s  ${r.name}`);
+for (const f of failures) console.log(`  ✗ ${f.run}: ${f.what}`);
+const problems = [...accessibility].flatMap(([screen, found]) => [...found].map((f) => `${screen}: ${f}`));
+console.log(problems.length ? `Accessibility problems:\n  ${problems.join("\n  ")}` : "Accessibility: no WCAG A or AA problems found by axe");
+console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with Claude" : "with a script playing Claude"}`);
+writeFileSync(path.join(out, "server.log"), serverLog.join(""));
+if (PEOPLE.length === 0 || failures.length || problems.length) process.exitCode = 1;

@@ -19,6 +19,8 @@ export type FakeReply = {
   usage?: { input_tokens: number; output_tokens: number };
   /** Wait this long before answering. */
   delayMs?: number;
+  /** Wait this long between pieces of a streamed answer. */
+  paceMs?: number;
   /** Answer with an HTTP error instead. */
   error?: { status: number; type: string; message?: string };
 };
@@ -95,7 +97,7 @@ export async function startFakeClaude(respond: Responder, port = 0) {
       stop_details: null,
       usage,
     };
-    if (body.stream) streamMessage(res, message, content);
+    if (body.stream) await streamMessage(res, message, content, reply.paceMs ?? 0);
     else {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(message));
@@ -121,10 +123,11 @@ export async function startFakeClaude(respond: Responder, port = 0) {
   };
 }
 
-function streamMessage(
+async function streamMessage(
   res: ServerResponse,
   message: { usage: { output_tokens: number }; stop_reason: string; stop_sequence: null; [key: string]: unknown },
   content: FakeBlock[],
+  paceMs: number,
 ) {
   res.writeHead(200, { "content-type": "text/event-stream" });
   const event = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
@@ -132,10 +135,11 @@ function streamMessage(
   event("message_start", {
     message: { ...message, content: [], stop_reason: null, usage: { ...message.usage, output_tokens: 1 } },
   });
-  content.forEach((block, index) => {
+  for (const [index, block] of content.entries()) {
     if (block.type === "text") {
       event("content_block_start", { index, content_block: { type: "text", text: "" } });
       for (let i = 0; i < block.text.length; i += 400) {
+        if (paceMs) await new Promise((r) => setTimeout(r, paceMs));
         event("content_block_delta", { index, delta: { type: "text_delta", text: block.text.slice(i, i + 400) } });
       }
     } else if (block.type === "thinking") {
@@ -149,7 +153,7 @@ function streamMessage(
       });
     }
     event("content_block_stop", { index });
-  });
+  }
   event("message_delta", {
     delta: { stop_reason: message.stop_reason, stop_sequence: null },
     usage: { output_tokens: message.usage.output_tokens },
