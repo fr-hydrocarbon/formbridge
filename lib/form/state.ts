@@ -1,0 +1,255 @@
+import type { Answer, Answers, FormDoc, FormField } from "./schema";
+import { digitsComeFrom, findQuote, isAmbiguousDate, normalizeForMatch, wasRespelled } from "./evidence";
+import { normalizeValue } from "./values";
+
+/**
+ * The form's state and every rule about changing it. No model and no network in here:
+ * the interview agent can only touch the form by going through these functions.
+ */
+
+export type HandsOff = "signature" | "consent" | "secret";
+
+/** Things no office needs on a paper form, and no helper should ever collect. */
+const SECRET_LABEL =
+  /(password|passcode|\bpin\b(?!\s*code)|one[- ]time (code|password)|verification code|security code|\bcvv\b|\bcvc\b|\botp\b|gift card|contrase[ñn]a|c[óo]digo de (verificaci[óo]n|seguridad)|tarjeta de regalo|mot de passe|code de v[ée]rification|carte cadeau|كلمة (المرور|السر)|رمز التحقق|بطاقة هدية|密码|验证码|礼品卡|mật khẩu|mã xác (minh|nhận)|पासवर्ड|ओटीपी|পাসওয়ার্ড|ওটিপি)/iu;
+
+/** Why the app must leave this field to the person, or null if it may be filled. */
+export function handsOff(field: FormField): HandsOff | null {
+  if (field.type === "signature") return "signature";
+  if (field.consent) return "consent";
+  if (SECRET_LABEL.test(field.label)) return "secret";
+  return null;
+}
+
+/** Fields the interview may fill, in reading order. */
+export function askable(form: FormDoc): FormField[] {
+  return form.fields.filter((f) => handsOff(f) === null);
+}
+
+export function openFields(form: FormDoc, answers: Answers): FormField[] {
+  return askable(form).filter((f) => !answers[f.id]);
+}
+
+/**
+ * Starts from what is already written on the paper, so nobody is asked twice. Only counts
+ * handwriting that both readers read the same way. Anything else stays open and is asked.
+ */
+export function seedAnswers(form: FormDoc): Answers {
+  const answers: Answers = {};
+  for (const field of askable(form)) {
+    if (field.existingValue === null || field.check?.verdict !== "agree") continue;
+    const result = normalizeValue(field, field.existingValue);
+    const value = result.ok ? result.value : field.type === "date" ? field.existingValue.trim() : null;
+    if (!value) continue;
+    answers[field.id] = { status: "answered", value, quote: null, via: "on_form", respelled: false };
+  }
+  return answers;
+}
+
+export type SetFieldInput = {
+  field_id: string;
+  action: "answer" | "skip" | "not_applicable";
+  value: string;
+  user_quote: string;
+};
+
+export type SetFieldResult =
+  | { ok: true; answers: Answers; answer: Answer; note: string | null }
+  | {
+      ok: false;
+      code: "unknown_field" | "hands_off" | "no_evidence" | "ambiguous_date" | "bad_value";
+      problem: string;
+    };
+
+/** The only way the interview agent can change the form. */
+export function setField(
+  form: FormDoc,
+  answers: Answers,
+  personMessages: readonly string[],
+  input: SetFieldInput,
+): SetFieldResult {
+  const field = form.fields.find((f) => f.id === input.field_id);
+  if (!field) {
+    return {
+      ok: false,
+      code: "unknown_field",
+      problem: `There is no field "${input.field_id}". Call listMissing to see the ids that are still open.`,
+    };
+  }
+
+  const reserved = handsOff(field);
+  if (reserved) {
+    const why = {
+      signature: "Only the person may sign, by hand, on the printed form.",
+      consent: "This box agrees to something. Only the person may decide and tick it, by hand, on the printed form.",
+      secret: "This asks for a password, code or gift card. Never collect it. Tell the person not to share it.",
+    }[reserved];
+    return { ok: false, code: "hands_off", problem: why };
+  }
+
+  if (findQuote(input.user_quote, personMessages) === -1) {
+    return {
+      ok: false,
+      code: "no_evidence",
+      problem:
+        "user_quote was not found in anything the person wrote. Copy their exact words from one message. If they have not answered this yet, ask them.",
+    };
+  }
+
+  if (input.action !== "answer") {
+    const answer: Answer = {
+      status: input.action === "skip" ? "skipped" : "not_applicable",
+      value: "",
+      quote: input.user_quote.trim(),
+      via: "chat",
+      respelled: false,
+    };
+    return {
+      ok: true,
+      answers: { ...answers, [field.id]: answer },
+      answer,
+      note: field.required
+        ? "The form marks this field as required. It will be listed as still blank on the final sheet."
+        : null,
+    };
+  }
+
+  if (field.type === "date" && isAmbiguousDate(input.user_quote)) {
+    return {
+      ok: false,
+      code: "ambiguous_date",
+      problem:
+        "Those numbers can be read as day/month or month/day. Ask which one they mean, naming both months in words. Then quote their reply.",
+    };
+  }
+
+  const result = normalizeValue(field, input.value);
+  if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
+
+  if (["id_number", "phone"].includes(field.type) && !digitsComeFrom(result.value, input.user_quote)) {
+    return {
+      ok: false,
+      code: "no_evidence",
+      problem: "The digits in value do not match the digits in user_quote. Copy the number exactly as the person wrote it.",
+    };
+  }
+
+  const respelled =
+    ["text", "long_text", "address"].includes(field.type) && wasRespelled(result.value, input.user_quote);
+  const answer: Answer = {
+    status: "answered",
+    value: result.value,
+    quote: input.user_quote.trim(),
+    via: "chat",
+    respelled,
+  };
+  return {
+    ok: true,
+    answers: { ...answers, [field.id]: answer },
+    answer,
+    note: respelled
+      ? "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID."
+      : null,
+  };
+}
+
+/**
+ * What the person typed or changed directly on screen. It is their own hand, so it needs
+ * no quote, but the same rules about signatures, consent and valid values apply.
+ */
+export function editField(form: FormDoc, answers: Answers, fieldId: string, value: string | null): SetFieldResult {
+  const field = form.fields.find((f) => f.id === fieldId);
+  if (!field) return { ok: false, code: "unknown_field", problem: `There is no field "${fieldId}".` };
+  if (handsOff(field)) {
+    return { ok: false, code: "hands_off", problem: "Only you can do this one, by hand, on the printed form." };
+  }
+  if (value === null || !value.trim()) {
+    const answer: Answer = { status: "skipped", value: "", quote: null, via: "typed", respelled: false };
+    return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null };
+  }
+  const result = normalizeValue(field, value);
+  if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
+  const answer: Answer = { status: "answered", value: result.value, quote: null, via: "typed", respelled: false };
+  return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null };
+}
+
+const BIRTH_LABEL =
+  /(birth|\bdob\b|born|nacimiento|naissance|nascimento|ميلاد|ولادة|出生|生日|sinh|जन्म|জন্ম|پیدائش|เกิด|рождения|kapanganakan)/iu;
+
+export type Problem = { fieldIds: string[]; problem: string };
+
+/** Checks that look at the whole form, run by the agent before it finishes and by the app before printing. */
+export function validateForm(form: FormDoc, answers: Answers, today = new Date()) {
+  const problems: Problem[] = [];
+  const todayIso = today.toISOString().slice(0, 10);
+
+  for (const field of askable(form)) {
+    const answer = answers[field.id];
+    if (answer?.status !== "answered") continue;
+    // Dates copied off the paper keep the form's own notation, so only compare ISO ones.
+    const isBirthDate = field.type === "date" && BIRTH_LABEL.test(field.label) && /^\d{4}(-|$)/.test(answer.value);
+    if (!isBirthDate) continue;
+    if (answer.value > todayIso) {
+      problems.push({ fieldIds: [field.id], problem: "A date of birth cannot be in the future." });
+    } else if (Number(answer.value.slice(0, 4)) < today.getUTCFullYear() - 120) {
+      problems.push({ fieldIds: [field.id], problem: "This date of birth would make the person older than 120." });
+    }
+  }
+
+  // The same question printed on two pages has to get the same answer.
+  const byQuestion = new Map<string, FormField[]>();
+  for (const field of askable(form)) {
+    const key = `${field.type}:${normalizeForMatch(field.section ?? "")}:${normalizeForMatch(field.label)}`;
+    byQuestion.set(key, [...(byQuestion.get(key) ?? []), field]);
+  }
+  for (const twins of byQuestion.values()) {
+    const pages = new Set(twins.map((f) => f.page));
+    if (pages.size < 2) continue;
+    const values = new Set(
+      twins
+        .map((f) => answers[f.id])
+        .filter((a) => a?.status === "answered")
+        .map((a) => normalizeForMatch(a!.value)),
+    );
+    if (values.size > 1) {
+      problems.push({
+        fieldIds: twins.map((f) => f.id),
+        problem: "The form asks this on two pages and the answers are different.",
+      });
+    }
+  }
+
+  const blank = askable(form).filter((f) => answers[f.id]?.status !== "answered");
+  return {
+    problems,
+    openRequired: openFields(form, answers).filter((f) => f.required),
+    openOptional: openFields(form, answers).filter((f) => !f.required),
+    requiredLeftBlank: blank.filter((f) => f.required && answers[f.id]?.status === "skipped"),
+    forThePerson: form.fields.filter((f) => handsOff(f) !== null),
+  };
+}
+
+/** What the agent is told about a field. Form text only ever reaches it as tool output. */
+export function describeField(field: FormField, answers: Answers) {
+  const answer = answers[field.id];
+  const unclear = !answer && field.existingValue !== null ? field.existingValue : undefined;
+  return {
+    id: field.id,
+    page: field.page,
+    ...(field.section ? { section: field.section } : {}),
+    label: field.label,
+    type: field.type,
+    required: field.required,
+    ...(field.options.length ? { options: field.options.map((o) => o.label) } : {}),
+    ...(field.helpText ? { printed_help: field.helpText } : {}),
+    ...(field.dateFormat ? { printed_date_format: field.dateFormat } : {}),
+    ...(unclear !== undefined ? { hard_to_read_on_paper: unclear } : {}),
+    ...(answer ? { status: answer.status, ...(answer.value ? { value: answer.value } : {}) } : { status: "open" }),
+  };
+}
+
+export function progress(form: FormDoc, answers: Answers) {
+  const fields = askable(form);
+  const done = fields.filter((f) => answers[f.id]).length;
+  return { done, total: fields.length };
+}

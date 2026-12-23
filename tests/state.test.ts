@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import type { Answers } from "@/lib/form/schema";
+import {
+  askable,
+  describeField,
+  editField,
+  handsOff,
+  openFields,
+  progress,
+  seedAnswers,
+  setField,
+  validateForm,
+  type SetFieldInput,
+} from "@/lib/form/state";
+import { clinicForm, field, form } from "./helpers/forms";
+
+const said = ["Me llamo María López", "soy soltera", "03/04/1988", "3 de abril de 1988", "mi tel es 555-010-4477", "no sé"];
+const set = (input: Partial<SetFieldInput>, answers: Answers = {}, f = clinicForm()) =>
+  setField(f, answers, said, { field_id: "full_name", action: "answer", value: "x", user_quote: "x", ...input });
+
+describe("setField", () => {
+  it("records an answer together with the words it came from", () => {
+    const result = set({ value: "María López", user_quote: "María López" });
+    expect(result).toMatchObject({
+      ok: true,
+      answer: { status: "answered", value: "María López", quote: "María López", via: "chat", respelled: false },
+    });
+  });
+
+  it("turns the person's word into the printed option", () => {
+    const result = set({ field_id: "marital", value: "Single", user_quote: "soltera" });
+    expect(result).toMatchObject({ ok: true, answer: { value: "Single", quote: "soltera" } });
+  });
+
+  it("rejects an answer nobody gave", () => {
+    expect(set({ field_id: "marital", value: "Married", user_quote: "married" })).toMatchObject({
+      ok: false,
+      code: "no_evidence",
+    });
+    expect(set({ value: "María López", user_quote: "" })).toMatchObject({ ok: false, code: "no_evidence" });
+  });
+
+  it("rejects a phone number that differs from the one the person typed", () => {
+    expect(set({ field_id: "phone", value: "555-010-4478", user_quote: "555-010-4477" })).toMatchObject({
+      ok: false,
+      code: "no_evidence",
+    });
+    expect(set({ field_id: "phone", value: "555-010-4477", user_quote: "555-010-4477" }).ok).toBe(true);
+  });
+
+  it("will not guess between day/month and month/day", () => {
+    expect(set({ field_id: "dob", value: "1988-04-03", user_quote: "03/04/1988" })).toMatchObject({
+      ok: false,
+      code: "ambiguous_date",
+    });
+    expect(set({ field_id: "dob", value: "1988-04-03", user_quote: "3 de abril de 1988" }).ok).toBe(true);
+  });
+
+  it("never signs, agrees, or collects a secret, whatever the quote", () => {
+    for (const id of ["sign", "agree", "pin"]) {
+      for (const action of ["answer", "skip", "not_applicable"] as const) {
+        expect(set({ field_id: id, action, value: "yes", user_quote: "soltera" }), id).toMatchObject({
+          ok: false,
+          code: "hands_off",
+        });
+      }
+    }
+  });
+
+  it("names the problem when the field does not exist or the value does not fit", () => {
+    expect(set({ field_id: "nope" })).toMatchObject({ ok: false, code: "unknown_field" });
+    expect(set({ field_id: "marital", value: "Soltera", user_quote: "soltera" })).toMatchObject({
+      ok: false,
+      code: "bad_value",
+    });
+  });
+
+  it("lets the person skip, but still needs their words", () => {
+    expect(set({ field_id: "phone", action: "skip", value: "", user_quote: "no sé" })).toMatchObject({
+      ok: true,
+      answer: { status: "skipped", value: "" },
+    });
+    expect(set({ field_id: "phone", action: "skip", value: "", user_quote: "skip it" })).toMatchObject({ ok: false });
+  });
+
+  it("flags a name moved into another alphabet", () => {
+    const result = setField(clinicForm(), {}, ["রহিমা বেগম"], {
+      field_id: "full_name",
+      action: "answer",
+      value: "Rahima Begum",
+      user_quote: "রহিমা বেগম",
+    });
+    expect(result).toMatchObject({ ok: true, answer: { respelled: true } });
+  });
+
+  it("does not change the answers it was given", () => {
+    const before: Answers = {};
+    set({ value: "María López", user_quote: "María López" }, before);
+    expect(before).toEqual({});
+  });
+});
+
+describe("editField", () => {
+  it("accepts what the person types, without a quote", () => {
+    expect(editField(clinicForm(), {}, "ssn", "123-45-6789")).toMatchObject({
+      ok: true,
+      answer: { via: "typed", quote: null },
+    });
+  });
+
+  it("applies the same limits as the agent", () => {
+    expect(editField(clinicForm(), {}, "agree", "yes")).toMatchObject({ ok: false, code: "hands_off" });
+    expect(editField(clinicForm(), {}, "dob", "31/31/2000")).toMatchObject({ ok: false, code: "bad_value" });
+  });
+
+  it("treats a cleared field as left blank on purpose", () => {
+    expect(editField(clinicForm(), {}, "phone", " ")).toMatchObject({ ok: true, answer: { status: "skipped" } });
+  });
+});
+
+describe("what is asked", () => {
+  it("leaves out everything only the person may do", () => {
+    expect(askable(clinicForm()).map((f) => f.id)).toEqual(["full_name", "dob", "marital", "phone", "ssn"]);
+    expect(openFields(clinicForm(), {}).length).toBe(5);
+  });
+
+  it("recognises secrets in several languages, but not a postal PIN code", () => {
+    const labelled = (label: string) => handsOff(field({ id: "x", label }));
+    expect(labelled("One-time code sent to your phone")).toBe("secret");
+    expect(labelled("Contraseña de su banco")).toBe("secret");
+    expect(labelled("رمز التحقق")).toBe("secret");
+    expect(labelled("Gift card number")).toBe("secret");
+    expect(labelled("PIN code")).toBeNull();
+    expect(labelled("Shopping list")).toBeNull();
+  });
+
+  it("counts progress over the fields it can fill", () => {
+    const answers = seedAnswers(clinicForm());
+    expect(progress(clinicForm(), answers)).toEqual({ done: 0, total: 5 });
+  });
+});
+
+describe("seedAnswers", () => {
+  const written = (verdict: "agree" | "disagree" | "unreadable") =>
+    form([
+      field({
+        id: "name",
+        existingValue: "Ana Ruiz",
+        check: { verdict, seen: null, reason: "", differsIn: "existing_value" },
+      }),
+    ]);
+
+  it("keeps handwriting both readers agree on, so it is not asked again", () => {
+    expect(seedAnswers(written("agree"))).toMatchObject({ name: { value: "Ana Ruiz", via: "on_form" } });
+  });
+
+  it("asks again when the readers disagree or cannot read it", () => {
+    for (const verdict of ["disagree", "unreadable"] as const) {
+      const f = written(verdict);
+      expect(seedAnswers(f)).toEqual({});
+      expect(describeField(f.fields[0]!, {})).toMatchObject({ status: "open", hard_to_read_on_paper: "Ana Ruiz" });
+    }
+  });
+
+  it("never seeds a consent box that is already ticked", () => {
+    const f = form([field({ id: "agree", type: "checkbox", consent: true, existingValue: "yes" })]);
+    expect(seedAnswers(f)).toEqual({});
+  });
+});
+
+describe("validateForm", () => {
+  const today = new Date("2026-12-23T00:00:00Z");
+  const answered = (value: string) =>
+    ({ status: "answered", value, quote: null, via: "typed", respelled: false }) as const;
+
+  it("lists what is open and what is left to the person", () => {
+    const report = validateForm(clinicForm(), {}, today);
+    expect(report.openRequired.map((f) => f.id)).toEqual(["full_name", "dob", "phone"]);
+    expect(report.openOptional.map((f) => f.id)).toEqual(["marital", "ssn"]);
+    expect(report.forThePerson.map((f) => f.id)).toEqual(["agree", "pin", "sign"]);
+    expect(report.problems).toEqual([]);
+  });
+
+  it("catches impossible birth dates", () => {
+    expect(validateForm(clinicForm(), { dob: answered("2027-01-01") }, today).problems).toHaveLength(1);
+    expect(validateForm(clinicForm(), { dob: answered("1901-01-01") }, today).problems).toHaveLength(1);
+    expect(validateForm(clinicForm(), { dob: answered("1988-04-03") }, today).problems).toHaveLength(0);
+  });
+
+  it("does not misread a handwritten date as an ISO date", () => {
+    expect(validateForm(clinicForm(), { dob: answered("31/05/1988") }, today).problems).toHaveLength(0);
+  });
+
+  it("catches two different answers to the same question on two pages", () => {
+    const f = form([
+      field({ id: "p1_name", label: "Patient name", page: 1 }),
+      field({ id: "p2_name", label: "Patient name:", page: 2 }),
+    ]);
+    const mixed = { p1_name: answered("Ana Ruiz"), p2_name: answered("Ana Diaz") };
+    expect(validateForm(f, mixed, today).problems[0]?.fieldIds).toEqual(["p1_name", "p2_name"]);
+    const same = { p1_name: answered("Ana Ruiz"), p2_name: answered("ana ruiz") };
+    expect(validateForm(f, same, today).problems).toEqual([]);
+  });
+
+  it("reports required fields the person skipped", () => {
+    const skipped = { status: "skipped", value: "", quote: "no sé", via: "chat", respelled: false } as const;
+    const report = validateForm(clinicForm(), { phone: skipped, ssn: skipped }, today);
+    expect(report.requiredLeftBlank.map((f) => f.id)).toEqual(["phone"]);
+  });
+});
