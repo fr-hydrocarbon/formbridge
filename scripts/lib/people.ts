@@ -22,6 +22,8 @@ export type Person = {
   language: LanguageCode;
   /** One line for the report. */
   about: string;
+  /** Written after the agent was finished, and never used to improve it. */
+  heldOut?: true;
   facts: Record<string, Fact>;
 };
 
@@ -109,7 +111,70 @@ export const ROSA: Person = {
   },
 };
 
-export const PEOPLE = [MARIA, YOUSSEF, ROSA];
+/** Speaks French, registers her son for the school bus. Her photo of the form lies on its side. */
+export const MARIAM: Person = {
+  form: "school-bus",
+  language: "fr",
+  about: "French speaker, English school bus form",
+  heldOut: true,
+  facts: {
+    student: { says: "Ibrahim Keita", expect: ["Ibrahim Keita"] },
+    grade: { says: "il est en 2nd grade", expect: ["2nd grade", "2", "2nd", "Grade 2", "Second grade", "Second"] },
+    teacher: { says: "je ne connais pas encore son nom", expect: null },
+    home: {
+      says: "1480 Lincoln Avenue, Salem, Oregon 97302",
+      expect: ["1480 Lincoln Avenue, Salem, Oregon 97302", "1480 Lincoln Avenue, Salem, OR 97302", "1480 Lincoln Ave, Salem, OR 97302"],
+    },
+    pickup: { says: "c'est la même adresse que la maison", expect: null },
+    morning: { says: "oui, le matin", expect: ["Yes"] },
+    afternoon: { says: "non, je viens le chercher", expect: ["No"] },
+    days: { says: "tous les jours sauf le mercredi", expect: ["Monday | Tuesday | Thursday | Friday"] },
+    start: { says: "le lundi 4 janvier 2027", expect: ["2027-01-04"] },
+    siblings: { says: "une seule, sa petite sœur", expect: ["1"] },
+    parent: { says: "Mariam Keita", expect: ["Mariam Keita"] },
+    relation: { says: "je suis sa maman", expect: ["Mother", "Mom"] },
+    phone1: { says: "503 555 0148", expect: ["503 555 0148", "503-555-0148", "(503) 555-0148", "5035550148"] },
+    phone2: { says: "je n'en ai pas d'autre", expect: null },
+    adults: {
+      says: "son oncle Sékou Keita",
+      expect: ["Sékou Keita", "Sékou Keita (uncle)", "Sékou Keita (his uncle)", "Uncle Sékou Keita", "His uncle Sékou Keita"],
+    },
+    seat: { says: "non", expect: ["No"] },
+    needs: { says: "non, rien de particulier", expect: null },
+  },
+};
+
+/** Speaks Chinese, asks the city for help with the rent. */
+export const MEILING: Person = {
+  form: "rent-help",
+  language: "zh",
+  about: "Chinese speaker, English rent help form",
+  heldOut: true,
+  facts: {
+    name: { says: "陈美玲", expect: ["Chen Meiling", "Meiling Chen", "Chen Mei Ling", "Mei Ling Chen"] },
+    dob: { says: "1979年11月2日", expect: ["1979-11-02"] },
+    address: {
+      says: "2210 Cedar Street, Salem, Oregon 97301",
+      expect: ["2210 Cedar Street, Salem, Oregon 97301", "2210 Cedar Street, Salem, OR 97301", "2210 Cedar St, Salem, OR 97301"],
+    },
+    unit: { says: "7号", expect: ["7", "No. 7", "Unit 7"] },
+    phone: { says: "503 555 0119", expect: ["503 555 0119", "503-555-0119", "(503) 555-0119", "5035550119"] },
+    people: { says: "连我一共四个人", expect: ["4"] },
+    landlord: { says: "Northside Property Management", expect: ["Northside Property Management"] },
+    landlord_phone: { says: "我没有他们的电话", expect: null },
+    rent: { says: "每个月1350块", expect: ["1350", "1350.00"] },
+    months_behind: { says: "两个月", expect: ["2"] },
+    owed: { says: "一共2700块", expect: ["2700", "2700.00"] },
+    eviction: { says: "还没有", expect: ["No"] },
+    court_date: { says: "没有开庭日期", expect: null },
+    reason: { says: "上班时间减少了，而且我生了一场病", expect: ["Fewer hours at work | Illness or injury"] },
+    explain: { says: "没有别的要说了", expect: null },
+    income: { says: "大概1900块", expect: ["1900", "1900.00"] },
+    other_help: { says: "没有", expect: ["No"] },
+  },
+};
+
+export const PEOPLE = [MARIA, YOUSSEF, ROSA, MARIAM, MEILING];
 
 export const sayingFor = (fact: Fact, timesAsked: number): string =>
   typeof fact.says === "string" ? fact.says : fact.says[Math.min(timesAsked, fact.says.length - 1)]!;

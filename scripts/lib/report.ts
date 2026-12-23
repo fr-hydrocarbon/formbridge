@@ -34,6 +34,8 @@ export type FormResult = {
 export type InterviewResult = InterviewScore & {
   form: string;
   about: string;
+  /** The agent was never improved with this person in view. */
+  heldOut: boolean;
   language: string;
   turns: number;
   finished: boolean;
@@ -102,6 +104,8 @@ export function writeReport(result: EvalResult): string {
   const listed = found + sum((s) => s.invented.length);
   const planted = forms.flatMap((f) => f.planted);
   const caught = planted.filter((m) => m.caught);
+  const newcomers = interviews.filter((i) => i.heldOut);
+  const factsRight = (list: typeof interviews) => share(list.reduce((n, i) => n + i.right, 0), list.reduce((n, i) => n + i.facts, 0));
   const parts: string[] = [];
 
   parts.push(
@@ -135,9 +139,8 @@ export function writeReport(result: EvalResult): string {
         ["Knows who has to fill it in", share(sum((s) => s.rightFiller), found)],
         ["Printed choices complete", share(sum((s) => s.rightChoices), sum((s) => s.choices))],
         ["One-letter boxes counted right", share(sum((s) => s.rightGridded), sum((s) => s.gridded))],
-        ...(interviews.length
-          ? [["Interview: facts that ended up right on the form", share(interviews.reduce((n, i) => n + i.right, 0), interviews.reduce((n, i) => n + i.facts, 0))]]
-          : []),
+        ...(interviews.length ? [["Interview: facts that ended up right on the form", factsRight(interviews)]] : []),
+        ...(newcomers.length ? [["Of these, with people the agent was never tuned on", factsRight(newcomers)]] : []),
       ],
     ),
   );
@@ -159,7 +162,7 @@ export function writeReport(result: EvalResult): string {
           dollars(f.paidPriceUsd),
         ]),
       ),
-      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It does not include waiting for a free place when the free plan is busy. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. This run used Google's free plan and cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
+      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
       "Models that answered: " + [...new Set(forms.flatMap((f) => f.models))].map((m) => `\`${m}\``).join(", ") + ".",
     );
     const graded = forms.filter((f) => f.explanations.grade !== null);
@@ -192,10 +195,13 @@ export function writeReport(result: EvalResult): string {
     parts.push(
       "## Interviews",
       "Made-up people with a fixed list of facts answered the real agent. They give several facts at once, one date that can be read two ways, and some answers they do not know.",
+      ...(newcomers.length
+        ? ["The agent was improved by watching some of them. The people marked “new” were written after it was finished and were never used to improve it."]
+        : []),
       table(
         ["Person", "Facts right", "Turns", "Finished", "Answers the app refused", "Time per turn", "Paid price"],
         interviews.map((i) => [
-          i.about,
+          `${i.about}${i.heldOut ? " (new)" : ""}`,
           share(i.right, i.facts),
           i.turns,
           i.finished ? "yes" : "no",

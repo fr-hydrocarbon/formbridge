@@ -85,7 +85,8 @@ const asImage = (page: NodePage, number: number, count: number) => ({
 const time = (usage: readonly UsageRecord[]) => usage.reduce((ms, u) => ms + u.milliseconds, 0) / 1000;
 const paidPrice = (usage: readonly UsageRecord[]) => usage.reduce((sum, u) => sum + (u.paidPriceUsd ?? Number.NaN), 0);
 
-type Reading = { form: FormDoc; missed: FormField[]; decoys: { planted: number; caught: number }; label: Label; result: FormResult };
+/** `truth` is the labels, turned along with the page if the photo lay on its side. */
+type Reading = { form: FormDoc; missed: FormField[]; decoys: { planted: number; caught: number }; truth: Label["fields"]; result: FormResult };
 
 /** The same steps as lib/client/reader.ts, with the clock running. */
 async function readForm(label: Label): Promise<Reading> {
@@ -146,7 +147,7 @@ async function readForm(label: Label): Promise<Reading> {
     form,
     missed,
     decoys,
-    label,
+    truth,
     result: {
       id: label.id,
       title: label.title,
@@ -194,12 +195,18 @@ async function testSecondReader(image: ReturnType<typeof asImage>, read: PageRea
 // ---------------------------------------------------------------------------
 
 const MAX_TURNS = 60;
-const DONT_KNOW: Partial<Record<Person["language"], string>> & { en: string } = { en: "I don't know", es: "no lo sé", ar: "لا أعرف" };
+const DONT_KNOW: Partial<Record<Person["language"], string>> & { en: string } = {
+  en: "I don't know",
+  es: "no lo sé",
+  ar: "لا أعرف",
+  fr: "je ne sais pas",
+  zh: "我不知道",
+};
 type Talk = { answers: Answers; turns: number; finished: boolean; rejected: Record<string, number>; usage: UsageRecord[] };
 
 /** A made-up person answers the real agent. They only ever say what is in their list of facts. */
-async function talkTo(person: Person, { form, label }: Reading): Promise<Talk> {
-  const factFor = new Map([...pairFields(label.fields, form.fields)].map(([truthId, field]) => [field.id, truthId]));
+async function talkTo(person: Person, { form, truth }: Reading): Promise<Talk> {
+  const factFor = new Map([...pairFields(truth, form.fields)].map(([truthId, field]) => [field.id, truthId]));
   const usage: UsageRecord[] = [];
   const asked = new Map<string, number>();
   const rejected: Record<string, number> = {};
@@ -242,9 +249,10 @@ async function interviewPerson(person: Person, reading: Reading): Promise<Interv
   return {
     form: person.form,
     about: person.about,
+    heldOut: person.heldOut ?? false,
     language: person.language,
     ...facts,
-    ...scoreInterview(person, reading.label.fields, reading.form, answers),
+    ...scoreInterview(person, reading.truth, reading.form, answers),
     secondsPerTurn: time(usage) / talk.turns,
     paidPriceUsd: paidPrice(usage),
     fromCache,
@@ -309,12 +317,13 @@ const refusals = words.length ? [] : await Promise.all([refuse("receipt.jpg", "n
 await fake?.close();
 
 const order = labels.map((l) => l.id);
+const introduced = PEOPLE.map((p) => p.form);
 const result: EvalResult = {
   date: new Date().toISOString().slice(0, 10),
   rehearsal: rehearse,
   complete: words.length === 0,
   forms: forms.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)),
-  interviews,
+  interviews: interviews.sort((a, b) => introduced.indexOf(a.form) - introduced.indexOf(b.form)),
   refusals,
   failures,
 };
