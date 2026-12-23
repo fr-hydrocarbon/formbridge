@@ -16,7 +16,15 @@ const ASKED: { code: LanguageCode; question: string; said: string }[] = [
   { code: "bn", question: "আপনার জন্ম তারিখ কত?", said: "৩ মে ১৯৮৮" },
 ];
 
-export function Welcome({ t, onChoose }: { t: Translate; onChoose: (code: LanguageCode) => void }) {
+export function Welcome({
+  t,
+  opening,
+  onChoose,
+}: {
+  t: Translate;
+  opening: LanguageCode | null;
+  onChoose: (code: LanguageCode) => void;
+}) {
   return (
     <main className="welcome">
       <section className="hero">
@@ -24,7 +32,7 @@ export function Welcome({ t, onChoose }: { t: Translate; onChoose: (code: Langua
           <h1>
             {/* Two lines that each make sense, in every language. */}
             {t("tagline")
-              .split(/(?<=[,،]) /)
+              .split("\n")
               .map((line) => (
                 <span key={line} className="line">
                   {line}{" "}
@@ -42,7 +50,15 @@ export function Welcome({ t, onChoose }: { t: Translate; onChoose: (code: Langua
           </p>
           <div className="languages">
             {LANGUAGE_CODES.map((code) => (
-              <button key={code} type="button" lang={code} className="language" onClick={() => onChoose(code)}>
+              <button
+                key={code}
+                type="button"
+                lang={code}
+                className="language"
+                disabled={opening !== null}
+                aria-busy={opening === code}
+                onClick={() => onChoose(code)}
+              >
                 {LANGUAGES[code].native}
               </button>
             ))}

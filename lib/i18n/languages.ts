@@ -24,6 +24,11 @@ export const LANGUAGES = {
 export type LanguageCode = keyof typeof LANGUAGES;
 export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [LanguageCode, ...LanguageCode[]];
 
-export const isLanguage = (code: string): code is LanguageCode => code in LANGUAGES;
+export const isLanguage = (code: string): code is LanguageCode => Object.hasOwn(LANGUAGES, code);
+
+/** The first language a browser asks for that the app speaks. Phones say "fil" for Tagalog. */
+export const languageOfBrowser = (tags: readonly string[]): LanguageCode =>
+  tags.map((tag) => tag.toLowerCase().split("-")[0]!.replace(/^fil$/, "tl")).find(isLanguage) ?? "en";
+
 export const directionOf = (code: string): "ltr" | "rtl" =>
   /^(ar|ur|fa|he|ps|sd|yi)\b/i.test(code) ? "rtl" : "ltr";

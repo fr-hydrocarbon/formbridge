@@ -8,8 +8,8 @@ import { readForm, type PageProgress } from "@/lib/client/reader";
 import type { UsageRecord } from "@/lib/ai/models";
 import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
-import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
-import { interfaceLanguage, translator } from "@/lib/i18n/strings";
+import { LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
+import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { Sample } from "@/lib/samples";
 import { AddForm } from "./AddForm";
 import { Banner, Header } from "./common";
@@ -26,6 +26,8 @@ type Step = "welcome" | "add" | "reading" | "review" | "interview" | "finish";
 export function App({ samples }: { samples: readonly Sample[] }) {
   const [step, setStep] = useState<Step>("welcome");
   const [language, setLanguage] = useState<LanguageCode>("en");
+  /** The language that was tapped, while its texts are on the way. */
+  const [opening, setOpening] = useState<LanguageCode | null>(null);
   const [pages, setPages] = useState<PageDraft[]>([]);
   const [progress, setProgress] = useState<Record<number, PageProgress>>({});
   const [form, setForm] = useState<FormDoc | null>(null);
@@ -36,6 +38,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [usage, setUsage] = useState<UsageRecord[]>([]);
   const [service, setService] = useState<ServiceStatus>({ problem: null, free: true, scripted: false });
   const work = useRef<AbortController | null>(null);
+  const hasChosen = useRef(false);
 
   useEffect(() => {
     fetch("/api/status")
@@ -44,8 +47,20 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       .catch(() => {}); // Only decides on a warning. A real failure shows up where it happens.
   }, []);
 
+  // A phone set to Spanish starts in Spanish. Every other language is still one tap away.
+  useEffect(() => {
+    const own = languageOfBrowser(navigator.languages);
+    void loadLanguage(own).then(() => {
+      if (!hasChosen.current) setLanguage(own);
+    });
+  }, []);
+
   const t = translator(language);
   const shown = interfaceLanguage(language);
+  // Screen readers go by this, and browsers do not offer to translate what is already right.
+  useEffect(() => {
+    document.documentElement.lang = shown;
+  }, [shown]);
   const addUsage = useCallback((more: UsageRecord[]) => setUsage((now) => [...now, ...more]), []);
   const talk = useInterview({ form, language, answers, onAnswers: setAnswers, onUsage: addUsage });
 
@@ -61,6 +76,15 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const goTo = (next: Step) => {
     setStep(next);
     window.scrollTo({ top: 0 });
+  };
+
+  const chooseLanguage = async (code: LanguageCode) => {
+    hasChosen.current = true;
+    setOpening(code);
+    await loadLanguage(code);
+    setOpening(null);
+    setLanguage(code);
+    goTo("add");
   };
 
   const explainAll = async (fields: readonly FormField[], signal: AbortSignal) => {
@@ -156,13 +180,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       )}
 
       {step === "welcome" && (
-        <Welcome
-          t={t}
-          onChoose={(code) => {
-            setLanguage(code);
-            goTo("add");
-          }}
-        />
+        <Welcome t={t} opening={opening} onChoose={(code) => void chooseLanguage(code)} />
       )}
       {step === "add" && (
         <AddForm

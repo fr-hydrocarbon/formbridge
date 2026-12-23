@@ -137,7 +137,7 @@ export function AddForm({
             {pages.map((page, i) => (
               <li key={page.id}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local blob */}
-                <img src={page.url} alt={`${t("page")} ${i + 1}`} />
+                <img src={page.url} alt={t("page", { n: i + 1 })} />
                 <div className="row">
                   <button type="button" className="button button--small" disabled={busy} onClick={() => void turn(page)}>
                     <TurnIcon />

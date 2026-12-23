@@ -82,7 +82,7 @@ export function Finish({
               number={i + 1}
               form={form}
               answers={answers}
-              label={`${t("page")} ${i + 1}`}
+              label={t("page", { n: i + 1 })}
             />
           ))}
         </div>
@@ -108,7 +108,7 @@ export function Finish({
                         ]
                       }
                       {" · "}
-                      {t("page")} {field.page}
+                      {t("page", { n: field.page })}
                     </span>
                   </li>
                 ))}
@@ -338,7 +338,7 @@ function Costs({ t, usage, isFree }: { t: ScreenProps["t"]; usage: UsageRecord[]
   if (usage.length === 0) return null;
   const fresh = usage.filter((u) => !u.fromCache);
   const sum = totalPaidPrice(fresh);
-  const price = sum === null ? t("costUnknown") : `US$ ${sum.toFixed(3)}`;
+  const price = sum === null ? t("costUnknown") : `US$\u00a0${sum.toFixed(3)}`;
   const seconds = fresh.reduce((sum, u) => sum + u.milliseconds, 0) / 1000;
   return (
     <details className="costs">
@@ -350,7 +350,9 @@ function Costs({ t, usage, isFree }: { t: ScreenProps["t"]; usage: UsageRecord[]
           {fresh.length < usage.length && ` (+${usage.length - fresh.length} ${t("fromCache")})`}
         </dd>
         <dt>{t("timeWorking")}</dt>
-        <dd>{seconds.toFixed(1)} s</dd>
+        <dd>
+          <bdi>{seconds.toFixed(1)} s</bdi>
+        </dd>
         <dt>{t("costTotal")}</dt>
         <dd>{isFree && sum !== null ? t("costFree", { price }) : price}</dd>
       </dl>

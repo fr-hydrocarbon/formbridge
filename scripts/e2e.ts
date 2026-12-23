@@ -4,19 +4,21 @@
  *   npm run build && npm run e2e            The AI is played by a script. Proves the plumbing.
  *   npm run build && npm run e2e -- --real  Uses the key in .env.local, and part of the free
  *                                           requests of the day.
+ *   npm run e2e -- language: --pictures     Every screen in every language, to look at.
  *
  * Needs Google Chrome. Pictures and PDFs go to .cache. With --real, the four screenshots for
  * the submission are also copied to docs/screenshots.
  */
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
-import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
-import { errorText, translator } from "@/lib/i18n/strings";
+import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
+import { errorText, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
 import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
@@ -25,6 +27,7 @@ import { similarity } from "./lib/scoring";
 import { createStandIn } from "./lib/stand-in";
 
 const real = process.argv.includes("--real");
+const withPictures = process.argv.includes("--pictures");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, real ? ".cache/e2e-real" : ".cache/e2e");
@@ -96,10 +99,17 @@ class Visit {
     readonly language: LanguageCode,
   ) {}
 
-  static async start(browser: Browser, name: string, language: LanguageCode, { phone = false, country = "US" } = {}): Promise<Visit> {
+  static async start(
+    browser: Browser,
+    name: string,
+    language: LanguageCode,
+    { phone = false, country = "US", locale = "en-US", scale }: { phone?: boolean; country?: string; locale?: string; scale?: number } = {},
+  ): Promise<Visit> {
+    await loadLanguage(language);
     const context = await browser.newContext({
+      locale,
       viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
-      deviceScaleFactor: phone ? 3 : 1.5,
+      deviceScaleFactor: scale ?? (phone ? 3 : 1.5),
       hasTouch: phone,
       isMobile: phone,
       acceptDownloads: true,
@@ -146,6 +156,23 @@ class Visit {
     const banner = await this.page.locator(".banner").innerText();
     this.check(banner.includes("This is not legal, medical, or immigration advice."), `no banner on ${screen}`);
     accessibility.set(screen, new Set([...(accessibility.get(screen) ?? []), ...found]));
+  }
+
+  /** Long words must not push anything off the screen or out of its button. */
+  async fits(screen: string) {
+    const tooWide = await this.page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const found = document.documentElement.scrollWidth > width ? [`the page is ${document.documentElement.scrollWidth} px wide`] : [];
+      for (const element of document.querySelectorAll<HTMLElement>(".app *")) {
+        if (!element.offsetParent || element.closest("[aria-hidden=true], .visually-hidden, .paper-frame, svg")) continue;
+        const { left, right } = element.getBoundingClientRect();
+        const spills = getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + 1;
+        if (left < -1 || right > width + 1 || spills) found.push(`<${element.tagName.toLowerCase()}> "${element.innerText.slice(0, 50)}"`);
+      }
+      return found;
+    });
+    for (const what of tooWide) this.check(false, `too wide on ${screen}: ${what}`);
+    if (withPictures) await this.page.screenshot({ path: path.join(out, `language-${this.language}-${screen}.png`), fullPage: true });
   }
 
   async chooseLanguage() {
@@ -224,6 +251,7 @@ class Visit {
     await download.saveAs(file);
     const pdf = new Uint8Array(readFileSync(file));
     console.log(`  ${this.name}: PDF in ${seconds.toFixed(1)} s, ${Math.round(pdf.length / 1024)} KB`);
+    this.check(seconds < 10, `the PDF took ${seconds.toFixed(0)} s`);
     return pdf;
   }
 
@@ -377,6 +405,48 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
   },
 });
 
+/** Browsers name these two differently. */
+const LOCALES: Partial<Record<LanguageCode, string>> = { tl: "fil-PH", zh: "zh-CN" };
+
+/** The whole way on a phone that is set to this language. */
+const languageRun = (code: LanguageCode): Run => ({
+  name: `language: ${code}`,
+  async go(browser) {
+    const visit = await Visit.start(browser, this.name, code, { phone: true, locale: LOCALES[code] ?? code, scale: withPictures ? 2 : 1 });
+    const [firstLine] = visit.t("tagline").split("\n");
+    await visit.page.locator("h1", { hasText: firstLine }).waitFor(); // Without choosing anything.
+    visit.check((await visit.page.locator("html").getAttribute("lang")) === code, "the page does not say which language it is in");
+    await visit.fits("1-welcome");
+    await visit.chooseLanguage();
+    await visit.fits("2-add");
+    await visit.openSample(labels.get("address-change")!);
+    await visit.fits("3-ready");
+    await visit.button("readMyForm").click();
+    await visit.page.locator(".review").waitFor();
+    for (const more of await visit.page.locator(".fields-more:not([open]) summary").all()) await more.click();
+    await visit.fits("4-review");
+    await visit.decide(labels.get("address-change")!);
+    await visit.button("startQuestions").click();
+    await visit.page.locator(".question").waitFor();
+    await visit.button("dontKnow").click();
+    await visit.page.locator(".slip").waitFor();
+    await visit.button("skipThis").click();
+    await visit.page.locator(".slip q", { hasText: visit.t("skipThis") }).waitFor();
+    await visit.page.locator(".question").waitFor();
+    visit.check((await visit.page.locator(".slip-line").count()) > 0, "the skipped question was not marked");
+    await visit.page.locator(".meaning summary").click();
+    await visit.fits("5-interview");
+    await visit.button("stopHere").click();
+    await visit.page.locator(".answer-line .link", { hasText: visit.t("change") }).first().click();
+    await visit.page.locator(".costs summary").click();
+    await visit.fits("6-finish");
+    await visit.accessible("every language, finish");
+    const pdf = await visit.downloadPdf(`language-${code}`);
+    visit.check(pdf.length > 10_000, "the PDF is nearly empty");
+    await visit.close();
+  },
+});
+
 /** Each failure has to show its own sentence, and leave a way forward. */
 const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>, country?: string): Run => ({
   name: `error: ${code}`,
@@ -408,6 +478,7 @@ const allFail = (status: number, code: string) => {
 };
 
 const inParallel: Run[] = [
+  ...LANGUAGE_CODES.filter((code) => code !== "en").map(languageRun),
   quickRun("food-benefits", "en"),
   quickRun("school-bus", "en", async (visit) => {
     const { width, height } = (await visit.page.locator(".paper-page").boundingBox())!;
@@ -454,6 +525,8 @@ const threeInARow: Run[] = [
 
 // ---------------------------------------------------------------------------
 
+/** Leaves two processors free, so the computer stays usable. */
+const AT_ONCE = Math.max(2, Math.min(6, availableParallelism() - 2));
 const started = Date.now();
 const browser = await chromium.launch({ channel: "chrome" });
 const results: { name: string; ok: boolean; seconds: number }[] = [];
@@ -481,7 +554,7 @@ try {
     // A script gives the same answers every time, so the order proves nothing and runs can overlap.
     const waiting = [...threeInARow, fullRun(MARIA, "phone", true), ...inParallel];
     await Promise.all(
-      Array.from({ length: 5 }, async () => {
+      Array.from({ length: AT_ONCE }, async () => {
         while (waiting.length) await attempt(waiting.shift()!);
       }),
     );

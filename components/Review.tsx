@@ -87,7 +87,7 @@ export function Review({
             markers={markers(i + 1)}
             focusId={picked}
             onPick={pick}
-            label={`${t("page")} ${i + 1}`}
+            label={t("page", { n: i + 1 })}
           />
         ))}
       </div>
@@ -340,15 +340,17 @@ function Decision({
 
   return (
     <div className="decision">
-      <p>
-        <strong>{t(issue === "unreadable" ? "cannotRead" : "readersDisagree")}.</strong>{" "}
-        {why ?? (
-          <span lang="en" dir="ltr">
-            {field.check!.reason}
-          </span>
-        )}
-        {count > 1 && <> {t("oneForAll", { n: count })}</>}
-      </p>
+      <div>
+        <strong>{t(issue === "unreadable" ? "cannotRead" : "readersDisagree")}</strong>
+        <p>
+          {why ?? (
+            <span lang="en" dir="ltr">
+              {field.check!.reason}
+            </span>
+          )}
+          {count > 1 && <> {t("oneForAll", { n: count })}</>}
+        </p>
+      </div>
       {hasSecondReading(field) ? (
         <div className="readings">
           {readingsOf(t, field).map((reading, i) => (

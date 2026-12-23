@@ -42,9 +42,7 @@ export function ReadingScreen({
               {/* eslint-disable-next-line @next/next/no-img-element -- a local blob */}
               <img src={page.url} alt="" className={first === "working" || second === "working" ? "is-being-read" : ""} />
               <div className="lanes">
-                <h2>
-                  {t("page")} {i + 1}
-                </h2>
+                <h2>{t("page", { n: i + 1 })}</h2>
                 <Lane
                   name={t("firstReader")}
                   state={first}

@@ -15,8 +15,8 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "page", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
-) as SheetWords;
+  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
+) as Record<Exclude<keyof SheetWords, "page">, string>;
 
 const painted: string[] = [];
 const paint: TextPainter = async ({ text, size, maxWidth }) => {
@@ -50,7 +50,7 @@ async function build(fields: FormField[], answers: Answers, pages: PageBackgroun
     answers,
     explanations: {},
     translated: true,
-    words,
+    words: { ...words, page: (n) => `[page ${n}]` },
     englishDisclaimer: "[english]",
     rightToLeft: false,
     fonts,

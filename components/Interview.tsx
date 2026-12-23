@@ -71,11 +71,11 @@ export function Interview({
           answers={answers}
           focusId={shown?.id ?? null}
           follow
-          label={t("onYourForm")}
+          label={t("onYourForm", { n: shown?.page ?? 1 })}
         />
         {shown && (
           <p className="caption">
-            {t("onYourForm")}, {t("page")} {shown.page}:{" "}
+            {t("onYourForm", { n: shown.page })}:{" "}
             <b lang={form.language} dir="auto">
               {shown.label}
             </b>

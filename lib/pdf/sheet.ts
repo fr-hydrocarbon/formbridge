@@ -12,7 +12,8 @@ export type SheetWords = {
   title: string;
   /** "This page is for you. Do not hand it in." */
   forYou: string;
-  page: string;
+  /** "Page 2" */
+  page: (number: number) => string;
   yourAnswers: string;
   onlyYou: string;
   onlyYouIntro: string;
@@ -114,7 +115,7 @@ export async function writeSheet(options: {
     const label: Block[] = [
       [`${number}. ${field.label}`, { width: labelWidth, size: 9.5, bold: true, color: INK, align }],
       [help, { width: labelWidth, size: 8.5, color: SOFT, align }],
-      [`${words.page} ${field.page}`, { width: labelWidth, size: 7.5, color: SOFT, align }],
+      [words.page(field.page), { width: labelWidth, size: 7.5, color: SOFT, align }],
     ];
     const reply: Block[] = [
       [answer, { width: answerWidth, size: 11, color, align }],
@@ -145,7 +146,7 @@ export async function writeSheet(options: {
     await heading(words.someoneElse);
     top += 3 + (await pen.paragraph(words.someoneElseIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
     // Only the sections. The person has nothing to do in them, so a full list would just be noise.
-    const parts = new Set(report.forSomeoneElse.map((f) => `${f.section ?? f.label} (${words.page} ${f.page})`));
+    const parts = new Set(report.forSomeoneElse.map((f) => `${f.section ?? f.label} (${words.page(f.page)})`));
     for (const part of parts) {
       await room(18);
       top += 3 + (await pen.paragraph(part, MARGIN, top, { width: full, size: 9.5, bold: true, color: INK, align }));

@@ -3,6 +3,8 @@ import path from "node:path";
 import sharp from "sharp";
 import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
 import type { Box, ExtractedField, FieldCheck, InterviewReply, ModelBox, PageExtraction, PageVerification } from "@/lib/form/schema";
+import { LANGUAGE_CODES } from "@/lib/i18n/languages";
+import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { json, wordsOf, type FakeReply, type FakeRequest, type FakeStep, type SentStep } from "../../tests/helpers/fake-gemini";
 import type { TruthField } from "../samples/paper";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, type Label } from "./labels";
@@ -39,6 +41,7 @@ const fingerprint = async (bytes: Uint8Array | Buffer): Promise<Uint8Array> =>
 const distance = (a: Uint8Array, b: Uint8Array) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]!), 0) / a.length;
 
 export async function createStandIn(options: { paceMs?: number } = {}) {
+  await Promise.all(LANGUAGE_CODES.map(loadLanguage));
   const known: KnownPicture[] = [];
   await Promise.all(
     loadLabels().map(async (label) => {
@@ -297,13 +300,18 @@ function languageOf(request: FakeRequest): Spoken {
   return first.includes("Arabic") ? "ar" : first.includes("Spanish") ? "es" : "en";
 }
 
+/** The two buttons send their own words, in whatever language they are in. */
+const isNoAnswer = (words: string) =>
+  /^(no lo sé|i don't know|saltar|skip)/i.test(words) ||
+  LANGUAGE_CODES.map(translator).some((t) => words === t("dontKnow") || words === t("skipThis"));
+
 function afterText(request: FakeRequest, content: string): FakeReply {
   const lines = content.split("\n").map((line) => JSON.parse(line) as { person_says?: string });
   const words = lines.find((l) => l.person_says)?.person_says;
   const asked = lastQuestion(request);
   if (!words || !asked) return callTools([{ name: "listMissing", input: {} }]);
 
-  if (/^(no lo sé|i don't know|saltar|skip)/i.test(words)) {
+  if (isNoAnswer(words)) {
     return record({ field_id: asked, action: "skip", value: "", user_quote: words });
   }
   const page = /^p\d_/.exec(asked)?.[0] ?? "";
