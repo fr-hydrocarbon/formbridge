@@ -7,6 +7,7 @@ import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import { chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
+import { fitText, MAX_SIZE, MIN_SIZE, paperFor, type Measure } from "@/lib/pdf/layout";
 
 export type Marker = { id: string; number: number; tone: "agree" | "look" | "you" };
 
@@ -74,7 +75,7 @@ export function PagePaper({
         <img src={page.url} alt="" draggable={false} />
         {focus?.box && <span className="paper-focus" style={place(focus.box, steepness(focus))} />}
         {fields.map((field) => (
-          <Ink key={field.id} field={field} form={form} answers={answers} pageHeight={pageHeight} sinks={steepness(field)} />
+          <Ink key={field.id} field={field} form={form} answers={answers} page={page} width={size.width} sinks={steepness(field)} />
         ))}
         {markers.map((marker) => {
           const field = fields.find((f) => f.id === marker.id);
@@ -125,17 +126,24 @@ function zoomOn(box: Box | null, frame: { width: number; height: number }, pageH
   };
 }
 
+/** Roughly how wide the letters are. Good enough to choose a size at which the answer fits. */
+const measure: Measure = (text, size) => text.length * size * 0.56;
+
+/** One answer. It gets the size that it will have on the printed page, so nothing looks cut off here that fits there. */
 function Ink({
   field,
   form,
   answers,
-  pageHeight,
+  page,
+  width,
   sinks,
 }: {
   field: FormField;
   form: FormDoc;
   answers: Answers;
-  pageHeight: number;
+  page: PageDraft;
+  /** Of the page on the screen, in pixels. */
+  width: number;
   sinks: number;
 }) {
   const answer = answers[field.id];
@@ -152,22 +160,27 @@ function Ink({
   if (!field.box) return null;
 
   const text = displayValue(field, textForPaper(field, answer.value, form.language));
-  const height = (field.box.y2 - field.box.y1) * pageHeight;
-  const lines = Math.max(1, text.split("\n").length);
-  const fontSize = Math.max(4, Math.min(height / lines / 1.25, pageHeight * 0.0165));
+  const { frame } = paperFor(page);
+  const space = { width: (field.box.x2 - field.box.x1) * frame.width, height: (field.box.y2 - field.box.y1) * frame.height };
+  const onScreen = (points: number) => (points * width) / frame.width;
   const characters = [...text.replace(/[\s\-/.()]/g, "")];
   if (field.cells && characters.length <= field.cells) {
     return (
-      <span className="ink ink--cells" style={{ ...place(field.box, sinks), fontSize }}>
+      <span
+        className="ink ink--cells"
+        style={{ ...place(field.box, sinks), fontSize: onScreen(Math.min(MAX_SIZE, space.height * 0.8, (space.width / field.cells) * 1.3)) }}
+      >
         {Array.from({ length: field.cells }, (_, i) => (
           <span key={i}>{characters[i] ?? ""}</span>
         ))}
       </span>
     );
   }
+  const fitted = fitText(text, space.width - 4, space.height, measure) ?? { size: MIN_SIZE, lines: [text] };
+  const alignItems = space.height > fitted.size * 3 ? "flex-start" : undefined; // In a tall space, writing starts at the top.
   return (
-    <span className="ink" dir={directionOf(form.language)} style={{ ...place(field.box, sinks), fontSize }}>
-      {text}
+    <span className="ink" dir={directionOf(form.language)} style={{ ...place(field.box, sinks), fontSize: onScreen(fitted.size), alignItems }}>
+      {fitted.lines.join("\n")}
     </span>
   );
 }

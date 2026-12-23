@@ -16,7 +16,8 @@ const SECRET_LABEL =
 /** Why the app must leave this field to the person, or null if it may be filled. */
 export function handsOff(field: FormField): HandsOff | null {
   if (field.filledBy === "someone_else") return "someone_else";
-  if (field.type === "signature") return "signature";
+  // "Date signed" is written at the moment of signing, whatever type the reader gave it.
+  if (field.type === "signature" || (field.type === "date" && field.consent)) return "signature";
   if (field.consent) return "consent";
   if (SECRET_LABEL.test(field.label)) return "secret";
   return null;
@@ -234,7 +235,12 @@ function doubtAbout(field: FormField, value: string, formLanguage: string, langu
   }
   if (!isText) return null;
   const words = normalizeForMatch(value);
-  const said = personMessages.findLast((message) => normalizeForMatch(message).includes(words));
+  // "losartán de 50 mg" written as "Losartán 50 mg" is still not a translation, so the words count, not the phrase.
+  const said = personMessages.findLast((message) => {
+    const text = normalizeForMatch(message);
+    const all = new Set(text.split(" "));
+    return text.includes(words) || words.split(" ").every((word) => all.has(word));
+  });
   if (!said || !hasOrdinaryWord(value, said)) return null;
   if (!sameLanguage(language, formLanguage)) {
     return "These are the person's own words, and the form is in another language. Call setField again with the value in the language of the form. If it is a name, send it again unchanged.";

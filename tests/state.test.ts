@@ -138,6 +138,15 @@ describe("setField", () => {
     expect(say("penicillin", "en")).toMatchObject({ lookAgain: false });
   });
 
+  it("notices missing translation even if the agent tidied the words up", () => {
+    const paper = form([field({ id: "medicines", type: "long_text" })]);
+    const user_quote = "losartán de 50 mg, una vez al día";
+    const talk = { personMessages: [`tomo ${user_quote}`], language: "es", asked: ["medicines"], used: [] };
+    const record = (value: string) => setField(paper, {}, talk, { field_id: "medicines", action: "answer", value, user_quote });
+    expect(record("Losartán 50 mg una vez al día")).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
+    expect(record("Losartan 50 mg, once a day")).toMatchObject({ ok: true, lookAgain: false });
+  });
+
   it("doubts a whole sentence once, and then believes the agent", () => {
     const paper = form([field({ id: "others", label: "Others who moved with you", type: "long_text" })]);
     const sentence = "My sister Elif moved in with me";
@@ -253,6 +262,12 @@ describe("what is asked", () => {
     expect(labelled("Gift card number")).toBe("secret");
     expect(labelled("PIN code")).toBeNull();
     expect(labelled("Shopping list")).toBeNull();
+  });
+
+  it("counts the date beside a signature as part of the signature", () => {
+    expect(handsOff(field({ id: "d", label: "Date signed", type: "date", consent: true }))).toBe("signature");
+    expect(handsOff(field({ id: "c", label: "I agree to pay", type: "checkbox", consent: true }))).toBe("consent");
+    expect(handsOff(field({ id: "b", label: "Date of birth", type: "date" }))).toBeNull();
   });
 
   it("counts progress over the fields it can fill", () => {
