@@ -272,14 +272,14 @@ function interviewReply(request: FakeRequest): FakeReply {
     if (reason === "bad_value") {
       // "The same number as above": the question does not need an answer of its own.
       const call = (request.messages.at(-2)!.content as Block[]).find((b) => b.id === rejected.tool_use_id)!;
-      return use([{ name: "setField", input: { ...call.input, action: "not_applicable", value: "" } }]);
+      return callTools([{ name: "setField", input: { ...call.input, action: "not_applicable", value: "" } }]);
     }
   }
   const outcome = JSON.parse(results.at(-1)!.content!) as { open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
   const next = (outcome.next_open ?? outcome.open_fields)?.[0];
   const language = languageOf(request);
   if (next) return say(questionAbout(next, language));
-  if (outcome.open_count === 0) return use([{ name: "validateForm", input: {} }]);
+  if (outcome.open_count === 0) return callTools([{ name: "validateForm", input: {} }]);
   return say({ message: GENERIC[language].done, field_id: null, quick_replies: [], stage: "done" });
 }
 
@@ -300,10 +300,10 @@ function afterText(request: FakeRequest, content: string): FakeReply {
   const lines = content.split("\n").map((line) => JSON.parse(line) as { person_says?: string });
   const words = lines.find((l) => l.person_says)?.person_says;
   const asked = lastQuestion(request);
-  if (!words || !asked) return use([{ name: "listMissing", input: {} }]);
+  if (!words || !asked) return callTools([{ name: "listMissing", input: {} }]);
 
   if (/^(no lo sé|i don't know|saltar|skip)/i.test(words)) {
-    return use([{ name: "setField", input: { field_id: asked, action: "skip", value: "", user_quote: words } }]);
+    return callTools([{ name: "setField", input: { field_id: asked, action: "skip", value: "", user_quote: words } }]);
   }
   const page = /^p\d_/.exec(asked)?.[0] ?? "";
   const name = asked.slice(page.length);
@@ -311,9 +311,9 @@ function afterText(request: FakeRequest, content: string): FakeReply {
   const known = fact && [fact.says].flat().includes(words);
   if (!known) {
     // Any other form: the tests type the value exactly as it should be stored.
-    return use([{ name: "setField", input: { field_id: asked, action: "answer", value: words, user_quote: words } }]);
+    return callTools([{ name: "setField", input: { field_id: asked, action: "answer", value: words, user_quote: words } }]);
   }
-  return use(
+  return callTools(
     [name, ...(fact.covers ?? [])]
       .filter((id) => id !== "apt" || knowsField(request, `${page}apt`))
       .map((id) => {
@@ -358,7 +358,7 @@ function questionAbout(field: OpenField, language: Spoken): InterviewReply {
 }
 
 let toolCalls = 0;
-const use = (calls: { name: string; input: Record<string, string> }[]): FakeReply => ({
+const callTools = (calls: { name: string; input: Record<string, string> }[]): FakeReply => ({
   content: calls.map((c): FakeBlock => ({ type: "tool_use", id: `toolu_standin_${++toolCalls}`, ...c })),
 });
 const say = (reply: InterviewReply): FakeReply => json(reply);
