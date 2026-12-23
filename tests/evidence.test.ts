@@ -51,6 +51,20 @@ describe("digits", () => {
     expect(digitsComeFrom("555-010-4478", "mi número es 555 010 4477")).toBe(false);
     expect(digitsComeFrom("+1 555-010-4477", "555 010 4477")).toBe(false);
   });
+
+  it("notices a digit that was left out, wherever it is", () => {
+    for (const short of ["90055012", "00550123", "9005503"]) expect(digitsComeFrom(short, "900550123"), short).toBe(false);
+    expect(digitsComeFrom("900-55-0123", "900550123")).toBe(true);
+    expect(digitsComeFrom("0123", "900-55-0123")).toBe(true); // "The last four digits"
+    expect(digitsComeFrom("555 010 8899", "mío 555 010 4477, de Ana 555 010 8899")).toBe(true);
+    expect(digitsComeFrom("900550123", "٩٠٠ ٥٥ ٠١٢٣")).toBe(true);
+  });
+
+  it("reads amounts however people write them", () => {
+    for (const quote of ["1350", "$1,350", "1.350 euros", "1 350", "每个月1350块"]) expect(digitsComeFrom("1350", quote), quote).toBe(true);
+    expect(digitsComeFrom("1350.50", "1,350.50 a month")).toBe(true);
+    for (const wrong of ["13500", "135", "1530"]) expect(digitsComeFrom(wrong, "pago 1350 al mes"), wrong).toBe(false);
+  });
 });
 
 describe("isAmbiguousDate", () => {

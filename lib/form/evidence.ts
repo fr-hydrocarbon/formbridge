@@ -72,12 +72,22 @@ export function findQuote(quote: string, personMessages: readonly string[]): num
 }
 
 /**
- * For numbers that must be copied exactly (IDs, phone numbers), every digit has to come
- * from the quote. Catches a model that "completes" or mistypes a number.
+ * For numbers that must be copied exactly (IDs, phone numbers, amounts), the digits have to be
+ * one or more whole groups of digits from the quote. Catches a model that completes a number,
+ * mistypes it or leaves its last digit out.
  */
 export function digitsComeFrom(value: string, quote: string): boolean {
   const wanted = digitsOf(value);
-  return wanted.length === 0 || digitsOf(quote).includes(wanted);
+  if (!wanted) return true;
+  const groups = asciiDigits(quote).match(/\d+/g) ?? [];
+  return groups.some((_, first) => {
+    let joined = "";
+    for (const group of groups.slice(first)) {
+      joined += group;
+      if (joined.length >= wanted.length) break;
+    }
+    return joined === wanted;
+  });
 }
 
 /**

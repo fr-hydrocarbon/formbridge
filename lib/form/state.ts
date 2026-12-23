@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { digitsComeFrom, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, wasRespelled } from "./evidence";
+import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -187,6 +187,16 @@ export function setField(
   if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
   if (!wasAsked && YES_OR_NO.has(normalizeForMatch(result.value))) return notAsked;
 
+  // "Four of us" is a number without digits, so the agent may write 4. "2 adults and 2 children" is a sum.
+  const isAmount = ["money", "number"].includes(field.type) && digitsOf(input.user_quote) !== "";
+  if (isAmount && !digitsComeFrom(result.value, input.user_quote)) {
+    return {
+      ok: false,
+      code: "no_evidence",
+      problem:
+        "This number is not in user_quote. Copy it exactly as the person wrote it. If you worked it out from their words, ask them whether it is right, and quote their reply.",
+    };
+  }
   if (["id_number", "phone"].includes(field.type) && !digitsComeFrom(result.value, input.user_quote)) {
     return {
       ok: false,

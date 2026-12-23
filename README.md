@@ -32,7 +32,7 @@ Questions and explanations work in 15 languages. The buttons are in English and 
 
 These are not requests to a model. They are checks in [`lib/form`](lib/form), and they are tested.
 
-**No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. Digits of ID and phone numbers have to match the quote one by one. The final screen shows every answer next to the words it came from.
+**No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. The digits of ID numbers, phone numbers and amounts have to match the quote one by one, and a number that the agent worked out itself needs your yes. The final screen shows every answer next to the words it came from.
 
 **No guessing between 3 April and March 4.** "3/4/1988" means different days in different countries. The tool refuses such a date until you have said which month you mean.
 

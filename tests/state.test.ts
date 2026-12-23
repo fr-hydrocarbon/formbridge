@@ -49,6 +49,17 @@ describe("setField", () => {
     expect(set({ field_id: "phone", value: "555-010-4477", user_quote: "555-010-4477" }).ok).toBe(true);
   });
 
+  it("holds amounts to the digits as well, and wants a yes for a number it worked out", () => {
+    const paper = form([field({ id: "rent", type: "money" }), field({ id: "people", type: "number" })]);
+    const talk = { personMessages: ["pago 1350 al mes", "somos cuatro", "2 adultos y 2 niños", "sí, somos cuatro"], language: "es", asked: ["rent", "people"], used: [] };
+    const say = (field_id: string, value: string, user_quote: string) => setField(paper, {}, talk, { field_id, action: "answer", value, user_quote });
+    expect(say("rent", "$1,350", "1350 al mes")).toMatchObject({ ok: true, answer: { value: "1350" } });
+    expect(say("rent", "13500", "1350 al mes")).toMatchObject({ ok: false, code: "no_evidence" });
+    expect(say("people", "4", "somos cuatro").ok).toBe(true);
+    expect(say("people", "4", "2 adultos y 2 niños")).toMatchObject({ ok: false, code: "no_evidence", problem: expect.stringContaining("worked it out") });
+    expect(say("people", "4", "sí, somos cuatro").ok).toBe(true);
+  });
+
   it("takes 'the same number' only together with the words that contain it", () => {
     const same = (user_quote: string) => set({ field_id: "phone", value: "555-010-4477", user_quote });
     expect(same("soy soltera")).toMatchObject({ ok: false, code: "no_evidence", problem: expect.stringContaining("same as another number") });
