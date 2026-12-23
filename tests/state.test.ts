@@ -83,6 +83,15 @@ describe("setField", () => {
     expect(set({ field_id: "phone", action: "skip", value: "", user_quote: "skip it" })).toMatchObject({ ok: false });
   });
 
+  it("tells the agent when an answer is still in letters the office cannot read", () => {
+    const english = form([field({ id: "name", label: "Full name" })]);
+    const input = { field_id: "name", action: "answer", value: "يوسف حداد", user_quote: "يوسف حداد" } as const;
+    const kept = setField(english, {}, ["يوسف حداد"], input);
+    expect(kept.ok && kept.note).toMatch(/alphabet/);
+    const arabic = { ...english, language: "ar" };
+    expect(setField(arabic, {}, ["يوسف حداد"], input)).toMatchObject({ ok: true, note: null });
+  });
+
   it("flags a name moved into another alphabet", () => {
     const result = setField(clinicForm(), {}, ["রহিমা বেগম"], {
       field_id: "full_name",

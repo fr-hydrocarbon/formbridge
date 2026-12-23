@@ -10,6 +10,8 @@ export function getClient(): Anthropic {
   return client;
 }
 
+const OUT_OF_MONEY = /reached your specified (workspace )?API usage limits|credit balance is too low/i;
+
 /** Turns SDK errors into something the screen has a specific sentence for. */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
@@ -24,6 +26,8 @@ export function toAppError(error: unknown): AppError {
   if (error instanceof Anthropic.RateLimitError) return as("busy");
   if (error instanceof Anthropic.GatewayTimeoutError) return as("model_timeout");
   if (error instanceof Anthropic.InternalServerError) return as("busy");
+  // A spend limit set in the Console, or an empty balance, arrives as an ordinary 400.
+  if (error instanceof Anthropic.BadRequestError && OUT_OF_MONEY.test(error.message)) return as("daily_limit");
   if (error instanceof Anthropic.APIError) {
     // An error event inside a stream has no useful status, so go by its type.
     if (error.type === "billing_error") return as("daily_limit");

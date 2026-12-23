@@ -134,6 +134,18 @@ describe("extraction call", () => {
     }
   });
 
+  it("recognises a spending limit and an empty balance, which arrive as ordinary bad requests", async () => {
+    const messages = [
+      "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+      "You have reached your specified workspace API usage limits.",
+      "Your credit balance is too low to access the Anthropic API.",
+    ];
+    for (const message of messages) {
+      fake.respondWith(() => ({ error: { status: 400, type: "invalid_request_error", message } }));
+      expect((await failure(extractPage(image, signal()))).code).toBe("daily_limit");
+    }
+  });
+
   it("reports a refusal and a timeout", async () => {
     fake.respondWith(() => ({ content: [], stop_reason: "refusal" }));
     expect((await failure(extractPage(image, signal()))).code).toBe("declined");

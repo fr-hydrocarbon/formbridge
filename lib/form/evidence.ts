@@ -92,8 +92,15 @@ export function isAmbiguousDate(text: string): boolean {
   return first >= 1 && second >= 1 && first <= 12 && second <= 12 && first !== second;
 }
 
+const OTHER_THAN_LATIN = /[^\P{L}\p{Script=Latin}]/u;
+/** Languages whose forms are filled in with Latin letters. */
+const LATIN_FORM = /^(en|es|fr|pt|ht|de|it|vi|tl|fil|pl|ro|nl|tr|sw|so)\b/i;
+
+/** True when an answer for, say, an English form is still in Arabic or Chinese letters. */
+export const needsLatinLetters = (value: string, formLanguage: string): boolean =>
+  LATIN_FORM.test(formLanguage) && OTHER_THAN_LATIN.test(value);
+
 /** True when a name written in one alphabet was put on the form in Latin letters. */
 export function wasRespelled(value: string, quote: string): boolean {
-  const hasOtherScript = /[^\P{L}\p{Script=Latin}]/u;
-  return /\p{Script=Latin}/u.test(value) && !hasOtherScript.test(value) && hasOtherScript.test(quote);
+  return /\p{Script=Latin}/u.test(value) && !OTHER_THAN_LATIN.test(value) && OTHER_THAN_LATIN.test(quote);
 }

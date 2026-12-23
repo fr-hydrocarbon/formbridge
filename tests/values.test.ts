@@ -49,6 +49,13 @@ describe("normalizeValue", () => {
     expect(value("checkbox", "maybe")).toBeNull();
   });
 
+  it("wants the digits of an ID number, not a sentence about it", () => {
+    expect(value("id_number", "٩٠٠ ٥٥ ٠١٢٣")).toBe("900 55 0123");
+    expect(value("id_number", "XK 4471 9920")).toBe("XK 4471 9920");
+    expect(value("id_number", "same as above")).toBeNull();
+    expect(value("id_number", "نفس الرقم، أنا الموظف")).toBeNull();
+  });
+
   it("never produces a signature", () => {
     expect(value("signature", "Maria Lopez")).toBeNull();
   });

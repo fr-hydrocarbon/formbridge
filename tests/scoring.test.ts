@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TruthField } from "@/scripts/samples/paper";
 import { loadLabels, turnBox } from "@/scripts/lib/labels";
 import { PEOPLE } from "@/scripts/lib/people";
+import { percent, writeReport } from "@/scripts/lib/report";
 import { lands, overlap, pairFields, sameWriting, scoreForm, scoreInterview, similarity } from "@/scripts/lib/scoring";
 import { field, form } from "./helpers/forms";
 
@@ -160,6 +161,36 @@ describe("interview score", () => {
     const invented = scoreInterview(person, real, read, { p1_a: said("Married"), p1_b: said("maria@example.com") });
     expect(invented.right).toBe(0);
     expect(invented.wrong).toHaveLength(2);
+  });
+});
+
+describe("report", () => {
+  it("cuts percentages off and never rounds them up", () => {
+    expect(percent(2499, 2500)).toBe("99.9%");
+    expect(percent(2, 3)).toBe("66.6%");
+    expect(percent(29, 100)).toBe("29.0%"); // 0.29 * 1000 is 289.99… in floating point.
+    expect(percent(7, 7)).toBe("100.0%");
+    expect(percent(0, 0)).toBe("n/a");
+  });
+
+  it("counts a form that failed as all its fields missed, and says so", () => {
+    const report = writeReport({
+      date: "2026-12-24",
+      rehearsal: false,
+      complete: true,
+      forms: [],
+      interviews: [],
+      refusals: [{ file: "receipt.jpg", wanted: "not_a_form", got: "read as a form" }],
+      failures: [{ id: "rent-help", fields: 21, code: "model_timeout", detail: "" }],
+    });
+    expect(report).toContain("| Field recall: real fields that were found | 0/21 (0.0%) |");
+    expect(report).toContain("**rent-help** failed completely: model_timeout");
+    expect(report).toContain("receipt.jpg: should be refused as not_a_form, was read as a form");
+  });
+
+  it("puts a rehearsal under a heading nobody can mistake for a result", () => {
+    const empty = { date: "2026-12-24", complete: true, forms: [], interviews: [], refusals: [], failures: [] };
+    expect(writeReport({ ...empty, rehearsal: true })).toMatch(/^# Rehearsal, not a result/);
   });
 });
 

@@ -69,6 +69,8 @@ function normalizeId(text: string): ValueResult {
   if (characters.length < 2 || characters.length > 40) {
     return bad("An ID number should have between 2 and 40 letters and digits.");
   }
+  // "The same as above" is an answer, but not a number. It belongs in a question back to the person.
+  if (!/\d/.test(cleaned)) return bad("This needs the number itself, copied digit by digit. This value has no digits.");
   return ok(cleaned);
 }
 

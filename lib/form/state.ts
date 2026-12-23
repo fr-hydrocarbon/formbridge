@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { digitsComeFrom, findQuote, isAmbiguousDate, normalizeForMatch, wasRespelled } from "./evidence";
+import { digitsComeFrom, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -146,14 +146,12 @@ export function setField(
     via: "chat",
     respelled,
   };
-  return {
-    ok: true,
-    answers: { ...answers, [field.id]: answer },
-    answer,
-    note: respelled
-      ? "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID."
-      : null,
-  };
+  const note = respelled
+    ? "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID."
+    : ["text", "long_text", "address"].includes(field.type) && needsLatinLetters(result.value, form.language)
+      ? "The office may not be able to read this alphabet. Unless the field asks for it, call setField again with the value in the language of the form."
+      : null;
+  return { ok: true, answers: { ...answers, [field.id]: answer }, answer, note };
 }
 
 /**
