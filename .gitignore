@@ -1,0 +1,25 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# local model-response cache used by the eval and by development
+/.cache/
+
+# test output
+/test-results/
+/coverage/
+
+# misc
+.DS_Store
+npm-debug.log*
+.vercel
