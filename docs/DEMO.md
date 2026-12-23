@@ -8,6 +8,7 @@ The script follows the app as it is built. Lines marked **TODO** need something 
 2. **Pick the form for 0:15.** It has to be one where the two readers really disagreed. Look under *Flagged* in `docs/eval.md`. The handwritten `address-change` and the glare photo `rent-help` are the likely ones. If they never disagree, show a field marked *Hard to read*, or say that they agreed. Do not stage a disagreement. **TODO**
 3. Browser at 1920 × 1080, zoom 110%, no bookmarks bar, notifications off. Check that there is no *Test mode* label in the corner. If there is, the app is talking to the test script.
 4. Do the interview once before recording, with the same answers, to know the questions.
+5. For 0:15 to 0:30, use a new photo of the printed clinic form, not the sample. The samples open at once because their answers are stored, so the two readers would not be visible. A new photo is really read, which takes up to a minute or two. Film it all and cut the wait.
 
 ## Script
 

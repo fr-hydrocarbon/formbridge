@@ -62,7 +62,7 @@ Some details that matter:
 ## Results
 
 <!-- eval:start -->
-**TODO: not measured yet.** No real model has read a form so far, so there are no numbers to report. `npm run eval` fills in this section.
+**TODO: the final measurement is still open.** The real models have only run in development so far. `npm run eval` fills in this section.
 <!-- eval:end -->
 
 What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
