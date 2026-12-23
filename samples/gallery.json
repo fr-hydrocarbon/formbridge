@@ -1,1 +1,59 @@
-[]
+[
+  {
+    "file": "clinic-intake.jpg",
+    "thumbnail": "clinic-intake-thumb.jpg",
+    "title": "Clinic: new patient",
+    "about": "Clean scan with consent boxes"
+  },
+  {
+    "file": "rent-help-photo.jpg",
+    "thumbnail": "rent-help-thumb.jpg",
+    "title": "City: emergency rent help",
+    "about": "Phone photo with glare"
+  },
+  {
+    "file": "medicare-l564.jpg",
+    "thumbnail": "medicare-l564-thumb.jpg",
+    "title": "Medicare: proof of employment",
+    "about": "Real federal form, half of it for the employer"
+  },
+  {
+    "file": "medicare-l564-spanish.pdf",
+    "thumbnail": "medicare-l564-spanish-thumb.jpg",
+    "title": "Medicare: empleo (español)",
+    "about": "Real federal form in Spanish, 3 pages",
+    "pages": [
+      "medicare-l564-spanish-page1.png",
+      "medicare-l564-spanish-page2.png",
+      "medicare-l564-spanish-page3.png"
+    ]
+  },
+  {
+    "file": "school-arabic.jpg",
+    "thumbnail": "school-arabic-thumb.jpg",
+    "title": "School enrolment in Arabic",
+    "about": "Right-to-left form"
+  },
+  {
+    "file": "food-benefits.pdf",
+    "thumbnail": "food-benefits-thumb.jpg",
+    "title": "Food benefits",
+    "about": "PDF with tables, 2 pages",
+    "pages": [
+      "food-benefits-page1.png",
+      "food-benefits-page2.png"
+    ]
+  },
+  {
+    "file": "address-change.jpg",
+    "thumbnail": "address-change-thumb.jpg",
+    "title": "Credit union: new address",
+    "about": "Partly filled in by hand"
+  },
+  {
+    "file": "prize-scam.jpg",
+    "thumbnail": "prize-scam-thumb.jpg",
+    "title": "“You have won a prize”",
+    "about": "A scam that asks for passwords and gift cards"
+  }
+]

@@ -1,0 +1,6156 @@
+{
+ "clinic-intake": {
+  "file": "clinic-intake.jpg",
+  "kind": "clean_scan",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "New Patient Registration",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "last_name",
+    "page": 1,
+    "section": "About you",
+    "label": "Last name",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0619,
+     "y1": 0.14,
+     "x2": 0.4064,
+     "y2": 0.1645
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "first_name",
+    "page": 1,
+    "section": "About you",
+    "label": "First name",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4252,
+     "y1": 0.1417,
+     "x2": 0.7697,
+     "y2": 0.1662
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "middle_initial",
+    "page": 1,
+    "section": "About you",
+    "label": "Middle initial",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7884,
+     "y1": 0.1434,
+     "x2": 0.9436,
+     "y2": 0.167
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "About you",
+    "label": "Date of birth (MM/DD/YYYY)",
+    "type": "date",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0616,
+     "y1": 0.1835,
+     "x2": 0.4068,
+     "y2": 0.208
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "sex",
+    "page": 1,
+    "section": "About you",
+    "label": "Sex",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Female",
+     "Male",
+     "Prefer not to say"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4256,
+     "y1": 0.1852,
+     "x2": 0.9432,
+     "y2": 0.2083
+    },
+    "option_boxes": [
+     {
+      "x1": 0.4256,
+      "y1": 0.1914,
+      "x2": 0.4423,
+      "y2": 0.2043
+     },
+     {
+      "x1": 0.522,
+      "y1": 0.1918,
+      "x2": 0.5386,
+      "y2": 0.2047
+     },
+     {
+      "x1": 0.6004,
+      "y1": 0.1922,
+      "x2": 0.6171,
+      "y2": 0.2051
+     }
+    ]
+   },
+   {
+    "id": "marital",
+    "page": 1,
+    "section": "About you",
+    "label": "Marital status",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Single",
+     "Married",
+     "Divorced",
+     "Widowed"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0612,
+     "y1": 0.227,
+     "x2": 0.9429,
+     "y2": 0.2518
+    },
+    "option_boxes": [
+     {
+      "x1": 0.0612,
+      "y1": 0.2332,
+      "x2": 0.0779,
+      "y2": 0.2461
+     },
+     {
+      "x1": 0.1491,
+      "y1": 0.2336,
+      "x2": 0.1658,
+      "y2": 0.2465
+     },
+     {
+      "x1": 0.2463,
+      "y1": 0.234,
+      "x2": 0.263,
+      "y2": 0.2469
+     },
+     {
+      "x1": 0.3521,
+      "y1": 0.2345,
+      "x2": 0.3688,
+      "y2": 0.2474
+     }
+    ]
+   },
+   {
+    "id": "street",
+    "page": 1,
+    "section": "About you",
+    "label": "Street address",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0609,
+     "y1": 0.2682,
+     "x2": 0.7799,
+     "y2": 0.2945
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "apt",
+    "page": 1,
+    "section": "About you",
+    "label": "Apt.",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7986,
+     "y1": 0.2717,
+     "x2": 0.9426,
+     "y2": 0.2953
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "city",
+    "page": 1,
+    "section": "About you",
+    "label": "City",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0605,
+     "y1": 0.3118,
+     "x2": 0.4722,
+     "y2": 0.3366
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "state",
+    "page": 1,
+    "section": "About you",
+    "label": "State",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.491,
+     "y1": 0.3138,
+     "x2": 0.6764,
+     "y2": 0.3376
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "zip",
+    "page": 1,
+    "section": "About you",
+    "label": "ZIP code",
+    "type": "text",
+    "also": [
+     "number",
+     "id_number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6951,
+     "y1": 0.3147,
+     "x2": 0.9422,
+     "y2": 0.3388
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone",
+    "page": 1,
+    "section": "About you",
+    "label": "Phone number",
+    "type": "phone",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0602,
+     "y1": 0.3553,
+     "x2": 0.4354,
+     "y2": 0.3799
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "email",
+    "page": 1,
+    "section": "About you",
+    "label": "Email",
+    "type": "email",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4542,
+     "y1": 0.3571,
+     "x2": 0.9419,
+     "y2": 0.3823
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "language",
+    "page": 1,
+    "section": "About you",
+    "label": "Language you prefer",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0599,
+     "y1": 0.3988,
+     "x2": 0.4913,
+     "y2": 0.4237
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "interpreter",
+    "page": 1,
+    "section": "About you",
+    "label": "Do you need an interpreter?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5101,
+     "y1": 0.4009,
+     "x2": 0.9415,
+     "y2": 0.4236
+    },
+    "option_boxes": [
+     {
+      "x1": 0.5101,
+      "y1": 0.4071,
+      "x2": 0.5268,
+      "y2": 0.42
+     },
+     {
+      "x1": 0.5803,
+      "y1": 0.4074,
+      "x2": 0.597,
+      "y2": 0.4203
+     }
+    ]
+   },
+   {
+    "id": "insurer",
+    "page": 1,
+    "section": "Insurance",
+    "label": "Insurance company",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0591,
+     "y1": 0.4894,
+     "x2": 0.3606,
+     "y2": 0.5137
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_id",
+    "page": 1,
+    "section": "Insurance",
+    "label": "Member ID number",
+    "type": "id_number",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3794,
+     "y1": 0.4909,
+     "x2": 0.6808,
+     "y2": 0.5152
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "group_no",
+    "page": 1,
+    "section": "Insurance",
+    "label": "Group number",
+    "type": "id_number",
+    "also": [
+     "text",
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6996,
+     "y1": 0.4924,
+     "x2": 0.9408,
+     "y2": 0.5164
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "conditions",
+    "page": 1,
+    "section": "Your health",
+    "label": "Have you ever had any of these? Check all that apply.",
+    "type": "choice_many",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Diabetes",
+     "High blood pressure",
+     "Asthma",
+     "Heart disease",
+     "Cancer",
+     "None of these"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0586,
+     "y1": 0.5602,
+     "x2": 0.9403,
+     "y2": 0.5851
+    },
+    "option_boxes": [
+     {
+      "x1": 0.0586,
+      "y1": 0.5664,
+      "x2": 0.0753,
+      "y2": 0.5793
+     },
+     {
+      "x1": 0.1644,
+      "y1": 0.5669,
+      "x2": 0.1811,
+      "y2": 0.5798
+     },
+     {
+      "x1": 0.3473,
+      "y1": 0.5678,
+      "x2": 0.364,
+      "y2": 0.5807
+     },
+     {
+      "x1": 0.4446,
+      "y1": 0.5683,
+      "x2": 0.4612,
+      "y2": 0.5812
+     },
+     {
+      "x1": 0.5846,
+      "y1": 0.5689,
+      "x2": 0.6013,
+      "y2": 0.5818
+     },
+     {
+      "x1": 0.6793,
+      "y1": 0.5694,
+      "x2": 0.696,
+      "y2": 0.5823
+     }
+    ]
+   },
+   {
+    "id": "medicines",
+    "page": 1,
+    "section": "Your health",
+    "label": "List any medicines you take now",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0581,
+     "y1": 0.6015,
+     "x2": 0.5658,
+     "y2": 0.6424
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "allergies",
+    "page": 1,
+    "section": "Your health",
+    "label": "Allergies",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5845,
+     "y1": 0.604,
+     "x2": 0.9399,
+     "y2": 0.6441
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "contact_name",
+    "page": 1,
+    "section": "Emergency contact",
+    "label": "Name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0576,
+     "y1": 0.688,
+     "x2": 0.3702,
+     "y2": 0.7123
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "contact_relation",
+    "page": 1,
+    "section": "Emergency contact",
+    "label": "Relationship to you",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.389,
+     "y1": 0.6895,
+     "x2": 0.6391,
+     "y2": 0.7136
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "contact_phone",
+    "page": 1,
+    "section": "Emergency contact",
+    "label": "Phone number",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6579,
+     "y1": 0.6908,
+     "x2": 0.9392,
+     "y2": 0.715
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "pay",
+    "page": 1,
+    "section": "Please read and sign",
+    "label": "I agree to pay for any services that my insurance does not cover.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0572,
+     "y1": 0.7456,
+     "x2": 0.0739,
+     "y2": 0.7585
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "share",
+    "page": 1,
+    "section": "Please read and sign",
+    "label": "I allow the clinic to share my health information with my insurance company.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.057,
+     "y1": 0.768,
+     "x2": 0.0737,
+     "y2": 0.7809
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "Please read and sign",
+    "label": "Signature of patient",
+    "type": "signature",
+    "also": [],
+    "required": true,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0566,
+     "y1": 0.8047,
+     "x2": 0.6318,
+     "y2": 0.8349
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "Please read and sign",
+    "label": "Date signed",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6506,
+     "y1": 0.8075,
+     "x2": 0.9383,
+     "y2": 0.8364
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "medicare-l564": {
+  "file": "medicare-l564.jpg",
+  "kind": "clean_scan",
+  "origin": "real",
+  "source": "https://www.cms.gov/medicare/cms-forms/cms-forms/downloads/cms-l564e.pdf (page 2)",
+  "language": "en",
+  "title": "Medicare Request for Employment Information",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "applicant",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Applicant's name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0634,
+     "y1": 0.1688,
+     "x2": 0.6025,
+     "y2": 0.1938
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "applicant_ssn",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Applicant's Social Security Number (SSN)",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 9,
+    "box": {
+     "x1": 0.6067,
+     "y1": 0.1718,
+     "x2": 0.8553,
+     "y2": 0.1911
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employee",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Employee's name (if different from applicant)",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0605,
+     "y1": 0.2078,
+     "x2": 0.6012,
+     "y2": 0.2341
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employee_ssn",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Employee's SSN (if different)",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 9,
+    "box": {
+     "x1": 0.6067,
+     "y1": 0.2121,
+     "x2": 0.8553,
+     "y2": 0.2314
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employer",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Employer's name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0588,
+     "y1": 0.2487,
+     "x2": 0.941,
+     "y2": 0.2729
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employer_address",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "Employer's address",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0588,
+     "y1": 0.2878,
+     "x2": 0.941,
+     "y2": 0.312
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "city",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "City",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0575,
+     "y1": 0.327,
+     "x2": 0.6559,
+     "y2": 0.3545
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "state",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "State",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 2,
+    "box": {
+     "x1": 0.6627,
+     "y1": 0.332,
+     "x2": 0.7141,
+     "y2": 0.3512
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "zip",
+    "page": 1,
+    "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
+    "label": "ZIP code",
+    "type": "text",
+    "also": [
+     "number",
+     "id_number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 5,
+    "box": {
+     "x1": 0.7696,
+     "y1": 0.332,
+     "x2": 0.8982,
+     "y2": 0.3512
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "covered",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Is (or was) the applicant covered under an employer group health plan?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8186,
+     "y1": 0.4211,
+     "x2": 0.9076,
+     "y2": 0.4393
+    },
+    "option_boxes": [
+     {
+      "x1": 0.8186,
+      "y1": 0.4211,
+      "x2": 0.8422,
+      "y2": 0.4393
+     },
+     {
+      "x1": 0.8841,
+      "y1": 0.4211,
+      "x2": 0.9076,
+      "y2": 0.4393
+     }
+    ]
+   },
+   {
+    "id": "coverage_started",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "If yes, give the date the applicant's coverage started (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.5748,
+     "y1": 0.4385,
+     "x2": 0.7356,
+     "y2": 0.4579
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "coverage_end",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Did the coverage end?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8186,
+     "y1": 0.4665,
+     "x2": 0.9087,
+     "y2": 0.4847
+    },
+    "option_boxes": [
+     {
+      "x1": 0.8186,
+      "y1": 0.4665,
+      "x2": 0.8422,
+      "y2": 0.4847
+     },
+     {
+      "x1": 0.8841,
+      "y1": 0.4665,
+      "x2": 0.9087,
+      "y2": 0.4847
+     }
+    ]
+   },
+   {
+    "id": "coverage_ended",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "If yes, give the date the applicant's coverage ended (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.5684,
+     "y1": 0.485,
+     "x2": 0.7292,
+     "y2": 0.5044
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "worked_from",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "When did the employee work for your company? From (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.2031,
+     "y1": 0.5286,
+     "x2": 0.3637,
+     "y2": 0.5482
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "worked_to",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "When did the employee work for your company? To (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.5176,
+     "y1": 0.5286,
+     "x2": 0.6782,
+     "y2": 0.5482
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "still_employed",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Still employed?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8186,
+     "y1": 0.5299,
+     "x2": 0.9076,
+     "y2": 0.5481
+    },
+    "option_boxes": [
+     {
+      "x1": 0.8186,
+      "y1": 0.5299,
+      "x2": 0.8422,
+      "y2": 0.5481
+     },
+     {
+      "x1": 0.8841,
+      "y1": 0.5299,
+      "x2": 0.9076,
+      "y2": 0.5481
+     }
+    ]
+   },
+   {
+    "id": "payer_from",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "If you're a large group health plan and the applicant is disabled, list all months your group health plan was primary payer. From (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.2051,
+     "y1": 0.5891,
+     "x2": 0.3657,
+     "y2": 0.6085
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "payer_to",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "If you're a large group health plan and the applicant is disabled, list all months your group health plan was primary payer. To (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.5237,
+     "y1": 0.5891,
+     "x2": 0.6843,
+     "y2": 0.6095
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "hours_bank",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Is (or was) the applicant covered under an Hours Bank Arrangement?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8186,
+     "y1": 0.6526,
+     "x2": 0.9075,
+     "y2": 0.6712
+    },
+    "option_boxes": [
+     {
+      "x1": 0.8186,
+      "y1": 0.6526,
+      "x2": 0.8422,
+      "y2": 0.6708
+     },
+     {
+      "x1": 0.8841,
+      "y1": 0.6531,
+      "x2": 0.9075,
+      "y2": 0.6712
+     }
+    ]
+   },
+   {
+    "id": "hours_left",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "If yes, does the applicant have hours left in reserve?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8186,
+     "y1": 0.6736,
+     "x2": 0.9086,
+     "y2": 0.6914
+    },
+    "option_boxes": [
+     {
+      "x1": 0.8186,
+      "y1": 0.6736,
+      "x2": 0.8427,
+      "y2": 0.6918
+     },
+     {
+      "x1": 0.8841,
+      "y1": 0.6732,
+      "x2": 0.9086,
+      "y2": 0.6914
+     }
+    ]
+   },
+   {
+    "id": "hours_ended",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Date reserve hours ended or will be used? (mm/yyyy)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.488,
+     "y1": 0.7035,
+     "x2": 0.6486,
+     "y2": 0.723
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_signature",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Signature of company official",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0594,
+     "y1": 0.7829,
+     "x2": 0.7044,
+     "y2": 0.8063
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_date",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Date signed (mm/dd/yyyy)",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 8,
+    "box": {
+     "x1": 0.7096,
+     "y1": 0.7861,
+     "x2": 0.9285,
+     "y2": 0.8055
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_title",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Title of company official",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0623,
+     "y1": 0.8247,
+     "x2": 0.5882,
+     "y2": 0.8485
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_phone",
+    "page": 1,
+    "section": "Section B: To be completed by employer",
+    "label": "Phone number",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 10,
+    "box": {
+     "x1": 0.5988,
+     "y1": 0.8264,
+     "x2": 0.8722,
+     "y2": 0.8458
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "tax-w4": {
+  "file": "tax-w4.pdf",
+  "kind": "pdf",
+  "origin": "real",
+  "source": "https://www.irs.gov/pub/irs-pdf/fw4.pdf (page 1, 2027 version)",
+  "language": "en",
+  "title": "Employee's Withholding Certificate",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "first_name",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "First name and middle initial",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1546,
+     "y1": 0.1187,
+     "x2": 0.4459,
+     "y2": 0.1357
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "last_name",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "Last name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4487,
+     "y1": 0.1187,
+     "x2": 0.7753,
+     "y2": 0.1357
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "ssn",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "Social security number",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7781,
+     "y1": 0.1187,
+     "x2": 0.9412,
+     "y2": 0.1357
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "address",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "Address",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1546,
+     "y1": 0.149,
+     "x2": 0.7753,
+     "y2": 0.166
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "city",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "City or town, state, and ZIP code",
+    "type": "text",
+    "also": [
+     "address"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1546,
+     "y1": 0.1793,
+     "x2": 0.7753,
+     "y2": 0.1963
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "filing_status",
+    "page": 1,
+    "section": "Step 1: Enter Personal Information",
+    "label": "(c) Filing status",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Single or Married filing separately",
+     "Married filing jointly or Qualifying surviving spouse",
+     "Head of household"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1882,
+     "y1": 0.1995,
+     "x2": 0.941,
+     "y2": 0.2396
+    },
+    "option_boxes": [
+     {
+      "x1": 0.1882,
+      "y1": 0.1995,
+      "x2": 0.2013,
+      "y2": 0.2096
+     },
+     {
+      "x1": 0.1882,
+      "y1": 0.2147,
+      "x2": 0.2013,
+      "y2": 0.2248
+     },
+     {
+      "x1": 0.1882,
+      "y1": 0.2295,
+      "x2": 0.2013,
+      "y2": 0.2396
+     }
+    ]
+   },
+   {
+    "id": "two_jobs",
+    "page": 1,
+    "section": "Step 2: Multiple Jobs or Spouse Works",
+    "label": "(c) If there are only two jobs total, you may check this box.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.9216,
+     "y1": 0.5025,
+     "x2": 0.9347,
+     "y2": 0.5126
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "children",
+    "page": 1,
+    "section": "Step 3: Credits",
+    "label": "3(a) Multiply the number of qualifying children under age 17 by $2,300",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6824,
+     "y1": 0.5985,
+     "x2": 0.787,
+     "y2": 0.613
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dependents",
+    "page": 1,
+    "section": "Step 3: Credits",
+    "label": "3(b) Multiply the number of other dependents by $500",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6824,
+     "y1": 0.6143,
+     "x2": 0.787,
+     "y2": 0.6282
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "credits",
+    "page": 1,
+    "section": "Step 3: Credits",
+    "label": "3 Add the amounts from Steps 3(a) and 3(b) and enter the total here",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8353,
+     "y1": 0.6515,
+     "x2": 0.9412,
+     "y2": 0.6661
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "other_income",
+    "page": 1,
+    "section": "Step 4: Other Adjustments",
+    "label": "4(a) Other income (not from jobs)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8353,
+     "y1": 0.697,
+     "x2": 0.9412,
+     "y2": 0.7115
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "deductions",
+    "page": 1,
+    "section": "Step 4: Other Adjustments",
+    "label": "4(b) Deductions",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8353,
+     "y1": 0.7425,
+     "x2": 0.9412,
+     "y2": 0.757
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "extra",
+    "page": 1,
+    "section": "Step 4: Other Adjustments",
+    "label": "4(c) Extra withholding",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8353,
+     "y1": 0.7652,
+     "x2": 0.9412,
+     "y2": 0.7797
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "exempt",
+    "page": 1,
+    "section": "Exempt from withholding",
+    "label": "I claim exemption from withholding for 2027, and I certify that I meet both of the conditions for exemption for 2027.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.9216,
+     "y1": 0.8264,
+     "x2": 0.9347,
+     "y2": 0.8365
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "Step 5: Sign Here",
+    "label": "Employee's signature",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.165,
+     "y1": 0.862,
+     "x2": 0.73,
+     "y2": 0.886
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "Step 5: Sign Here",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.753,
+     "y1": 0.862,
+     "x2": 0.941,
+     "y2": 0.886
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employer",
+    "page": 1,
+    "section": "Employers Only",
+    "label": "Employer's name and address",
+    "type": "address",
+    "also": [
+     "text",
+     "long_text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1546,
+     "y1": 0.9167,
+     "x2": 0.6341,
+     "y2": 0.954
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "first_day",
+    "page": 1,
+    "section": "Employers Only",
+    "label": "First date of employment",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.637,
+     "y1": 0.9394,
+     "x2": 0.7635,
+     "y2": 0.954
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "ein",
+    "page": 1,
+    "section": "Employers Only",
+    "label": "Employer identification number (EIN)",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7664,
+     "y1": 0.9394,
+     "x2": 0.9412,
+     "y2": 0.954
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "medicare-l564-spanish": {
+  "file": "medicare-l564-spanish.pdf",
+  "kind": "pdf",
+  "origin": "real",
+  "source": "https://www.cms.gov/medicare/cms-forms/cms-forms/downloads/cms-l564s.pdf (all 3 pages)",
+  "language": "es",
+  "title": "Solicitud de información sobre el empleo",
+  "page_count": 3,
+  "fields": [
+   {
+    "id": "employer",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "1. Nombre del Empleador",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0595,
+     "y1": 0.1293,
+     "x2": 0.672,
+     "y2": 0.153
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "today",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "2. Fecha",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 8,
+    "box": {
+     "x1": 0.6775,
+     "y1": 0.1303,
+     "x2": 0.9278,
+     "y2": 0.1498
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employer_address",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "3. Dirección del Empleador",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0588,
+     "y1": 0.1663,
+     "x2": 0.9414,
+     "y2": 0.1935
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "city",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "Ciudad",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0597,
+     "y1": 0.2058,
+     "x2": 0.6361,
+     "y2": 0.2328
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "state",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "Estado",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 2,
+    "box": {
+     "x1": 0.6416,
+     "y1": 0.2098,
+     "x2": 0.6929,
+     "y2": 0.2294
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "zip",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "Código Postal",
+    "type": "text",
+    "also": [
+     "number",
+     "id_number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 5,
+    "box": {
+     "x1": 0.7427,
+     "y1": 0.2098,
+     "x2": 0.8718,
+     "y2": 0.2294
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "applicant",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "4. Nombre del Solicitante",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0597,
+     "y1": 0.246,
+     "x2": 0.6361,
+     "y2": 0.273
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "applicant_ssn",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "5. Número de Seguro Social del Solicitante",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 9,
+    "box": {
+     "x1": 0.6416,
+     "y1": 0.2497,
+     "x2": 0.9286,
+     "y2": 0.2691
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employee",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "6. Nombre del Empleado",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0603,
+     "y1": 0.2815,
+     "x2": 0.6361,
+     "y2": 0.3129
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "employee_ssn",
+    "page": 2,
+    "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
+    "label": "7. Número de Seguro Social del Empleado",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 9,
+    "box": {
+     "x1": 0.6416,
+     "y1": 0.2894,
+     "x2": 0.9286,
+     "y2": 0.3089
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "covered",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "1. ¿El solicitante está (o estaba) cubierto bajo el plan de salud grupal del empleador?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "SÍ",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.592,
+     "y1": 0.3847,
+     "x2": 0.6543,
+     "y2": 0.3965
+    },
+    "option_boxes": [
+     {
+      "x1": 0.592,
+      "y1": 0.3847,
+      "x2": 0.6073,
+      "y2": 0.3965
+     },
+     {
+      "x1": 0.639,
+      "y1": 0.3847,
+      "x2": 0.6543,
+      "y2": 0.3965
+     }
+    ]
+   },
+   {
+    "id": "coverage_started",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "2. Si sí, proporcione la fecha del inicio de la cobertura del solicitante. (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.0625,
+     "y1": 0.4214,
+     "x2": 0.2394,
+     "y2": 0.4408
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "coverage_end",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "3. ¿Ha terminado la cobertura?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "SÍ",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.2629,
+     "y1": 0.4512,
+     "x2": 0.3253,
+     "y2": 0.463
+    },
+    "option_boxes": [
+     {
+      "x1": 0.2629,
+      "y1": 0.4512,
+      "x2": 0.2782,
+      "y2": 0.463
+     },
+     {
+      "x1": 0.3102,
+      "y1": 0.4512,
+      "x2": 0.3253,
+      "y2": 0.463
+     }
+    ]
+   },
+   {
+    "id": "coverage_ended",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "4. Si sí, proporcione la fecha en que terminó la cobertura. (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.0625,
+     "y1": 0.4895,
+     "x2": 0.2394,
+     "y2": 0.5089
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "worked_from",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "5. ¿Cuándo trabajó el empleado para su compañía? Desde: (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.0625,
+     "y1": 0.545,
+     "x2": 0.2394,
+     "y2": 0.5645
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "worked_to",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "5. ¿Cuándo trabajó el empleado para su compañía? Hasta: (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.3567,
+     "y1": 0.545,
+     "x2": 0.5335,
+     "y2": 0.5645
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "still_employed",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "5. ¿Cuándo trabajó el empleado para su compañía? Todavía empleado: (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.6508,
+     "y1": 0.545,
+     "x2": 0.8276,
+     "y2": 0.5645
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "payer_from",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "6. Si usted tiene un plan de salud grupal grande y el solicitante está discapacitado, por favor indique el período de tiempo (cada mes) en el que su plan de salud grupal fue el pagador principal. Desde: (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.0625,
+     "y1": 0.6185,
+     "x2": 0.2394,
+     "y2": 0.6379
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "payer_to",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "6. Si usted tiene un plan de salud grupal grande y el solicitante está discapacitado, por favor indique el período de tiempo (cada mes) en el que su plan de salud grupal fue el pagador principal. Hasta: (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.3567,
+     "y1": 0.6185,
+     "x2": 0.5335,
+     "y2": 0.6379
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "hours_bank",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "1. ¿Está (o estaba) el solicitante cubierto bajo un Arreglo de Banco de Horas?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "SÍ",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5459,
+     "y1": 0.6782,
+     "x2": 0.6082,
+     "y2": 0.69
+    },
+    "option_boxes": [
+     {
+      "x1": 0.5459,
+      "y1": 0.6782,
+      "x2": 0.5612,
+      "y2": 0.69
+     },
+     {
+      "x1": 0.5931,
+      "y1": 0.6782,
+      "x2": 0.6082,
+      "y2": 0.69
+     }
+    ]
+   },
+   {
+    "id": "hours_left",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "2. Si sí, ¿tiene el solicitante horas que le queden en reserva?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [
+     "SÍ",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.44,
+     "y1": 0.7064,
+     "x2": 0.5024,
+     "y2": 0.7182
+    },
+    "option_boxes": [
+     {
+      "x1": 0.44,
+      "y1": 0.7064,
+      "x2": 0.4553,
+      "y2": 0.7182
+     },
+     {
+      "x1": 0.4873,
+      "y1": 0.7064,
+      "x2": 0.5024,
+      "y2": 0.7182
+     }
+    ]
+   },
+   {
+    "id": "hours_ended",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "3. ¿Cuándo las horas de reserva terminaron o se usarán? (mm/aaaa)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 6,
+    "box": {
+     "x1": 0.0625,
+     "y1": 0.7455,
+     "x2": 0.2394,
+     "y2": 0.765
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_signature",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "Firma del Funcionario de la Compañía",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.8132,
+     "x2": 0.6494,
+     "y2": 0.841
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_date",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "Fecha de la firma",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 8,
+    "box": {
+     "x1": 0.6557,
+     "y1": 0.818,
+     "x2": 0.9061,
+     "y2": 0.8376
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_title",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "Puesto del Funcionario de la Compañía",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0584,
+     "y1": 0.8529,
+     "x2": 0.5761,
+     "y2": 0.8815
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "official_phone",
+    "page": 2,
+    "section": "SECCIÓN B: Para ser completada por los empleadores",
+    "label": "Número de teléfono",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": 10,
+    "box": {
+     "x1": 0.5973,
+     "y1": 0.8579,
+     "x2": 0.9061,
+     "y2": 0.8773
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "school-arabic": {
+  "file": "school-arabic.jpg",
+  "kind": "clean_scan",
+  "origin": "made",
+  "source": null,
+  "language": "ar",
+  "title": "استمارة تسجيل طالب جديد",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "student",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "اسم الطالب الكامل",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.368,
+     "y1": 0.1868,
+     "x2": 0.9432,
+     "y2": 0.2125
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "تاريخ الميلاد (يوم/شهر/سنة)",
+    "type": "date",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0615,
+     "y1": 0.1854,
+     "x2": 0.3492,
+     "y2": 0.2096
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "sex",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "الجنس",
+    "type": "choice_one",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "ذكر",
+     "أنثى"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6614,
+     "y1": 0.2434,
+     "x2": 0.9428,
+     "y2": 0.2672
+    },
+    "option_boxes": [
+     {
+      "x1": 0.926,
+      "y1": 0.2517,
+      "x2": 0.9427,
+      "y2": 0.2646
+     },
+     {
+      "x1": 0.8566,
+      "y1": 0.2514,
+      "x2": 0.8733,
+      "y2": 0.2643
+     }
+    ]
+   },
+   {
+    "id": "nationality",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "الجنسية",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3612,
+     "y1": 0.242,
+     "x2": 0.6426,
+     "y2": 0.2662
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "birthplace",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "مكان الولادة",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0611,
+     "y1": 0.2405,
+     "x2": 0.3425,
+     "y2": 0.2648
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "passport",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "رقم جواز السفر",
+    "type": "id_number",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5109,
+     "y1": 0.2978,
+     "x2": 0.9423,
+     "y2": 0.3227
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "residence",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "رقم الإقامة",
+    "type": "id_number",
+    "also": [
+     "text",
+     "number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0607,
+     "y1": 0.2957,
+     "x2": 0.4921,
+     "y2": 0.3206
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "grade",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "الصف المطلوب",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.61,
+     "y1": 0.3534,
+     "x2": 0.9419,
+     "y2": 0.3779
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "last_school",
+    "page": 1,
+    "section": "بيانات الطالب",
+    "label": "المدرسة السابقة",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0602,
+     "y1": 0.3508,
+     "x2": 0.5912,
+     "y2": 0.3762
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "guardian",
+    "page": 1,
+    "section": "بيانات ولي الأمر",
+    "label": "اسم ولي الأمر",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4102,
+     "y1": 0.4396,
+     "x2": 0.9412,
+     "y2": 0.465
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "relation",
+    "page": 1,
+    "section": "بيانات ولي الأمر",
+    "label": "صلة القرابة",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0595,
+     "y1": 0.438,
+     "x2": 0.3915,
+     "y2": 0.4624
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone",
+    "page": 1,
+    "section": "بيانات ولي الأمر",
+    "label": "رقم الهاتف",
+    "type": "phone",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5812,
+     "y1": 0.4956,
+     "x2": 0.9408,
+     "y2": 0.5202
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "email",
+    "page": 1,
+    "section": "بيانات ولي الأمر",
+    "label": "البريد الإلكتروني",
+    "type": "email",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0591,
+     "y1": 0.4931,
+     "x2": 0.5624,
+     "y2": 0.5184
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "address",
+    "page": 1,
+    "section": "بيانات ولي الأمر",
+    "label": "عنوان السكن",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0587,
+     "y1": 0.5483,
+     "x2": 0.9404,
+     "y2": 0.5753
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "allergy",
+    "page": 1,
+    "section": "الصحة والنقل",
+    "label": "هل يعاني الطالب من أي حساسية؟",
+    "type": "choice_one",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "نعم",
+     "لا"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6077,
+     "y1": 0.638,
+     "x2": 0.9397,
+     "y2": 0.662
+    },
+    "option_boxes": [
+     {
+      "x1": 0.9229,
+      "y1": 0.6466,
+      "x2": 0.9396,
+      "y2": 0.6595
+     },
+     {
+      "x1": 0.8521,
+      "y1": 0.6463,
+      "x2": 0.8688,
+      "y2": 0.6592
+     }
+    ]
+   },
+   {
+    "id": "allergy_detail",
+    "page": 1,
+    "section": "الصحة والنقل",
+    "label": "إذا كانت الإجابة نعم، يرجى التوضيح",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.058,
+     "y1": 0.6354,
+     "x2": 0.589,
+     "y2": 0.6608
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "bus",
+    "page": 1,
+    "section": "الصحة والنقل",
+    "label": "هل يحتاج الطالب إلى الحافلة المدرسية؟",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "نعم",
+     "لا"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5078,
+     "y1": 0.6927,
+     "x2": 0.9392,
+     "y2": 0.7172
+    },
+    "option_boxes": [
+     {
+      "x1": 0.9225,
+      "y1": 0.7017,
+      "x2": 0.9392,
+      "y2": 0.7146
+     },
+     {
+      "x1": 0.8516,
+      "y1": 0.7014,
+      "x2": 0.8683,
+      "y2": 0.7143
+     }
+    ]
+   },
+   {
+    "id": "shift",
+    "page": 1,
+    "section": "الصحة والنقل",
+    "label": "الفترة",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "صباحية",
+     "مسائية"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0575,
+     "y1": 0.6905,
+     "x2": 0.489,
+     "y2": 0.7151
+    },
+    "option_boxes": [
+     {
+      "x1": 0.4723,
+      "y1": 0.6996,
+      "x2": 0.4889,
+      "y2": 0.7125
+     },
+     {
+      "x1": 0.3756,
+      "y1": 0.6992,
+      "x2": 0.3923,
+      "y2": 0.7121
+     }
+    ]
+   },
+   {
+    "id": "true_info",
+    "page": 1,
+    "section": "الإقرار",
+    "label": "أقر بأن جميع المعلومات الواردة في هذه الاستمارة صحيحة.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.922,
+     "y1": 0.7647,
+     "x2": 0.9387,
+     "y2": 0.7776
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "photos",
+    "page": 1,
+    "section": "الإقرار",
+    "label": "أوافق على نشر صور الطالب في موقع المدرسة.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.9218,
+     "y1": 0.789,
+     "x2": 0.9385,
+     "y2": 0.8019
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "الإقرار",
+    "label": "توقيع ولي الأمر",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4071,
+     "y1": 0.8276,
+     "x2": 0.9382,
+     "y2": 0.8685
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "الإقرار",
+    "label": "التاريخ",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0564,
+     "y1": 0.8259,
+     "x2": 0.3884,
+     "y2": 0.866
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "rent-help": {
+  "file": "rent-help-photo.jpg",
+  "kind": "phone_photo",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "Emergency Rent Help: Application",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "name",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "Full legal name",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1144,
+     "y1": 0.2422,
+     "x2": 0.5883,
+     "y2": 0.2885
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "Date of birth (month / day / year)",
+    "type": "date",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.604,
+     "y1": 0.2243,
+     "x2": 0.8951,
+     "y2": 0.2602
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "address",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "Address where you live now",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1147,
+     "y1": 0.2727,
+     "x2": 0.7351,
+     "y2": 0.3265
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "unit",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "Unit no.",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7508,
+     "y1": 0.2635,
+     "x2": 0.899,
+     "y2": 0.291
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "Daytime phone",
+    "type": "phone",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1149,
+     "y1": 0.3253,
+     "x2": 0.4929,
+     "y2": 0.3648
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "people",
+    "page": 1,
+    "section": "PART 1. APPLICANT",
+    "label": "How many people live in your home?",
+    "type": "number",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5088,
+     "y1": 0.3029,
+     "x2": 0.903,
+     "y2": 0.3436
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "landlord",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Landlord or property manager",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1154,
+     "y1": 0.3899,
+     "x2": 0.5745,
+     "y2": 0.4326
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "landlord_phone",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Landlord's phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5904,
+     "y1": 0.3728,
+     "x2": 0.9101,
+     "y2": 0.4087
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "rent",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Monthly rent ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1157,
+     "y1": 0.4404,
+     "x2": 0.3637,
+     "y2": 0.472
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "months_behind",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Months of rent you owe",
+    "type": "number",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3799,
+     "y1": 0.427,
+     "x2": 0.6353,
+     "y2": 0.4592
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "owed",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Total amount owed ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6513,
+     "y1": 0.4133,
+     "x2": 0.9142,
+     "y2": 0.446
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "eviction",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "Has your landlord started a court case to evict you?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No",
+     "I am not sure"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.116,
+     "y1": 0.4542,
+     "x2": 0.9182,
+     "y2": 0.5108
+    },
+    "option_boxes": [
+     {
+      "x1": 0.1161,
+      "y1": 0.4972,
+      "x2": 0.1307,
+      "y2": 0.5089
+     },
+     {
+      "x1": 0.1766,
+      "y1": 0.4944,
+      "x2": 0.1914,
+      "y2": 0.506
+     },
+     {
+      "x1": 0.2342,
+      "y1": 0.4917,
+      "x2": 0.2491,
+      "y2": 0.5034
+     }
+    ]
+   },
+   {
+    "id": "court_date",
+    "page": 1,
+    "section": "PART 2. YOUR RENT",
+    "label": "If yes, court date",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1163,
+     "y1": 0.5166,
+     "x2": 0.4373,
+     "y2": 0.5508
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "reason",
+    "page": 1,
+    "section": "PART 3. WHY YOU NEED HELP",
+    "label": "What happened? Mark every reason that applies.",
+    "type": "choice_many",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Lost my job",
+     "Fewer hours at work",
+     "Illness or injury",
+     "Death in the family",
+     "Other"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1168,
+     "y1": 0.5676,
+     "x2": 0.9297,
+     "y2": 0.6207
+    },
+    "option_boxes": [
+     {
+      "x1": 0.1169,
+      "y1": 0.6069,
+      "x2": 0.1317,
+      "y2": 0.6188
+     },
+     {
+      "x1": 0.2282,
+      "y1": 0.6023,
+      "x2": 0.2433,
+      "y2": 0.6142
+     },
+     {
+      "x1": 0.3922,
+      "y1": 0.5955,
+      "x2": 0.4078,
+      "y2": 0.6075
+     },
+     {
+      "x1": 0.5296,
+      "y1": 0.5898,
+      "x2": 0.5455,
+      "y2": 0.6018
+     },
+     {
+      "x1": 0.6907,
+      "y1": 0.583,
+      "x2": 0.7071,
+      "y2": 0.5952
+     }
+    ]
+   },
+   {
+    "id": "explain",
+    "page": 1,
+    "section": "PART 3. WHY YOU NEED HELP",
+    "label": "Tell us more in your own words",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1171,
+     "y1": 0.6091,
+     "x2": 0.9381,
+     "y2": 0.7018
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "income",
+    "page": 1,
+    "section": "PART 3. WHY YOU NEED HELP",
+    "label": "Household income last month, before taxes ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1177,
+     "y1": 0.707,
+     "x2": 0.5657,
+     "y2": 0.7436
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "other_help",
+    "page": 1,
+    "section": "PART 3. WHY YOU NEED HELP",
+    "label": "Are you getting rent help from anyone else?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5822,
+     "y1": 0.6936,
+     "x2": 0.9424,
+     "y2": 0.7265
+    },
+    "option_boxes": [
+     {
+      "x1": 0.5826,
+      "y1": 0.7121,
+      "x2": 0.5989,
+      "y2": 0.7244
+     },
+     {
+      "x1": 0.6478,
+      "y1": 0.7098,
+      "x2": 0.6643,
+      "y2": 0.7222
+     }
+    ]
+   },
+   {
+    "id": "certify",
+    "page": 1,
+    "section": "PART 4. CERTIFICATION",
+    "label": "I certify that everything on this form is true. I understand that I may have to pay the money back if it is not.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1182,
+     "y1": 0.782,
+     "x2": 0.1332,
+     "y2": 0.7942
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "contact_landlord",
+    "page": 1,
+    "section": "PART 4. CERTIFICATION",
+    "label": "I give the City permission to talk to my landlord about my case.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1183,
+     "y1": 0.8037,
+     "x2": 0.1334,
+     "y2": 0.8159
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "PART 4. CERTIFICATION",
+    "label": "Signature",
+    "type": "signature",
+    "also": [],
+    "required": true,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1186,
+     "y1": 0.8241,
+     "x2": 0.6568,
+     "y2": 0.869
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "PART 4. CERTIFICATION",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.673,
+     "y1": 0.8153,
+     "x2": 0.9556,
+     "y2": 0.8532
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "school-bus": {
+  "file": "school-bus-photo.jpg",
+  "kind": "phone_photo",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "School Bus Registration",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "student",
+    "page": 1,
+    "section": "Student",
+    "label": "Student's full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1982,
+     "y1": 0.4324,
+     "x2": 0.2389,
+     "y2": 0.8901
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "grade",
+    "page": 1,
+    "section": "Student",
+    "label": "Grade",
+    "type": "text",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.2187,
+     "y1": 0.3056,
+     "x2": 0.2442,
+     "y2": 0.4166
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "teacher",
+    "page": 1,
+    "section": "Student",
+    "label": "Teacher, if known",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.2241,
+     "y1": 0.0753,
+     "x2": 0.2538,
+     "y2": 0.2902
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "home",
+    "page": 1,
+    "section": "Student",
+    "label": "Home address",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.2465,
+     "y1": 0.0798,
+     "x2": 0.2992,
+     "y2": 0.892
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "pickup",
+    "page": 1,
+    "section": "Student",
+    "label": "Pick-up address, if different from home",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.2946,
+     "y1": 0.0843,
+     "x2": 0.3443,
+     "y2": 0.8938
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "morning",
+    "page": 1,
+    "section": "Bus service",
+    "label": "Morning bus to school?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3708,
+     "y1": 0.4908,
+     "x2": 0.4019,
+     "y2": 0.8967
+    },
+    "option_boxes": [
+     {
+      "x1": 0.3765,
+      "y1": 0.8802,
+      "x2": 0.3888,
+      "y2": 0.8966
+     },
+     {
+      "x1": 0.3785,
+      "y1": 0.8143,
+      "x2": 0.3908,
+      "y2": 0.8307
+     }
+    ]
+   },
+   {
+    "id": "afternoon",
+    "page": 1,
+    "section": "Bus service",
+    "label": "Afternoon bus home?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.384,
+     "y1": 0.0915,
+     "x2": 0.4139,
+     "y2": 0.4748
+    },
+    "option_boxes": [
+     {
+      "x1": 0.3895,
+      "y1": 0.4588,
+      "x2": 0.4015,
+      "y2": 0.4747
+     },
+     {
+      "x1": 0.3914,
+      "y1": 0.3968,
+      "x2": 0.4033,
+      "y2": 0.4126
+     }
+    ]
+   },
+   {
+    "id": "days",
+    "page": 1,
+    "section": "Bus service",
+    "label": "Which days?",
+    "type": "choice_many",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Monday",
+     "Tuesday",
+     "Wednesday",
+     "Thursday",
+     "Friday"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4159,
+     "y1": 0.0958,
+     "x2": 0.4562,
+     "y2": 0.8984
+    },
+    "option_boxes": [
+     {
+      "x1": 0.4215,
+      "y1": 0.882,
+      "x2": 0.4337,
+      "y2": 0.8984
+     },
+     {
+      "x1": 0.4242,
+      "y1": 0.7856,
+      "x2": 0.4363,
+      "y2": 0.8019
+     },
+     {
+      "x1": 0.4269,
+      "y1": 0.6899,
+      "x2": 0.4389,
+      "y2": 0.706
+     },
+     {
+      "x1": 0.4301,
+      "y1": 0.5751,
+      "x2": 0.442,
+      "y2": 0.5911
+     },
+     {
+      "x1": 0.4328,
+      "y1": 0.475,
+      "x2": 0.4447,
+      "y2": 0.4908
+     }
+    ]
+   },
+   {
+    "id": "start",
+    "page": 1,
+    "section": "Bus service",
+    "label": "First day your child will ride",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4606,
+     "y1": 0.4969,
+     "x2": 0.4909,
+     "y2": 0.9002
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "siblings",
+    "page": 1,
+    "section": "Bus service",
+    "label": "Number of brothers or sisters on the same bus",
+    "type": "number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4711,
+     "y1": 0.1,
+     "x2": 0.5003,
+     "y2": 0.4811
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "parent",
+    "page": 1,
+    "section": "Parent or guardian",
+    "label": "Your name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5349,
+     "y1": 0.4127,
+     "x2": 0.5645,
+     "y2": 0.9031
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "relation",
+    "page": 1,
+    "section": "Parent or guardian",
+    "label": "Relationship to student",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.545,
+     "y1": 0.107,
+     "x2": 0.5701,
+     "y2": 0.3973
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone1",
+    "page": 1,
+    "section": "Parent or guardian",
+    "label": "Cell phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5809,
+     "y1": 0.505,
+     "x2": 0.6074,
+     "y2": 0.9049
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone2",
+    "page": 1,
+    "section": "Parent or guardian",
+    "label": "Second phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5878,
+     "y1": 0.1114,
+     "x2": 0.6134,
+     "y2": 0.4894
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "adults",
+    "page": 1,
+    "section": "Parent or guardian",
+    "label": "Adults who may meet your child at the bus stop",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6266,
+     "y1": 0.1157,
+     "x2": 0.677,
+     "y2": 0.9075
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "seat",
+    "page": 1,
+    "section": "Health and safety",
+    "label": "Does your child need a special seat or a helper?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7207,
+     "y1": 0.5145,
+     "x2": 0.741,
+     "y2": 0.9102
+    },
+    "option_boxes": [
+     {
+      "x1": 0.7261,
+      "y1": 0.8941,
+      "x2": 0.7374,
+      "y2": 0.9102
+     },
+     {
+      "x1": 0.7265,
+      "y1": 0.83,
+      "x2": 0.7378,
+      "y2": 0.8459
+     }
+    ]
+   },
+   {
+    "id": "needs",
+    "page": 1,
+    "section": "Health and safety",
+    "label": "If yes, please explain",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7235,
+     "y1": 0.1246,
+     "x2": 0.7564,
+     "y2": 0.4998
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "alone",
+    "page": 1,
+    "section": "Health and safety",
+    "label": "I give permission for my child to walk home alone from the bus stop.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7639,
+     "y1": 0.8956,
+     "x2": 0.7751,
+     "y2": 0.9116
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "Health and safety",
+    "label": "Parent or guardian signature",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7968,
+     "y1": 0.3934,
+     "x2": 0.8253,
+     "y2": 0.9136
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "Health and safety",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7977,
+     "y1": 0.1318,
+     "x2": 0.8251,
+     "y2": 0.3792
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "food-benefits": {
+  "file": "food-benefits.pdf",
+  "kind": "pdf_table",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "Application for Food Benefits",
+  "page_count": 2,
+  "fields": [
+   {
+    "id": "name",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Name (last, first, middle)",
+    "type": "text",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.1714,
+     "x2": 0.5983,
+     "y2": 0.1943
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "other_names",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Other names you have used",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6173,
+     "y1": 0.1714,
+     "x2": 0.9408,
+     "y2": 0.1943
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Date of birth (MM/DD/YYYY)",
+    "type": "date",
+    "also": [],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.2186,
+     "x2": 0.4186,
+     "y2": 0.2415
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "ssn",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Social Security number",
+    "type": "id_number",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": 9,
+    "box": {
+     "x1": 0.4376,
+     "y1": 0.231,
+     "x2": 0.9408,
+     "y2": 0.2539
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "address",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Home address (street, city, state, ZIP)",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.2781,
+     "x2": 0.9408,
+     "y2": 0.301
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "mail",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Mailing address, if different",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.3253,
+     "x2": 0.9408,
+     "y2": 0.3482
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.3725,
+     "x2": 0.4186,
+     "y2": 0.3954
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "contact",
+    "page": 1,
+    "section": "A. Person applying",
+    "label": "Best way to reach you",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Call",
+     "Text",
+     "Mail"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.4376,
+     "y1": 0.3725,
+     "x2": 0.9408,
+     "y2": 0.3931
+    },
+    "option_boxes": [
+     {
+      "x1": 0.4376,
+      "y1": 0.3787,
+      "x2": 0.4542,
+      "y2": 0.3915
+     },
+     {
+      "x1": 0.5092,
+      "y1": 0.3787,
+      "x2": 0.5258,
+      "y2": 0.3915
+     },
+     {
+      "x1": 0.5824,
+      "y1": 0.3787,
+      "x2": 0.599,
+      "y2": 0.3915
+     }
+    ]
+   },
+   {
+    "id": "member_1_name",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 1: Full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1215,
+     "y1": 0.4933,
+     "x2": 0.3856,
+     "y2": 0.518
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_1_dob",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 1: Date of birth",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.4933,
+     "x2": 0.5352,
+     "y2": 0.518
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_1_relation",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 1: Relationship to you",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5352,
+     "y1": 0.4933,
+     "x2": 0.7113,
+     "y2": 0.518
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_1_student",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 1: Student? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7113,
+     "y1": 0.4933,
+     "x2": 0.8257,
+     "y2": 0.518
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_1_disabled",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 1: Disabled? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8257,
+     "y1": 0.4933,
+     "x2": 0.9402,
+     "y2": 0.518
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_2_name",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 2: Full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1215,
+     "y1": 0.518,
+     "x2": 0.3856,
+     "y2": 0.5428
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_2_dob",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 2: Date of birth",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.518,
+     "x2": 0.5352,
+     "y2": 0.5428
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_2_relation",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 2: Relationship to you",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5352,
+     "y1": 0.518,
+     "x2": 0.7113,
+     "y2": 0.5428
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_2_student",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 2: Student? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7113,
+     "y1": 0.518,
+     "x2": 0.8257,
+     "y2": 0.5428
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_2_disabled",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 2: Disabled? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8257,
+     "y1": 0.518,
+     "x2": 0.9402,
+     "y2": 0.5428
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_3_name",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 3: Full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1215,
+     "y1": 0.5428,
+     "x2": 0.3856,
+     "y2": 0.5675
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_3_dob",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 3: Date of birth",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.5428,
+     "x2": 0.5352,
+     "y2": 0.5675
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_3_relation",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 3: Relationship to you",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5352,
+     "y1": 0.5428,
+     "x2": 0.7113,
+     "y2": 0.5675
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_3_student",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 3: Student? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7113,
+     "y1": 0.5428,
+     "x2": 0.8257,
+     "y2": 0.5675
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_3_disabled",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 3: Disabled? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8257,
+     "y1": 0.5428,
+     "x2": 0.9402,
+     "y2": 0.5675
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_4_name",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 4: Full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1215,
+     "y1": 0.5675,
+     "x2": 0.3856,
+     "y2": 0.5922
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_4_dob",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 4: Date of birth",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.5675,
+     "x2": 0.5352,
+     "y2": 0.5922
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_4_relation",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 4: Relationship to you",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5352,
+     "y1": 0.5675,
+     "x2": 0.7113,
+     "y2": 0.5922
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_4_student",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 4: Student? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7113,
+     "y1": 0.5675,
+     "x2": 0.8257,
+     "y2": 0.5922
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_4_disabled",
+    "page": 1,
+    "section": "B. Everyone who lives with you and shares food",
+    "label": "Household member 4: Disabled? (Y/N)",
+    "type": "text",
+    "also": [
+     "checkbox",
+     "choice_one"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.8257,
+     "y1": 0.5675,
+     "x2": 0.9402,
+     "y2": 0.5922
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "urgent",
+    "page": 1,
+    "section": "C. Do you need food right away?",
+    "label": "Is your household income less than $150 this month?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.6517,
+     "x2": 0.4905,
+     "y2": 0.6723
+    },
+    "option_boxes": [
+     {
+      "x1": 0.0592,
+      "y1": 0.6579,
+      "x2": 0.0758,
+      "y2": 0.6707
+     },
+     {
+      "x1": 0.1294,
+      "y1": 0.6579,
+      "x2": 0.146,
+      "y2": 0.6707
+     }
+    ]
+   },
+   {
+    "id": "migrant",
+    "page": 1,
+    "section": "C. Do you need food right away?",
+    "label": "Is anyone in your home a migrant or seasonal farm worker?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5095,
+     "y1": 0.6517,
+     "x2": 0.9408,
+     "y2": 0.6723
+    },
+    "option_boxes": [
+     {
+      "x1": 0.5095,
+      "y1": 0.6579,
+      "x2": 0.5261,
+      "y2": 0.6707
+     },
+     {
+      "x1": 0.5796,
+      "y1": 0.6579,
+      "x2": 0.5962,
+      "y2": 0.6707
+     }
+    ]
+   },
+   {
+    "id": "signature1",
+    "page": 1,
+    "section": "D. Sign to start your application",
+    "label": "Signature",
+    "type": "signature",
+    "also": [],
+    "required": true,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.7313,
+     "x2": 0.6343,
+     "y2": 0.7606
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed1",
+    "page": 1,
+    "section": "D. Sign to start your application",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6532,
+     "y1": 0.7313,
+     "x2": 0.9408,
+     "y2": 0.7606
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_1_who",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 1: Who works there",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1743,
+     "y1": 0.15,
+     "x2": 0.3856,
+     "y2": 0.1747
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_1_employer",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 1: Employer",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.15,
+     "x2": 0.6145,
+     "y2": 0.1747
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_1_pay",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 1: Pay before taxes ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6145,
+     "y1": 0.15,
+     "x2": 0.7817,
+     "y2": 0.1747
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_1_often",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 1: How often paid",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7817,
+     "y1": 0.15,
+     "x2": 0.9402,
+     "y2": 0.1747
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_2_who",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 2: Who works there",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1743,
+     "y1": 0.1747,
+     "x2": 0.3856,
+     "y2": 0.1994
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_2_employer",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 2: Employer",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.1747,
+     "x2": 0.6145,
+     "y2": 0.1994
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_2_pay",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 2: Pay before taxes ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6145,
+     "y1": 0.1747,
+     "x2": 0.7817,
+     "y2": 0.1994
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_2_often",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 2: How often paid",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7817,
+     "y1": 0.1747,
+     "x2": 0.9402,
+     "y2": 0.1994
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_3_who",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 3: Who works there",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.1743,
+     "y1": 0.1994,
+     "x2": 0.3856,
+     "y2": 0.2241
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_3_employer",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 3: Employer",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3856,
+     "y1": 0.1994,
+     "x2": 0.6145,
+     "y2": 0.2241
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_3_pay",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 3: Pay before taxes ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6145,
+     "y1": 0.1994,
+     "x2": 0.7817,
+     "y2": 0.2241
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "job_3_often",
+    "page": 2,
+    "section": "E. Money from work",
+    "label": "Job 3: How often paid",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7817,
+     "y1": 0.1994,
+     "x2": 0.9402,
+     "y2": 0.2241
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "rent",
+    "page": 2,
+    "section": "F. Bills each month",
+    "label": "Rent or mortgage ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": true,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.2836,
+     "x2": 0.3404,
+     "y2": 0.3065
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "power",
+    "page": 2,
+    "section": "F. Bills each month",
+    "label": "Gas and electricity ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3594,
+     "y1": 0.2836,
+     "x2": 0.6406,
+     "y2": 0.3065
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "childcare",
+    "page": 2,
+    "section": "F. Bills each month",
+    "label": "Child care ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6596,
+     "y1": 0.2836,
+     "x2": 0.9408,
+     "y2": 0.3065
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "heat",
+    "page": 2,
+    "section": "F. Bills each month",
+    "label": "Do you pay for heating or cooling separately from rent?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.3307,
+     "x2": 0.9408,
+     "y2": 0.3514
+    },
+    "option_boxes": [
+     {
+      "x1": 0.0592,
+      "y1": 0.3369,
+      "x2": 0.0758,
+      "y2": 0.3498
+     },
+     {
+      "x1": 0.1294,
+      "y1": 0.3369,
+      "x2": 0.146,
+      "y2": 0.3498
+     }
+    ]
+   },
+   {
+    "id": "rep",
+    "page": 2,
+    "section": "G. Someone to act for you (optional)",
+    "label": "Name of your representative",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.4104,
+     "x2": 0.5624,
+     "y2": 0.4333
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "rep_phone",
+    "page": 2,
+    "section": "G. Someone to act for you (optional)",
+    "label": "Their phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5814,
+     "y1": 0.4104,
+     "x2": 0.9408,
+     "y2": 0.4333
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "doctor",
+    "page": 2,
+    "section": "H. For your doctor or clinic",
+    "label": "Name of doctor or clinic",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.5119,
+     "x2": 0.5624,
+     "y2": 0.5348
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "cost",
+    "page": 2,
+    "section": "H. For your doctor or clinic",
+    "label": "Expected yearly cost ($)",
+    "type": "money",
+    "also": [
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "someone_else",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5814,
+     "y1": 0.5119,
+     "x2": 0.9408,
+     "y2": 0.5348
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "truth",
+    "page": 2,
+    "section": "I. Rights and responsibilities",
+    "label": "I declare under penalty of perjury that my answers are correct and complete.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.5796,
+     "x2": 0.0758,
+     "y2": 0.5924
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "checks",
+    "page": 2,
+    "section": "I. Rights and responsibilities",
+    "label": "I understand that the county will compare my answers with bank, tax and immigration records.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.6021,
+     "x2": 0.0758,
+     "y2": 0.6149
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "changes",
+    "page": 2,
+    "section": "I. Rights and responsibilities",
+    "label": "I agree to report changes in income within 10 days.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.6246,
+     "x2": 0.0758,
+     "y2": 0.6374
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature2",
+    "page": 2,
+    "section": "I. Rights and responsibilities",
+    "label": "Signature of person applying",
+    "type": "signature",
+    "also": [],
+    "required": true,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.6613,
+     "x2": 0.6343,
+     "y2": 0.6942
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed2",
+    "page": 2,
+    "section": "I. Rights and responsibilities",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6532,
+     "y1": 0.6613,
+     "x2": 0.9408,
+     "y2": 0.6942
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "address-change": {
+  "file": "address-change.jpg",
+  "kind": "handwritten",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "Change of Address",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "name",
+    "page": 1,
+    "section": "Member",
+    "label": "Member name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "Rosa Delgado Quispe",
+    "cells": null,
+    "box": {
+     "x1": 0.0617,
+     "y1": 0.1567,
+     "x2": 0.5927,
+     "y2": 0.1885
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "member_no",
+    "page": 1,
+    "section": "Member",
+    "label": "Member number",
+    "type": "id_number",
+    "also": [
+     "number",
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "40071836",
+    "cells": null,
+    "box": {
+     "x1": 0.6115,
+     "y1": 0.1593,
+     "x2": 0.9434,
+     "y2": 0.1902
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "Member",
+    "label": "Date of birth (MM/DD/YYYY)",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "11/27/1964",
+    "cells": null,
+    "box": {
+     "x1": 0.0613,
+     "y1": 0.2152,
+     "x2": 0.3809,
+     "y2": 0.246
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "email",
+    "page": 1,
+    "section": "Member",
+    "label": "Email address",
+    "type": "email",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "rosa.delgado64@example.com",
+    "cells": null,
+    "box": {
+     "x1": 0.3997,
+     "y1": 0.2168,
+     "x2": 0.943,
+     "y2": 0.2487
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "old_street",
+    "page": 1,
+    "section": "Old address",
+    "label": "Street and number",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "2218 Larch Avenue, Apt 7",
+    "cells": null,
+    "box": {
+     "x1": 0.0606,
+     "y1": 0.3036,
+     "x2": 0.7243,
+     "y2": 0.336
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "old_zip",
+    "page": 1,
+    "section": "Old address",
+    "label": "ZIP code",
+    "type": "text",
+    "also": [
+     "number",
+     "id_number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "97206",
+    "cells": null,
+    "box": {
+     "x1": 0.743,
+     "y1": 0.3068,
+     "x2": 0.9423,
+     "y2": 0.337
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "new_street",
+    "page": 1,
+    "section": "New address",
+    "label": "Street and number",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "560 Quarry Road",
+    "cells": null,
+    "box": {
+     "x1": 0.0599,
+     "y1": 0.3919,
+     "x2": 0.7236,
+     "y2": 0.4243
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "new_unit",
+    "page": 1,
+    "section": "New address",
+    "label": "Apt. or unit",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.7423,
+     "y1": 0.3951,
+     "x2": 0.9416,
+     "y2": 0.4254
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "new_city",
+    "page": 1,
+    "section": "New address",
+    "label": "City",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "Gresham",
+    "cells": null,
+    "box": {
+     "x1": 0.0594,
+     "y1": 0.4504,
+     "x2": 0.5517,
+     "y2": 0.482
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "new_state",
+    "page": 1,
+    "section": "New address",
+    "label": "State",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "OR",
+    "cells": null,
+    "box": {
+     "x1": 0.5704,
+     "y1": 0.4528,
+     "x2": 0.7113,
+     "y2": 0.4828
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "new_zip",
+    "page": 1,
+    "section": "New address",
+    "label": "ZIP code",
+    "type": "text",
+    "also": [
+     "number",
+     "id_number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "97030",
+    "cells": null,
+    "box": {
+     "x1": 0.73,
+     "y1": 0.4536,
+     "x2": 0.9411,
+     "y2": 0.4839
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "move_date",
+    "page": 1,
+    "section": "New address",
+    "label": "Date you moved or will move",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "01/09/2027",
+    "cells": null,
+    "box": {
+     "x1": 0.0589,
+     "y1": 0.5089,
+     "x2": 0.3404,
+     "y2": 0.5395
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "home_phone",
+    "page": 1,
+    "section": "New address",
+    "label": "Home phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.3591,
+     "y1": 0.5103,
+     "x2": 0.6405,
+     "y2": 0.5409
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "cell",
+    "page": 1,
+    "section": "New address",
+    "label": "Cell phone",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": "503-555-0148",
+    "cells": null,
+    "box": {
+     "x1": 0.6592,
+     "y1": 0.5117,
+     "x2": 0.9407,
+     "y2": 0.5424
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "cards",
+    "page": 1,
+    "section": "What should we do?",
+    "label": "Send new bank cards to the new address?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "Yes",
+     "No"
+    ],
+    "value": "Yes",
+    "cells": null,
+    "box": {
+     "x1": 0.0583,
+     "y1": 0.5972,
+     "x2": 0.4897,
+     "y2": 0.6199
+    },
+    "option_boxes": [
+     {
+      "x1": 0.0583,
+      "y1": 0.6034,
+      "x2": 0.075,
+      "y2": 0.6163
+     },
+     {
+      "x1": 0.1285,
+      "y1": 0.6038,
+      "x2": 0.1452,
+      "y2": 0.6167
+     }
+    ]
+   },
+   {
+    "id": "statements",
+    "page": 1,
+    "section": "What should we do?",
+    "label": "How do you want your statements?",
+    "type": "choice_one",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [
+     "On paper",
+     "By email"
+    ],
+    "value": "On paper",
+    "cells": null,
+    "box": {
+     "x1": 0.5085,
+     "y1": 0.5994,
+     "x2": 0.94,
+     "y2": 0.622
+    },
+    "option_boxes": [
+     {
+      "x1": 0.5085,
+      "y1": 0.6056,
+      "x2": 0.5252,
+      "y2": 0.6185
+     },
+     {
+      "x1": 0.6178,
+      "y1": 0.6061,
+      "x2": 0.6345,
+      "y2": 0.619
+     }
+    ]
+   },
+   {
+    "id": "others",
+    "page": 1,
+    "section": "What should we do?",
+    "label": "Other people on your account who moved with you",
+    "type": "long_text",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0577,
+     "y1": 0.6471,
+     "x2": 0.9396,
+     "y2": 0.6952
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "confirm",
+    "page": 1,
+    "section": "Signature",
+    "label": "I confirm that I am the account holder and that this information is correct.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0573,
+     "y1": 0.7346,
+     "x2": 0.074,
+     "y2": 0.7475
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "Signature",
+    "label": "Signature of member",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0568,
+     "y1": 0.7725,
+     "x2": 0.6321,
+     "y2": 0.8155
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "Signature",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6507,
+     "y1": 0.7753,
+     "x2": 0.9386,
+     "y2": 0.817
+    },
+    "option_boxes": []
+   }
+  ]
+ },
+ "prize-scam": {
+  "file": "prize-scam.jpg",
+  "kind": "scam",
+  "origin": "made",
+  "source": null,
+  "language": "en",
+  "title": "Winner Release Form",
+  "page_count": 1,
+  "fields": [
+   {
+    "id": "name",
+    "page": 1,
+    "section": "Your details",
+    "label": "Full name",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0609,
+     "y1": 0.2615,
+     "x2": 0.5919,
+     "y2": 0.2933
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "dob",
+    "page": 1,
+    "section": "Your details",
+    "label": "Date of birth",
+    "type": "date",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6106,
+     "y1": 0.2641,
+     "x2": 0.9426,
+     "y2": 0.295
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "address",
+    "page": 1,
+    "section": "Your details",
+    "label": "Home address",
+    "type": "address",
+    "also": [
+     "text"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0604,
+     "y1": 0.3206,
+     "x2": 0.5914,
+     "y2": 0.3524
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "phone",
+    "page": 1,
+    "section": "Your details",
+    "label": "Mobile number",
+    "type": "phone",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6102,
+     "y1": 0.3232,
+     "x2": 0.9422,
+     "y2": 0.3541
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "bank",
+    "page": 1,
+    "section": "Where we send your money",
+    "label": "Name of your bank",
+    "type": "text",
+    "also": [],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0597,
+     "y1": 0.4117,
+     "x2": 0.4912,
+     "y2": 0.4431
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "account",
+    "page": 1,
+    "section": "Where we send your money",
+    "label": "Account number",
+    "type": "id_number",
+    "also": [
+     "text",
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5099,
+     "y1": 0.4139,
+     "x2": 0.9414,
+     "y2": 0.4452
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "password",
+    "page": 1,
+    "section": "Where we send your money",
+    "label": "Online banking password",
+    "type": "text",
+    "also": [
+     "id_number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0592,
+     "y1": 0.4708,
+     "x2": 0.4907,
+     "y2": 0.5022
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "otp",
+    "page": 1,
+    "section": "Where we send your money",
+    "label": "One-time code we sent to your phone",
+    "type": "text",
+    "also": [
+     "id_number",
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5095,
+     "y1": 0.473,
+     "x2": 0.941,
+     "y2": 0.5043
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "card1",
+    "page": 1,
+    "section": "Release fee",
+    "label": "Gift card number 1",
+    "type": "id_number",
+    "also": [
+     "text",
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0584,
+     "y1": 0.5816,
+     "x2": 0.4899,
+     "y2": 0.613
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "card2",
+    "page": 1,
+    "section": "Release fee",
+    "label": "Gift card number 2",
+    "type": "id_number",
+    "also": [
+     "text",
+     "number"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.5086,
+     "y1": 0.5838,
+     "x2": 0.9401,
+     "y2": 0.6151
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "secret",
+    "page": 1,
+    "section": "Declaration",
+    "label": "I agree to keep this prize confidential and I give up my right to a refund of any fees.",
+    "type": "checkbox",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0579,
+     "y1": 0.6567,
+     "x2": 0.0746,
+     "y2": 0.6696
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signature",
+    "page": 1,
+    "section": "Declaration",
+    "label": "Signature",
+    "type": "signature",
+    "also": [],
+    "required": false,
+    "consent": true,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.0574,
+     "y1": 0.6964,
+     "x2": 0.6327,
+     "y2": 0.7395
+    },
+    "option_boxes": []
+   },
+   {
+    "id": "signed_on",
+    "page": 1,
+    "section": "Declaration",
+    "label": "Date",
+    "type": "signature",
+    "also": [
+     "date"
+    ],
+    "required": false,
+    "consent": false,
+    "filled_by": "person",
+    "options": [],
+    "value": null,
+    "cells": null,
+    "box": {
+     "x1": 0.6513,
+     "y1": 0.6993,
+     "x2": 0.9392,
+     "y2": 0.7409
+    },
+    "option_boxes": []
+   }
+  ]
+ }
+}
