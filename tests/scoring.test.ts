@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import type { TruthField } from "@/scripts/samples/paper";
+import { loadLabels, turnBox } from "@/scripts/lib/labels";
+import { PEOPLE } from "@/scripts/lib/people";
+import { lands, overlap, pairFields, sameWriting, scoreForm, scoreInterview, similarity } from "@/scripts/lib/scoring";
+import { field, form } from "./helpers/forms";
+
+const box = (x1: number, y1: number, x2: number, y2: number) => ({ x1, y1, x2, y2 });
+const truth = (over: Partial<TruthField> & Pick<TruthField, "id" | "label">): TruthField => ({
+  page: 1,
+  section: null,
+  type: "text",
+  also: [],
+  required: false,
+  consent: false,
+  filled_by: "person",
+  options: [],
+  value: null,
+  cells: null,
+  box: box(0.1, 0.1, 0.5, 0.13),
+  option_boxes: [],
+  ...over,
+});
+const agree = { verdict: "agree", seenLabel: null, seenValue: null, reason: "", differsIn: "nothing" } as const;
+const disagree = { ...agree, verdict: "disagree", differsIn: "existing_value" } as const;
+
+describe("label matching", () => {
+  it("forgives punctuation, numbering and a printed date pattern", () => {
+    expect(similarity("1. Nombre del Empleador", "Nombre del empleador:")).toBe(1);
+    expect(similarity("Date of birth (MM/DD/YYYY)", "Date of birth")).toBeGreaterThanOrEqual(0.8);
+    expect(similarity("رقم الهاتف", "رقم الهاتف*")).toBe(1);
+    expect(similarity("Número de teléfono", "Numero de telefono")).toBe(1);
+    expect(similarity("Household income last month", "Household incorne last month")).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it("does not take a different question for the same one", () => {
+    expect(similarity("Last name", "First name")).toBeLessThan(0.6);
+    expect(similarity("Landlord's phone", "Daytime phone")).toBeLessThan(0.6);
+    expect(similarity("Name", "Name of your bank")).toBeLessThan(0.6);
+    expect(similarity("Home phone", "Cell phone")).toBeLessThan(0.6);
+    expect(similarity("", "Date")).toBe(0);
+  });
+
+  it("uses the place on the page to tell twins apart", () => {
+    const real = [
+      truth({ id: "home", label: "Phone number", box: box(0.1, 0.2, 0.4, 0.23) }),
+      truth({ id: "contact", label: "Phone number", box: box(0.6, 0.8, 0.9, 0.83) }),
+    ];
+    const found = [
+      field({ id: "low", label: "Phone number", box: box(0.61, 0.8, 0.9, 0.83) }),
+      field({ id: "high", label: "Phone number", box: box(0.1, 0.21, 0.4, 0.23) }),
+    ];
+    const pairs = pairFields(real, found);
+    expect(pairs.get("home")?.id).toBe("high");
+    expect(pairs.get("contact")?.id).toBe("low");
+  });
+
+  it("accepts part of a label only in the right place", () => {
+    const real = [truth({ id: "contact", label: "Phone number", box: box(0.6, 0.8, 0.9, 0.83) })];
+    const label = "Person to call in an emergency: Phone number";
+    expect(pairFields(real, [field({ id: "x", label, box: box(0.6, 0.8, 0.9, 0.83) })]).size).toBe(1);
+    expect(pairFields(real, [field({ id: "x", label, box: box(0.1, 0.2, 0.4, 0.23) })]).size).toBe(0);
+  });
+
+  it("never counts one found field twice, and never crosses pages", () => {
+    const real = [truth({ id: "a", label: "Date" }), truth({ id: "b", label: "Date" }), truth({ id: "c", label: "Date", page: 2 })];
+    expect(pairFields(real, [field({ id: "only", label: "Date" })]).size).toBe(1);
+  });
+
+  it("pairs a question without a printed label by its choices", () => {
+    const options = ["Single or Married filing separately", "Married filing jointly", "Head of household"];
+    const real = [truth({ id: "status", label: "(c) Filing status", type: "choice_one", options })];
+    const found = [field({ id: "x", label: "(c)", type: "choice_one", options: options.map((label) => ({ label, box: null })) })];
+    expect(pairFields(real, found).size).toBe(1);
+  });
+});
+
+describe("places on the page", () => {
+  it("measures overlap and whether an answer lands in its space", () => {
+    expect(overlap(box(0, 0, 1, 1), box(0, 0, 1, 1))).toBe(1);
+    expect(overlap(box(0, 0, 0.5, 1), box(0.5, 0, 1, 1))).toBe(0);
+    expect(overlap(null, box(0, 0, 1, 1))).toBe(0);
+    expect(lands(box(0.1, 0.1, 0.3, 0.12), box(0.1, 0.1, 0.5, 0.13))).toBe(true);
+    expect(lands(box(0.1, 0.2, 0.3, 0.22), box(0.1, 0.1, 0.5, 0.13))).toBe(false);
+  });
+
+  it("turns boxes with the page, and four quarter turns bring them back", () => {
+    const start = box(0.1, 0.2, 0.4, 0.25);
+    let now = start;
+    for (let i = 0; i < 4; i++) now = turnBox(now, 90);
+    for (const key of ["x1", "y1", "x2", "y2"] as const) expect(now[key]).toBeCloseTo(start[key], 10);
+    // The top left corner of an upright page goes to the top right after a clockwise turn.
+    expect(turnBox(box(0, 0, 0.1, 0.1), 90)).toEqual({ x1: 0.9, y1: 0, x2: 1, y2: 0.1 });
+    const twice = turnBox(turnBox(start, 90), 90);
+    const half = turnBox(start, 180);
+    for (const key of ["x1", "y1", "x2", "y2"] as const) expect(twice[key]).toBeCloseTo(half[key], 10);
+    const back = turnBox(turnBox(start, 90), 270);
+    for (const key of ["x1", "y1", "x2", "y2"] as const) expect(back[key]).toBeCloseTo(start[key], 10);
+  });
+});
+
+describe("form score", () => {
+  it("counts a wrong digit as a misreading and says whether it was flagged", () => {
+    const real = [
+      truth({ id: "no", label: "Member number", type: "id_number", value: "40071836" }),
+      truth({ id: "zip", label: "ZIP code", value: "97030", box: box(0.6, 0.5, 0.8, 0.53) }),
+      truth({ id: "apt", label: "Apartment", box: box(0.6, 0.6, 0.8, 0.63) }),
+    ];
+    const read = form([
+      field({ id: "p1_no", label: "Member number", type: "id_number", existingValue: "40071838", check: disagree }),
+      field({ id: "p1_zip", label: "ZIP code", existingValue: " 97030 ", check: agree }),
+      field({ id: "p1_ghost", label: "Vessel registration number", check: agree }),
+    ]);
+    const missed = [field({ id: "p1_added_apt", label: "Apartment", source: "second_reader" })];
+    const score = scoreForm(real, read, missed, { planted: 2, caught: 2 });
+    expect(score).toMatchObject({
+      fields: 3,
+      found: 2,
+      invented: ["Vessel registration number"],
+      notFound: ["Apartment"],
+      written: 2,
+      rightWritten: 1,
+      misread: [{ label: "Member number", truth: "40071836", read: "40071838" }],
+      recovered: 1,
+      mistakes: 2, // The digit and the field that does not exist.
+      mistakesFlagged: 1,
+      falseAlarms: 0,
+      checked: 3,
+      disagree: 1,
+      decoysCaught: 2,
+    });
+  });
+
+  it("counts a flag on a correct field as a false alarm", () => {
+    const real = [truth({ id: "a", label: "City", value: "Gresham" })];
+    const read = form([field({ id: "p1_a", label: "City", existingValue: "Gresham", check: disagree })]);
+    expect(scoreForm(real, read, [], { planted: 0, caught: 0 })).toMatchObject({ mistakes: 0, falseAlarms: 1 });
+  });
+
+  it("forgives spacing and capitals in handwriting, but not digits or letters", () => {
+    expect(sameWriting("560  Quarry Road", "560 quarry road")).toBe(true);
+    expect(sameWriting("560 Quarry Rd", "560 Quarry Road")).toBe(false);
+    expect(sameWriting(null, "")).toBe(true);
+  });
+});
+
+describe("interview score", () => {
+  const person = {
+    form: "x",
+    language: "es" as const,
+    about: "",
+    facts: { a: { says: "soltera", expect: ["Single"] }, b: { says: "no tengo", expect: null } },
+  };
+  const real = [truth({ id: "a", label: "Marital status" }), truth({ id: "b", label: "Email", box: box(0.1, 0.4, 0.5, 0.43) })];
+  const read = form([field({ id: "p1_a", label: "Marital status" }), field({ id: "p1_b", label: "Email" })]);
+  const said = (value: string) => ({ status: "answered", value, quote: "x", via: "chat", respelled: false }) as const;
+
+  it("wants the right value, and a blank where there is no answer", () => {
+    expect(scoreInterview(person, real, read, { p1_a: said("single") })).toEqual({ facts: 2, right: 2, wrong: [] });
+    const invented = scoreInterview(person, real, read, { p1_a: said("Married"), p1_b: said("maria@example.com") });
+    expect(invented.right).toBe(0);
+    expect(invented.wrong).toHaveLength(2);
+  });
+});
+
+describe("ground truth", () => {
+  const labels = loadLabels();
+
+  it("covers the kinds of form the brief asks for", () => {
+    const kinds = labels.map((l) => l.kind);
+    expect(labels.length).toBeGreaterThanOrEqual(8);
+    expect(kinds.filter((k) => k === "clean_scan").length).toBeGreaterThanOrEqual(2);
+    expect(kinds.filter((k) => k === "phone_photo").length).toBeGreaterThanOrEqual(2);
+    expect(kinds).toContain("pdf_table");
+    expect(kinds).toContain("handwritten");
+    expect(labels.filter((l) => l.language !== "en").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(labels.map((l) => [l.id, l] as const))("%s has a sensible label for every field", (_, label) => {
+    const ids = label.fields.map((f) => f.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const f of label.fields) {
+      expect(f.page).toBeLessThanOrEqual(label.page_count);
+      expect(f.box!.x2).toBeGreaterThan(f.box!.x1);
+      expect(f.box!.y2).toBeGreaterThan(f.box!.y1);
+      expect(f.option_boxes).toHaveLength(f.options.length);
+      expect(f.options.length > 0).toBe(f.type === "choice_one" || f.type === "choice_many");
+    }
+    // Labels have to be different enough to be told apart, or the score would be a guess.
+    const pairs = pairFields(
+      label.fields,
+      label.fields.map((f) => field({ id: f.id, page: f.page, label: f.label, box: f.box, options: f.options.map((o) => ({ label: o, box: null })) })),
+    );
+    for (const f of label.fields) expect(pairs.get(f.id)?.id).toBe(f.id);
+  });
+
+  it("only gives the made-up people facts for fields that exist and that they may answer", () => {
+    for (const person of PEOPLE) {
+      const { fields } = labels.find((l) => l.id === person.form)!;
+      const theirs = fields.filter((f) => f.filled_by === "person" && f.type !== "signature" && !f.consent).map((f) => f.id);
+      expect(Object.keys(person.facts).sort()).toEqual(theirs.sort());
+      for (const fact of Object.values(person.facts)) for (const id of fact.covers ?? []) expect(theirs).toContain(id);
+    }
+  });
+});

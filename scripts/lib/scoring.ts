@@ -1,0 +1,288 @@
+import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
+import type { TruthField } from "../samples/paper";
+import type { Person } from "./people";
+
+/**
+ * How the eval decides what counts as right. Pure functions, tested in tests/scoring.test.ts,
+ * because a number is only as good as the ruler behind it.
+ */
+
+/** Lower case, no accents or punctuation, no list numbers such as "4." or "(c)" at the start. */
+export function plainText(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/^\s*(\(?\w{1,2}[.)]|\d+\([a-z]\))\s+/u, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Share of items two lists have in common, 0 to 1. */
+function dice(a: readonly string[], b: readonly string[], same: (x: string, y: string) => boolean): number {
+  const pool = [...b];
+  let shared = 0;
+  for (const item of a) {
+    const at = pool.findIndex((other) => same(item, other));
+    if (at === -1) continue;
+    pool.splice(at, 1);
+    shared++;
+  }
+  return a.length + b.length ? (2 * shared) / (a.length + b.length) : 0;
+}
+
+const letterPairs = (s: string) => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2));
+const byLetters = (a: string, b: string) => (a === b ? 1 : dice(letterPairs(a), letterPairs(b), Object.is));
+
+/**
+ * 0 to 1. Letters alone would call "Last name" and "First name" the same, and words alone
+ * would fail a label over one misread letter, so both have to agree.
+ */
+export function similarity(a: string, b: string): number {
+  const [x, y] = [plainText(a), plainText(b)];
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const [left, right] = [x.split(" "), y.split(" ")];
+  const letters = byLetters(x, y);
+  const score = left.length === 1 && right.length === 1 ? letters : Math.min(letters, dice(left, right, (p, q) => byLetters(p, q) >= 0.8));
+  // "Date of birth" and "Date of birth (MM/DD/YYYY)" are the same question.
+  const lengths = [x.length, y.length].sort((p, q) => p - q) as [number, number];
+  return isPartOf(x, y) && lengths[0] >= lengths[1] / 2 ? Math.max(score, 0.8) : score;
+}
+
+/** True if one label is a run of whole words inside the other. */
+function isPartOf(a: string, b: string): boolean {
+  const [x, y] = [plainText(a), plainText(b)];
+  const [short, long] = x.length < y.length ? [x, y] : [y, x];
+  return short.length >= 4 && ` ${long} `.includes(` ${short} `);
+}
+
+const area = (b: Box) => Math.max(0, b.x2 - b.x1) * Math.max(0, b.y2 - b.y1);
+
+export function overlap(a: Box | null, b: Box | null): number {
+  if (!a || !b) return 0;
+  const shared = area({
+    x1: Math.max(a.x1, b.x1),
+    y1: Math.max(a.y1, b.y1),
+    x2: Math.min(a.x2, b.x2),
+    y2: Math.min(a.y2, b.y2),
+  });
+  return shared / (area(a) + area(b) - shared || 1);
+}
+
+/** True if the middle of the predicted box lies in the real answer space, give or take 1% of the page. */
+export function lands(predicted: Box, truth: Box): boolean {
+  const x = (predicted.x1 + predicted.x2) / 2;
+  const y = (predicted.y1 + predicted.y2) / 2;
+  const slack = 0.01;
+  return x >= truth.x1 - slack && x <= truth.x2 + slack && y >= truth.y1 - slack && y <= truth.y2 + slack;
+}
+
+const LABEL_FLOOR = 0.6;
+
+type Found = Pick<FormField, "id" | "page" | "label" | "options" | "box">;
+
+/**
+ * Pairs each real field with at most one found field. The label has to match. The place on
+ * the page only decides between fields with the same label, such as two "Phone number"s.
+ */
+export function pairFields<F extends Found>(truth: readonly TruthField[], found: readonly F[]): Map<string, F> {
+  const candidates: { truth: TruthField; field: F; score: number }[] = [];
+  for (const t of truth) {
+    for (const f of found) {
+      if (t.page !== f.page) continue;
+      // The W-4 prints no label for its filing status, only the three choices.
+      const sameOptions = t.options.length > 0 ? sharedOptions(t, f) * 0.95 : 0;
+      // "Phone number" against "Emergency contact: Phone number": fine, if it is in the right place.
+      const partInPlace = f.box && t.box && lands(f.box, t.box) && isPartOf(t.label, f.label) ? 0.75 : 0;
+      const label = Math.max(similarity(t.label, f.label), sameOptions, partInPlace);
+      if (label < LABEL_FLOOR) continue;
+      candidates.push({ truth: t, field: f, score: label + 0.5 * nearness(t.box, f.box) });
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  const pairs = new Map<string, F>();
+  const used = new Set<string>();
+  for (const { truth: t, field } of candidates) {
+    if (pairs.has(t.id) || used.has(field.id)) continue;
+    pairs.set(t.id, field);
+    used.add(field.id);
+  }
+  return pairs;
+}
+
+function nearness(a: Box | null, b: Box | null): number {
+  if (!a || !b) return 0;
+  const gap = Math.hypot((a.x1 + a.x2 - b.x1 - b.x2) / 2, (a.y1 + a.y2 - b.y1 - b.y2) / 2);
+  return Math.max(0, 1 - gap * 3);
+}
+
+function sharedOptions(truth: TruthField, found: Found): number {
+  if (truth.options.length === 0 || found.options.length === 0) return truth.options.length === found.options.length ? 1 : 0;
+  const matched = truth.options.filter((o) => found.options.some((f) => similarity(o, f.label) >= 0.75)).length;
+  return matched / Math.max(truth.options.length, found.options.length);
+}
+
+/** Handwriting has to be read exactly. Only spacing and capital letters are forgiven. */
+export const sameWriting = (a: string | null, b: string | null): boolean => {
+  const tidy = (s: string | null) => (s ?? "").normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+  return tidy(a) === tidy(b);
+};
+
+export type FormScore = {
+  fields: number;
+  found: number;
+  /** Fields the first reader listed that are not on the page. */
+  invented: string[];
+  notFound: string[];
+  rightType: number;
+  rightRequired: number;
+  rightConsent: number;
+  rightFiller: number;
+  choices: number;
+  rightChoices: number;
+  /** Spaces split into one box per character. */
+  gridded: number;
+  rightGridded: number;
+  written: number;
+  rightWritten: number;
+  misread: { label: string; truth: string; read: string | null }[];
+  blank: number;
+  rightBlank: number;
+  boxes: number;
+  boxesOnTarget: number;
+  /** Fields with a box out of those found. The rest are listed on the answer sheet instead. */
+  meanOverlap: number;
+  checked: number;
+  agree: number;
+  disagree: number;
+  unreadable: number;
+  /** First-reader mistakes, and how many of them the second reader flagged. */
+  mistakes: number;
+  mistakesFlagged: number;
+  /** Correct fields the second reader flagged anyway. Each one costs the person a look. */
+  falseAlarms: number;
+  /** Fields the first reader missed and the second reader offered. */
+  recovered: number;
+  decoysPlanted: number;
+  decoysCaught: number;
+};
+
+export function scoreForm(
+  truth: readonly TruthField[],
+  form: FormDoc,
+  missed: readonly FormField[],
+  decoys: { planted: number; caught: number },
+): FormScore {
+  const pairs = pairFields(truth, form.fields);
+  const used = new Set([...pairs.values()].map((f) => f.id));
+  const lost = truth.filter((t) => !pairs.has(t.id));
+  const score: FormScore = {
+    fields: truth.length,
+    found: pairs.size,
+    invented: form.fields.filter((f) => !used.has(f.id)).map((f) => f.label),
+    notFound: lost.map((t) => t.label),
+    rightType: 0,
+    rightRequired: 0,
+    rightConsent: 0,
+    rightFiller: 0,
+    choices: 0,
+    rightChoices: 0,
+    gridded: 0,
+    rightGridded: 0,
+    written: 0,
+    rightWritten: 0,
+    misread: [],
+    blank: 0,
+    rightBlank: 0,
+    boxes: 0,
+    boxesOnTarget: 0,
+    meanOverlap: 0,
+    checked: 0,
+    agree: 0,
+    disagree: 0,
+    unreadable: 0,
+    mistakes: 0,
+    mistakesFlagged: 0,
+    falseAlarms: 0,
+    recovered: pairFields(lost, missed).size,
+    decoysPlanted: decoys.planted,
+    decoysCaught: decoys.caught,
+  };
+
+  let overlaps = 0;
+  for (const t of truth) {
+    if (t.value !== null) score.written++;
+    else score.blank++;
+    const f = pairs.get(t.id);
+    if (!f) {
+      if (t.value !== null) score.misread.push({ label: t.label, truth: t.value, read: null });
+      continue;
+    }
+    const typeOk = f.type === t.type || t.also.includes(f.type);
+    const valueOk = sameWriting(f.existingValue, t.value);
+    const choicesOk = t.options.length === 0 || sharedOptions(t, f) === 1;
+    if (typeOk) score.rightType++;
+    if (f.required === t.required) score.rightRequired++;
+    if (f.consent === t.consent) score.rightConsent++;
+    if (f.filledBy === t.filled_by) score.rightFiller++;
+    if (t.options.length) {
+      score.choices++;
+      if (choicesOk) score.rightChoices++;
+    }
+    if (t.cells !== null) {
+      score.gridded++;
+      if (f.cells === t.cells) score.rightGridded++;
+    }
+    if (t.value !== null) {
+      if (valueOk) score.rightWritten++;
+      else score.misread.push({ label: t.label, truth: t.value, read: f.existingValue });
+    } else if (f.existingValue === null) score.rightBlank++;
+    if (f.box && t.box) {
+      score.boxes++;
+      overlaps += overlap(f.box, t.box);
+      if (lands(f.box, t.box)) score.boxesOnTarget++;
+    }
+    countCheck(score, f, typeOk && valueOk && choicesOk && f.required === t.required && f.filledBy === t.filled_by);
+  }
+  for (const f of form.fields) if (!used.has(f.id)) countCheck(score, f, false);
+  score.meanOverlap = score.boxes ? overlaps / score.boxes : 0;
+  return score;
+}
+
+function countCheck(score: FormScore, field: FormField, isRight: boolean): void {
+  const verdict = field.check?.verdict;
+  if (!isRight) score.mistakes++;
+  if (verdict !== "agree" && verdict !== "disagree" && verdict !== "unreadable") return;
+  score.checked++;
+  score[verdict]++;
+  const flagged = verdict !== "agree";
+  if (!isRight && flagged) score.mistakesFlagged++;
+  if (isRight && flagged) score.falseAlarms++;
+}
+
+/** Names must keep their accents. Only capitals, spacing and punctuation are forgiven. */
+const plainValue = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+export type InterviewScore = {
+  facts: number;
+  right: number;
+  wrong: { label: string; expected: string[] | null; got: string | null }[];
+};
+
+/** Compares what the interview put on the form with what the person meant. */
+export function scoreInterview(person: Person, truth: readonly TruthField[], form: FormDoc, answers: Answers): InterviewScore {
+  const pairs = pairFields(truth, form.fields);
+  const score: InterviewScore = { facts: 0, right: 0, wrong: [] };
+  for (const [id, fact] of Object.entries(person.facts)) {
+    const field = pairs.get(id);
+    if (!field) continue; // Not found by the readers. That is counted there, not here.
+    score.facts++;
+    const answer = answers[field.id];
+    const got = answer?.status === "answered" ? answer.value : null;
+    const ok = fact.expect === null ? got === null : got !== null && fact.expect.some((e) => plainValue(e) === plainValue(got));
+    if (ok) score.right++;
+    else score.wrong.push({ label: field.label, expected: fact.expect, got });
+  }
+  return score;
+}
