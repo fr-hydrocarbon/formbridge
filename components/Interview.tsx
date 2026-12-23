@@ -40,9 +40,12 @@ export function Interview({
   const { done, total } = progress(form, answers);
   const finished = reply?.stage === "done" && !busy;
 
-  // Put the cursor in the box, except on phones, where that would open the keyboard over the question.
+  // Put the cursor in the box. On a phone that would open the keyboard over the question, so
+  // there the page goes back to the top instead, where the paper and the new question are.
   useEffect(() => {
-    if (!busy && window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+    if (busy) return;
+    if (window.matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   }, [busy, reply]);
 
   const send = (message: string) => {
@@ -79,7 +82,14 @@ export function Interview({
       </div>
 
       <div className="interview-talk">
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label={t("answeredCount", { done, total })}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+        >
           <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
         </div>
         <p className="progress-text">{t("answeredCount", { done, total })}</p>
@@ -117,7 +127,7 @@ export function Interview({
             <p className="working">{t("nextQuestion")}</p>
           ) : (
             reply && (
-              <h1 className="question" lang={language} dir={LANGUAGES[language].dir}>
+              <h1 className="question" lang={language} dir={LANGUAGES[language].dir} data-field={field?.id}>
                 {reply.message}
               </h1>
             )
@@ -185,7 +195,7 @@ export function Interview({
         )}
 
         {!finished && (
-          <button type="button" className="link" onClick={onFinish}>
+          <button type="button" className="link link--start link--last" onClick={onFinish}>
             {t("stopHere")}
           </button>
         )}

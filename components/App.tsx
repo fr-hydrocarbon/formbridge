@@ -33,7 +33,15 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
   const [answers, setAnswers] = useState<Answers>({});
   const [usage, setUsage] = useState<UsageRecord[]>([]);
+  const [service, setService] = useState({ live: true, scripted: false });
   const work = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    fetch("/api/status")
+      .then((response) => response.json())
+      .then(setService)
+      .catch(() => {}); // Only decides on a warning. A real failure shows up where it happens.
+  }, []);
 
   const t = translator(language);
   const shown = interfaceLanguage(language);
@@ -132,6 +140,11 @@ export function App({ samples }: { samples: readonly Sample[] }) {
         onStartOver={step === "welcome" ? null : startOver}
       />
       <Banner language={language} />
+      {service.scripted && (
+        <p className="test-mode" lang="en" dir="ltr">
+          Test mode: scripted answers, not from Claude
+        </p>
+      )}
 
       {back[step] && (
         <p className="back">
@@ -151,7 +164,14 @@ export function App({ samples }: { samples: readonly Sample[] }) {
         />
       )}
       {step === "add" && (
-        <AddForm {...common} pages={pages} samples={samples} onPages={setPages} onRead={() => void read(pages)} />
+        <AddForm
+          {...common}
+          pages={pages}
+          samples={samples}
+          isLive={service.live}
+          onPages={setPages}
+          onRead={() => void read(pages)}
+        />
       )}
       {step === "reading" && (
         <ReadingScreen

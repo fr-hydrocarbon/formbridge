@@ -21,7 +21,16 @@ export function Welcome({ t, onChoose }: { t: Translate; onChoose: (code: Langua
     <main className="welcome">
       <section className="hero">
         <div className="hero-words">
-          <h1>{t("tagline")}</h1>
+          <h1>
+            {/* Two lines that each make sense, in every language. */}
+            {t("tagline")
+              .split(/(?<=[,،]) /)
+              .map((line) => (
+                <span key={line} className="line">
+                  {line}{" "}
+                </span>
+              ))}
+          </h1>
           <p className="lead">{t("intro")}</p>
           <h2 className="choose">{t("chooseLanguage")}</h2>
           <p className="choose-all">
@@ -60,7 +69,7 @@ export function Welcome({ t, onChoose }: { t: Translate; onChoose: (code: Langua
   );
 }
 
-/** The idea in one picture: a question leaves the paper, and the answer comes back to it. */
+/** The idea in one picture: people answer in their own words, and it lands in the right box. */
 function Crossing() {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
@@ -95,12 +104,13 @@ function Crossing() {
           </span>
         </div>
       </div>
-      <svg className="crossing-arc" viewBox="0 0 300 160" preserveAspectRatio="none">
-        <path d="M6 150C40 10 220 0 292 96" pathLength={1} />
-      </svg>
       <div key={turn} className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
         <span>{asked.question}</span>
         <em>{asked.said}</em>
+        <svg className="crossing-arrow" viewBox="0 0 150 74">
+          <path className="draws" d="M138 4C140 44 90 66 14 52" pathLength={1} />
+          <path className="appears" d="M30 38L12 52l20 13" />
+        </svg>
       </div>
     </div>
   );

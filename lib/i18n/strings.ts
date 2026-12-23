@@ -34,7 +34,7 @@ const en = {
   whatIsSent:
     "To read your form, FormBridge sends pictures of its pages and your answers to Claude, an AI made by Anthropic, which may keep them for up to 30 days. FormBridge keeps no copy. Your finished form is made on this device.",
   orSample: "No form at hand? Try one of ours.",
-  sampleNote: "Made-up forms for testing. No real office uses them.",
+  sampleNote: "Some are real US government forms. The others are made up for testing.",
 
   readingTitle: "Reading your form",
   readingHelp: "Two readers work on each page. The second one checks the first. A full page can take a minute or two.",
@@ -171,7 +171,7 @@ const es: Strings = {
   whatIsSent:
     "Para leer su formulario, FormBridge envía fotos de las páginas y sus respuestas a Claude, una IA de Anthropic, que puede guardarlas hasta 30 días. FormBridge no guarda ninguna copia. Su formulario terminado se crea en este dispositivo.",
   orSample: "¿No tiene un formulario a mano? Pruebe uno de los nuestros.",
-  sampleNote: "Formularios inventados para hacer pruebas. Ninguna oficina real los usa.",
+  sampleNote: "Algunos son formularios reales del gobierno de EE. UU. Los demás son inventados para hacer pruebas.",
 
   readingTitle: "Leyendo su formulario",
   readingHelp:

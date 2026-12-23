@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { MAX_PAGES, pagesFromFile, turnPage, type PageDraft } from "@/lib/client/pages";
+import { MAX_PAGES, pagesFromFile, pagesFromSample, turnPage, type PageDraft } from "@/lib/client/pages";
 import { asAppError } from "@/lib/client/reader";
-import type { AppError } from "@/lib/errors";
+import { AppError } from "@/lib/errors";
 import type { Sample } from "@/lib/samples";
 import { ErrorNote, type ScreenProps } from "./common";
 import { CameraIcon, FileIcon, TrashIcon, TurnIcon } from "./icons";
@@ -11,16 +11,25 @@ import { CameraIcon, FileIcon, TrashIcon, TurnIcon } from "./icons";
 // Listing only these types makes an iPhone convert its HEIC photos to JPEG by itself.
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,application/pdf";
 
+async function fetchSample(file: string): Promise<Uint8Array> {
+  const response = await fetch(`/samples/${file}`);
+  if (!response.ok) throw new Error(`sample ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 export function AddForm({
   t,
   language,
   pages,
   samples,
+  isLive,
   onPages,
   onRead,
 }: ScreenProps & {
   pages: PageDraft[];
   samples: readonly Sample[];
+  /** false when the server has no key, so people hear it before they take a photo. */
+  isLive: boolean;
   onPages: (change: (pages: PageDraft[]) => PageDraft[]) => void;
   onRead: () => void;
 }) {
@@ -29,49 +38,44 @@ export function AddForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
-  const add = async (chosen: readonly File[], replace = false) => {
+  const work = async (task: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      let room = MAX_PAGES - (replace ? 0 : pages.length);
+      await task();
+    } catch (e) {
+      setError(asAppError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = (chosen: readonly File[]) =>
+    work(async () => {
+      let room = MAX_PAGES - pages.length;
       const added: PageDraft[] = [];
       for (const file of chosen) {
         const drafts = await pagesFromFile(file, room);
         room -= drafts.length;
         added.push(...drafts);
       }
-      onPages((now) => [...(replace ? [] : now), ...added]);
-    } catch (e) {
-      setError(asAppError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+      onPages((now) => [...now, ...added]);
+    });
 
-  const openSample = async (sample: Sample) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(`/samples/${sample.file}`);
-      if (!response.ok) throw new Error(`sample ${response.status}`);
-      await add([new File([await response.blob()], sample.file)], true);
-    } catch (e) {
-      setError(asAppError(e));
-      setBusy(false);
-    }
-  };
+  const openSample = (sample: Sample) =>
+    work(async () => {
+      const [original, ...images] = await Promise.all([sample.file, ...(sample.pages ?? [])].map(fetchSample));
+      const drafts = images.length
+        ? pagesFromSample(sample.file, original!, images)
+        : await pagesFromFile(new File([original as BlobPart], sample.file), MAX_PAGES);
+      onPages(() => drafts);
+    });
 
-  const turn = async (page: PageDraft) => {
-    setBusy(true);
-    try {
+  const turn = (page: PageDraft) =>
+    work(async () => {
       const turned = await turnPage(page, 90);
       onPages((now) => now.map((p) => (p.id === page.id ? turned : p)));
-    } catch (e) {
-      setError(asAppError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const inputs = [
     { ref: camera, capture: "environment" as const, multiple: false },
@@ -82,6 +86,7 @@ export function AddForm({
     <main className="screen add">
       <h1>{t("addTitle")}</h1>
       <p className="lead">{t("addHelp")}</p>
+      {!isLive && <ErrorNote error={new AppError("no_api_key")} language={language} />}
 
       {inputs.map(({ ref, capture, multiple }, i) => (
         <input

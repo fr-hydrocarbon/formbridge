@@ -6,7 +6,7 @@ export const READER_MODEL = "claude-opus-5-6";
 export const HELPER_MODEL = "claude-sonnet-5-6";
 
 /** Bump when a prompt or schema changes, so old cached answers are not reused. */
-export const PROMPT_VERSION = "2026-12-23.1";
+export const PROMPT_VERSION = "2026-12-23.2";
 
 type Price = { input: number; output: number; cacheWrite: number; cacheRead: number };
 

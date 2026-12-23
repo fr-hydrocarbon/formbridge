@@ -81,7 +81,14 @@ export function PagePaper({
               key={marker.id}
               type="button"
               tabIndex={-1}
-              className={`paper-marker paper-marker--${marker.tone} ${marker.id === focusId ? "is-focus" : ""}`}
+              className={[
+                "paper-marker",
+                `paper-marker--${marker.tone}`,
+                box.x2 - box.x1 < 0.04 && "paper-marker--tick",
+                marker.id === focusId && "is-focus",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               style={place(box)}
               onClick={() => onPick?.(marker.id)}
               aria-label={String(marker.number)}

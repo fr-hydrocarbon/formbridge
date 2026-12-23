@@ -140,6 +140,7 @@ button:disabled {
   gap: 0.25rem;
 }
 .header-button {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -178,10 +179,24 @@ button:disabled {
   flex-wrap: wrap;
   gap: 0.1rem 1.5rem;
 }
+.test-mode {
+  position: fixed;
+  z-index: 40;
+  inset: auto auto 0.6rem 0.6rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 3px;
+  background: var(--look);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
 .back {
   max-width: 78rem;
   margin: 0 auto;
-  padding: 0.75rem clamp(1rem, 4vw, 2.5rem) 0;
+  padding: 0.4rem clamp(1rem, 4vw, 2.5rem) 0;
+}
+.back ~ .screen {
+  padding-top: 0.5rem;
 }
 .screen {
   max-width: 78rem;
@@ -261,6 +276,9 @@ button:disabled {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+.link--start {
+  justify-self: start;
+}
 .link:hover {
   color: var(--pen-dark);
   text-decoration-thickness: 2px;
@@ -311,6 +329,9 @@ button:disabled {
   line-height: 1.02;
   letter-spacing: -0.03em;
 }
+.line {
+  display: block;
+}
 .choose {
   margin-top: 1.9rem;
 }
@@ -344,11 +365,11 @@ button:disabled {
 
 .crossing {
   position: relative;
-  min-height: 30rem;
+  min-height: 29rem;
 }
 .crossing-stack {
   position: absolute;
-  inset: 4.6rem 22% 0 0;
+  inset: 1.6rem 20% 0 0;
 }
 .crossing-stack::before,
 .crossing-stack::after {
@@ -418,27 +439,42 @@ button:disabled {
     clip-path: inset(0 0 -2px 0);
   }
 }
-.crossing-arc {
+/* Hangs from the slip, so it always starts at the answer and points at the date. */
+.crossing-arrow {
   position: absolute;
-  z-index: 2;
-  top: 0.4rem;
-  left: 24%;
-  width: 46%;
-  height: 12.4rem;
+  top: calc(100% - 0.7rem);
+  left: -3.6rem;
+  width: 8.6rem;
   overflow: visible;
-  pointer-events: none;
 }
-.crossing-arc path {
+.crossing-arrow path {
   fill: none;
   stroke: var(--pen);
-  stroke-width: 3;
+  stroke-width: 4;
   stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.draws {
+  stroke-dasharray: 1;
+  animation: draw 0.5s 1s ease-out both;
+}
+.appears {
+  animation: appear 0.1s 1.45s both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 .crossing-slip {
   position: absolute;
   z-index: 3;
-  top: 8.6rem;
+  top: 6.4rem;
   right: 0;
   display: grid;
   gap: 0.45rem;
@@ -650,11 +686,12 @@ button:disabled {
   box-shadow: var(--sheet-shadow);
 }
 .paper-frame--follow {
-  height: min(68dvh, 46rem);
+  height: min(100dvh - 14.5rem, 46rem);
   background: #d5dce8;
 }
 .paper-page {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   transform-origin: 0 0;
   background: var(--sheet);
@@ -670,7 +707,6 @@ button:disabled {
   position: absolute;
   background: rgb(255 226 90 / 0.45);
   outline: 2px solid #e0b400;
-  outline-offset: 2px;
   mix-blend-mode: multiply;
 }
 .paper-marker {
@@ -682,16 +718,22 @@ button:disabled {
 }
 .paper-marker span {
   position: absolute;
-  top: -0.55rem;
-  inset-inline-end: -0.35rem;
-  min-width: 1.15rem;
-  padding: 0 0.2rem;
-  border-radius: 3px;
+  top: -0.7em;
+  right: -0.5em;
+  min-width: 1.7em;
+  padding: 0 0.3em;
+  border-radius: 0.3em;
   background: var(--pen);
   color: #fff;
-  font-size: 0.62rem;
+  font-size: clamp(6.5px, 1.95cqi, 12px);
   font-weight: 700;
-  line-height: 1.1rem;
+  line-height: 1.6;
+}
+/* Beside a tick box, not on top of it. */
+.paper-marker--tick span {
+  top: 50%;
+  right: calc(100% + 0.25em);
+  transform: translateY(-50%);
 }
 .paper-marker--look {
   border-color: var(--look);
@@ -900,8 +942,9 @@ button:disabled {
   position: sticky;
   bottom: 0;
   margin-top: 1.6rem;
-  padding: 0.9rem 0;
-  background: linear-gradient(transparent, var(--desk) 28%);
+  padding: 0.8rem 0 0.9rem;
+  border-top: 1px solid var(--rule);
+  background: var(--desk);
 }
 .notice,
 .error-note {
@@ -1095,8 +1138,13 @@ button:disabled {
   margin-top: 1.8rem;
 }
 .finish-papers {
+  position: sticky;
+  top: 4rem;
   display: grid;
   gap: 1.2rem;
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+  padding: 0 0.6rem 1.4rem 0;
 }
 .finish-sheets .copy + .copy {
   margin-top: 1.2rem;
@@ -1129,6 +1177,15 @@ button:disabled {
   color: var(--canary-ink);
   font-size: 0.9rem;
 }
+.answer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.2rem;
+}
+.answer-line .answer-value {
+  flex: 1 1 8rem;
+}
 .answer-value {
   color: var(--pen-dark);
   font-size: 1.15rem;
@@ -1148,9 +1205,6 @@ button:disabled {
   color: var(--look);
   font-size: 0.94rem;
   font-weight: 650;
-}
-.answers .row {
-  gap: 0 1.2rem;
 }
 .editor {
   display: grid;
@@ -1206,33 +1260,43 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
   .crossing {
-    order: -1;
-    min-height: 22rem;
+    min-height: 23rem;
   }
   .crossing-stack {
-    inset: 3.2rem 20% 0 0;
+    inset: 0.4rem 12% 0 0;
   }
   .crossing-form {
     gap: 0.75rem;
     padding: 1.1rem 1rem;
   }
   .crossing-slip {
-    top: 6.4rem;
+    top: 3.4rem;
     font-size: 1.05rem;
   }
-  .crossing-arc {
-    height: 9rem;
-  }
-  .review-papers {
+  .review-papers,
+  .finish-papers {
     position: static;
     max-height: none;
     padding: 0;
   }
-  .interview {
-    padding-top: 0.6rem;
-  }
   .interview-paper {
     position: static;
+  }
+  /* On a small screen the new question comes first and the receipt for the last answer after it. */
+  .interview-talk > * {
+    order: 2;
+  }
+  .interview-talk > .progress {
+    order: 0;
+  }
+  .interview-talk > .progress-text {
+    order: 1;
+  }
+  .interview-talk > .slip {
+    order: 3;
+  }
+  .interview-talk > .link--last {
+    order: 4;
   }
   .paper-frame--follow {
     height: 30dvh;
@@ -1245,6 +1309,26 @@ button:disabled {
   }
   .banner {
     font-size: 0.8rem;
+  }
+}
+@media (max-width: 560px) {
+  /* The words on the buttons matter more here than the name. The mark stays. */
+  .header:has(.header-button) .brand-name {
+    display: none;
+  }
+  .header {
+    padding-block: 0.3rem;
+  }
+  .banner {
+    padding-block: 0.35rem;
+    font-size: 0.73rem;
+    line-height: 1.3;
+  }
+  .banner svg {
+    display: none;
+  }
+  .test-mode {
+    font-size: 0.66rem;
   }
 }
 @media (max-width: 480px) {

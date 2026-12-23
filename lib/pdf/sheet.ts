@@ -2,7 +2,7 @@ import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import type { NotPlaced } from "./fill";
-import type { Pen } from "./pen";
+import type { ParagraphStyle, Pen } from "./pen";
 
 /**
  * The answer sheet: the person's own copy, in their language, to read, to check, and to
@@ -97,29 +97,32 @@ export async function writeSheet(options: {
   const labelLeft = rightToLeft ? MARGIN + answerWidth + GAP : MARGIN;
   const answerLeft = rightToLeft ? MARGIN : MARGIN + labelWidth + GAP;
 
+  type Block = [text: string | null, style: ParagraphStyle];
+  const heightOf = async (blocks: Block[]) => {
+    let height = 0;
+    for (const [text, style] of blocks) if (text) height += await pen.heightOf(text, style);
+    return height;
+  };
+  const draw = async (blocks: Block[], x: number) => {
+    let y = top;
+    for (const [text, style] of blocks) if (text) y += await pen.paragraph(text, x, y, style);
+    return y;
+  };
   const row = async (field: FormField, number: number, answer: string, note: string | null, color: string) => {
     const explanation = options.explanations[field.id];
     const help = explanation ? (options.translated ? explanation.translated : explanation.english) : null;
-    const label = `${number}. ${field.label}`;
-    const where = `${words.page} ${field.page}`;
-    const tall = Math.max(
-      (await pen.heightOf(label, { width: labelWidth, size: 9.5, bold: true })) +
-        (help ? await pen.heightOf(help, { width: labelWidth, size: 8.5 }) : 0) +
-        11,
-      (await pen.heightOf(answer || " ", { width: answerWidth, size: 11 })) +
-        (note ? await pen.heightOf(note, { width: answerWidth, size: 8.5 }) : 0),
-    );
-    await room(tall + 10);
-
-    let left = top;
-    left += await pen.paragraph(label, labelLeft, left, { width: labelWidth, size: 9.5, bold: true, color: INK, align });
-    if (help) left += await pen.paragraph(help, labelLeft, left, { width: labelWidth, size: 8.5, color: SOFT, align });
-    left += await pen.paragraph(where, labelLeft, left, { width: labelWidth, size: 7.5, color: SOFT, align });
-
-    let right = top;
-    if (answer) right += await pen.paragraph(answer, answerLeft, right, { width: answerWidth, size: 11, color, align });
-    if (note) right += await pen.paragraph(note, answerLeft, right, { width: answerWidth, size: 8.5, color: PINK, align });
-
+    const label: Block[] = [
+      [`${number}. ${field.label}`, { width: labelWidth, size: 9.5, bold: true, color: INK, align }],
+      [help, { width: labelWidth, size: 8.5, color: SOFT, align }],
+      [`${words.page} ${field.page}`, { width: labelWidth, size: 7.5, color: SOFT, align }],
+    ];
+    const reply: Block[] = [
+      [answer, { width: answerWidth, size: 11, color, align }],
+      [note, { width: answerWidth, size: 8.5, color: PINK, align }],
+    ];
+    // A row never breaks across two pages, so its height has to be known first.
+    await room(Math.max(await heightOf(label), await heightOf(reply)) + 10);
+    const [left, right] = [await draw(label, labelLeft), await draw(reply, answerLeft)];
     top = Math.max(left, right) + 4;
     pen.line(MARGIN, top, pen.width - MARGIN, top, 0.4, RULE);
     top += 5;

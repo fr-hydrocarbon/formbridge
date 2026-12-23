@@ -33,6 +33,24 @@ export function displayValue(field: Pick<FormField, "type" | "label">, value: st
   return isIdLike(field, value) ? maskValue(value) : value;
 }
 
+/**
+ * Two readings of the same number. They stay masked, except where they differ: if the
+ * difference were hidden, both would look the same and nobody could choose.
+ */
+export function displayPair(
+  field: Pick<FormField, "type" | "label">,
+  first: string | null,
+  second: string | null,
+): [string | null, string | null] {
+  if (!first || !second) return [first && displayValue(field, first), second && displayValue(field, second)];
+  if (!isIdLike(field, first) && !isIdLike(field, second)) return [first, second];
+  const [a, b] = [[...first], [...second]];
+  if (a.length !== b.length) return [first, second]; // A digit is missing somewhere, so all of them matter.
+  const reveal = (mine: string[], other: string[]) =>
+    [...maskValue(mine.join(""))].map((shown, i) => (mine[i] === other[i] ? shown : mine[i])).join("");
+  return [reveal(a, b), reveal(b, a)];
+}
+
 /** Masks ID-like numbers inside something the person typed in the chat. */
 export function maskNumbersInText(text: string): string {
   return text.replace(/\p{Nd}(?:[\s\-./]?\p{Nd}){6,}/gu, (run) => {

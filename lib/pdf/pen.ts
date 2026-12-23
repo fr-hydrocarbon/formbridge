@@ -16,6 +16,7 @@ export type TextPainter = (request: {
 }) => Promise<{ png: Uint8Array; width: number; height: number }>;
 
 export type Fonts = { regular: PDFFont; bold: PDFFont };
+export type ParagraphStyle = { width: number; size: number; bold?: boolean; color?: string; align?: "left" | "right" };
 
 export const BLACK = "#111111";
 
@@ -87,7 +88,7 @@ export class Pen {
     text: string,
     left: number,
     top: number,
-    options: { width: number; size: number; bold?: boolean; color?: string; align?: "left" | "right" },
+    options: ParagraphStyle,
   ): Promise<number> {
     const { width, size, bold = false, color = BLACK, align = "left" } = options;
     const clean = text.normalize("NFC");
@@ -107,19 +108,10 @@ export class Pen {
   }
 
   /** The height a paragraph would use, without drawing it. */
-  async heightOf(text: string, options: { width: number; size: number; bold?: boolean }): Promise<number> {
+  async heightOf(text: string, options: ParagraphStyle): Promise<number> {
+    const { width, size, bold = false, color = BLACK, align = "left" } = options;
     const clean = text.normalize("NFC");
-    if (this.canType(clean)) {
-      return wrapText(clean, options.width, options.size, this.measure(options.bold)).length * options.size * LINE_HEIGHT;
-    }
-    const picture = await this.paint({
-      text: clean,
-      size: options.size,
-      bold: options.bold ?? false,
-      color: BLACK,
-      maxWidth: options.width,
-      align: "left",
-    });
-    return picture.height;
+    if (this.canType(clean)) return wrapText(clean, width, size, this.measure(bold)).length * size * LINE_HEIGHT;
+    return (await this.paint({ text: clean, size, bold, color, maxWidth: width, align })).height;
   }
 }

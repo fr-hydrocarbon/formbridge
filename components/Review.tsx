@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
-import { displayValue } from "@/lib/form/mask";
+import { displayPair, displayValue } from "@/lib/form/mask";
 import { addMissed, issueOf, keepFirst, removeField, takeSecond, type IssueKind } from "@/lib/form/review";
 import type { Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
@@ -77,7 +77,7 @@ export function Review({
 
   return (
     <main className="screen review">
-      <div className="review-papers">
+      <div className="review-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
         {pages.map((page, i) => (
           <PagePaper
             key={page.id}
@@ -311,7 +311,7 @@ function Decision({
     kind === "label"
       ? [field.label, check.seenLabel]
       : kind === "value"
-        ? [field.existingValue, check.seenValue].map((v) => v && displayValue(field, v))
+        ? displayPair(field, field.existingValue, check.seenValue)
         : null;
 
   return (
@@ -347,7 +347,7 @@ function Decision({
         </div>
       )}
       {kind === "value" && (
-        <button type="button" className="link" onClick={onLeave}>
+        <button type="button" className="link link--start" onClick={onLeave}>
           {t("askMe")}
         </button>
       )}

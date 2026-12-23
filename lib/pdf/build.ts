@@ -32,7 +32,15 @@ export async function buildFilledPdf(options: {
   fonts: { regular: Uint8Array; bold: Uint8Array };
   paint: TextPainter;
 }): Promise<FilledPdf> {
-  const { form, answers, paint } = options;
+  const { form, answers } = options;
+  // The layout asks how tall a text is before it draws it. Painting it once is enough.
+  const painted = new Map<string, ReturnType<TextPainter>>();
+  const paint: TextPainter = (request) => {
+    const key = JSON.stringify(request);
+    const known = painted.get(key) ?? options.paint(request);
+    painted.set(key, known);
+    return known;
+  };
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const fonts = {

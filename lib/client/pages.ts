@@ -42,21 +42,34 @@ export async function pagesFromFile(file: File, roomFor: number): Promise<PageDr
     bytes.length <= MAX_PAGE_BYTES
   ) {
     // Already right. Leaving it untouched also means the same photo always has the same hash.
+    (await openPicture(file, bytes)).close(); // But it still has to open: half a download has the right size too.
     return [makeDraft(file.name, bytes, probe.type, probe, null)];
   }
 
-  let picture: ImageBitmap;
-  try {
-    // "from-image" applies the camera's orientation note, so the pixels end up upright.
-    picture = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    throw new AppError(isHeic(bytes) ? "heic_photo" : "broken_file");
-  }
+  const picture = await openPicture(file, bytes);
   try {
     const canvas = drawSmaller(picture, fitForModel(picture));
     return [await draftFromCanvas(file.name, canvas, probe?.type === "image/png", null)];
   } finally {
     picture.close();
+  }
+}
+
+/** A PDF sample whose pages were drawn in advance, so that everyone sends the same bytes. */
+export function pagesFromSample(name: string, pdf: Uint8Array, images: readonly Uint8Array[]): PageDraft[] {
+  return images.map((bytes, index) => {
+    const probe = probeImage(bytes);
+    if (probe?.type !== "image/png") throw new AppError("broken_file");
+    return makeDraft(`${name} (${index + 1})`, bytes, probe.type, probe, { bytes: pdf, index });
+  });
+}
+
+async function openPicture(file: Blob, bytes: Uint8Array): Promise<ImageBitmap> {
+  try {
+    // "from-image" applies the camera's orientation note, so the pixels end up upright.
+    return await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    throw new AppError(isHeic(bytes) ? "heic_photo" : "broken_file");
   }
 }
 

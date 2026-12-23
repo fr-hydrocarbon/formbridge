@@ -65,7 +65,9 @@ export function useInterview(options: {
         setReply(result.reply);
         onUsage(result.usage);
         // The server's copy counts, plus anything changed on screen while it was working.
-        onAnswers(() => waitingEdits.current.reduce((all, e) => applyEdit(form, all, e), result.answers));
+        onAnswers((now) =>
+          waitingEdits.current.reduce((all, e) => applyEdit(form, all, e), keepQuotes(now, result.answers)),
+        );
       } catch (e) {
         if (controller.signal.aborted) return;
         waitingEdits.current = [...edits, ...waitingEdits.current];
@@ -120,6 +122,20 @@ function editsFrom(answers: Answers): Edit[] {
   return Object.entries(answers)
     .filter(([, a]) => a.via !== "on_form")
     .map(([fieldId, a]) => ({ fieldId, value: a.status === "answered" ? a.value : null }));
+}
+
+/**
+ * After a restart the server only knows the values, not the words they came from. Those
+ * are still in this tab, so an answer that has not changed keeps its "You said".
+ */
+function keepQuotes(before: Answers, after: Answers): Answers {
+  return Object.fromEntries(
+    Object.entries(after).map(([id, answer]) => {
+      const old = before[id];
+      const same = old?.via === "chat" && old.status === answer.status && old.value === answer.value;
+      return [id, same && answer.quote === null ? old : answer];
+    }),
+  );
 }
 
 function applyEdit(form: FormDoc, answers: Answers, { fieldId, value }: Edit): Answers {

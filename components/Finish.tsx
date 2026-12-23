@@ -72,7 +72,7 @@ export function Finish({
       </div>
 
       <div className="finish-sheets">
-        <div className="finish-papers">
+        <div className="finish-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
           {pages.map((page, i) => (
             <PagePaper
               key={page.id}
@@ -202,15 +202,28 @@ function AnswerRow({
         />
       ) : (
         <>
-          <p className={written === null ? "answer-value is-blank" : "answer-value"} dir="auto">
-            {written === null
-              ? answer?.status === "not_applicable"
-                ? t("doesNotApply")
-                : t("stillBlank")
-              : secret && !revealed
-                ? maskValue(written)
-                : written}
-          </p>
+          <div className="answer-line">
+            <p className={written === null ? "answer-value is-blank" : "answer-value"} dir="auto">
+              {written === null
+                ? answer?.status === "not_applicable"
+                  ? t("doesNotApply")
+                  : t("stillBlank")
+                : secret && !revealed
+                  ? maskValue(written)
+                  : written}
+            </p>
+            {secret && (
+              <button type="button" className="link" onClick={() => setRevealed((r) => !r)}>
+                {revealed ? t("hide") : t("show")}
+              </button>
+            )}
+            {answer?.via !== "on_form" && (
+              <button type="button" className="link" onClick={() => setEditing(true)}>
+                {t("change")}
+                <span className="visually-hidden">: {field.label}</span>
+              </button>
+            )}
+          </div>
           {answer?.quote && (
             <p className="answer-quote">
               {t("youSaid")}:{" "}
@@ -220,18 +233,6 @@ function AnswerRow({
             </p>
           )}
           {note && <p className="answer-note">{note}</p>}
-          <div className="row">
-            {answer?.via !== "on_form" && (
-              <button type="button" className="link" onClick={() => setEditing(true)}>
-                {t("change")}
-              </button>
-            )}
-            {secret && (
-              <button type="button" className="link" onClick={() => setRevealed((r) => !r)}>
-                {revealed ? t("hide") : t("show")}
-              </button>
-            )}
-          </div>
         </>
       )}
     </li>

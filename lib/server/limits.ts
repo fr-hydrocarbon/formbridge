@@ -9,7 +9,8 @@ import { AppError } from "@/lib/errors";
 
 const DEFAULT_DAILY_CALLS = 400;
 const WINDOW_MS = 10 * 60 * 1000;
-const REQUESTS_PER_WINDOW = 80;
+/** One visitor may be a whole library or classroom behind one address, so this is generous. */
+const REQUESTS_PER_WINDOW = 240;
 
 let day = "";
 let callsToday = 0;

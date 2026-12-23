@@ -4,10 +4,24 @@ import { LINE_HEIGHT } from "@/lib/pdf/layout";
 const PIXELS_PER_POINT = 4; // About 288 dpi, sharp enough for print.
 const FONTS = '"Noto Sans", "Nirmala UI", "Segoe UI", "Leelawadee UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 
+type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
+
+/** An ordinary canvas makes its PNG only when the page is idle, which can take a second in a background tab. */
+const newCanvas = (): AnyCanvas =>
+  typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(1, 1);
+
+async function toPng(canvas: AnyCanvas): Promise<Uint8Array> {
+  const blob = await ("convertToBlob" in canvas
+    ? canvas.convertToBlob({ type: "image/png" })
+    : new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png")));
+  if (!blob) throw new Error("Could not draw text");
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 /** Draws text with the browser's own fonts and shaping, for scripts the PDF font lacks. */
 export const paintInBrowser: TextPainter = async ({ text, size, bold, color, maxWidth, align }) => {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d")!;
+  const canvas = newCanvas();
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   const font = `${bold ? 700 : 400} ${size}px ${FONTS}`;
   context.font = font;
   const lines = wrap(text, maxWidth, (t) => context.measureText(t).width);
@@ -24,10 +38,7 @@ export const paintInBrowser: TextPainter = async ({ text, size, bold, color, max
   context.textAlign = align;
   lines.forEach((line, i) => context.fillText(line, align === "right" ? width - 1 : 1, lineHeight * i + lineHeight * 0.74));
 
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not draw text"))), "image/png"),
-  );
-  return { png: new Uint8Array(await blob.arrayBuffer()), width, height };
+  return { png: await toPng(canvas), width, height };
 };
 
 /** Breaks at word boundaries the browser knows about, which matters for Thai and Chinese. */

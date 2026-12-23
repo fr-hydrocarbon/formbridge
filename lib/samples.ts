@@ -1,6 +1,6 @@
 import gallery from "@/samples/gallery.json";
 
-/** A made-up form people can try. The list is written by scripts/build-samples.ts. */
+/** A form people can try without having one at hand. The list is written by scripts/build-samples.ts. */
 export type Sample = {
   file: string;
   thumbnail: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayValue, isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
+import { displayPair, displayValue, isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import type { FieldType } from "@/lib/form/schema";
 import { chosenOptions, normalizeValue, textForPaper } from "@/lib/form/values";
 import { field } from "./helpers/forms";
@@ -122,6 +122,13 @@ describe("masking", () => {
 
   it("masks long numbers in chat text but leaves dates and short numbers", () => {
     expect(maskNumbersInText("my ssn is 123-45-6789 ok")).toBe("my ssn is •••-••-6789 ok");
+    const id = { type: "id_number", label: "Member number" } as const;
+    // Two readings must never look the same, wherever the difference is.
+    expect(displayPair(id, "40071838", "40071836")).toEqual(["••••1838", "••••1836"]);
+    expect(displayPair(id, "40171836", "40071836")).toEqual(["••1•1836", "••0•1836"]);
+    expect(displayPair(id, "4007183", "40071836")).toEqual(["4007183", "40071836"]);
+    expect(displayPair(id, "40071836", null)).toEqual(["••••1836", null]);
+    expect(displayPair({ type: "text", label: "City" }, "Gresham", "Grisham")).toEqual(["Gresham", "Grisham"]);
     expect(maskNumbersInText("born 03/05/1988, 3 children")).toBe("born 03/05/1988, 3 children");
     expect(maskNumbersInText("১২৩৪৫৬৭৮৯")).toBe("•••••৬৭৮৯");
   });

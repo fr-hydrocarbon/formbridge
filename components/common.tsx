@@ -18,11 +18,16 @@ export function Header({
     <header className="header">
       <span className="brand">
         <BrandMark />
-        FormBridge
+        <span className="brand-name">FormBridge</span>
       </span>
       <span className="header-actions">
         {onLanguage && (
-          <button type="button" className="header-button" onClick={onLanguage} aria-label={t("changeLanguage")}>
+          <button
+            type="button"
+            className="header-button"
+            onClick={onLanguage}
+            aria-label={`${t("changeLanguage")}: ${LANGUAGES[language].native}`}
+          >
             <LanguageIcon />
             <span lang={language}>{LANGUAGES[language].native}</span>
           </button>
