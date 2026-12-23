@@ -38,14 +38,19 @@ export function openFields(form: FormDoc, answers: Answers): FormField[] {
 export function seedAnswers(form: FormDoc): Answers {
   const answers: Answers = {};
   for (const field of askable(form)) {
-    const trusted = field.check?.verdict === "agree" || field.check?.verdict === "decided";
-    if (field.existingValue === null || !trusted) continue;
+    if (field.existingValue === null || !isWritingTrusted(field)) continue;
     const result = normalizeValue(field, field.existingValue);
     const value = result.ok ? result.value : field.type === "date" ? field.existingValue.trim() : null;
     if (!value) continue;
     answers[field.id] = { status: "answered", value, quote: null, via: "on_form", respelled: false };
   }
   return answers;
+}
+
+/** Both readers read the same words for the same question, or a person chose between them. */
+function isWritingTrusted({ check }: FormField): boolean {
+  if (check?.verdict === "disagree") return check.differences.every((d) => ["options", "filled_by", "required"].includes(d));
+  return check?.verdict === "agree" || check?.verdict === "decided";
 }
 
 export type SetFieldInput = {
@@ -245,6 +250,7 @@ export function describeField(field: FormField, answers: Answers) {
     ...(field.options.length ? { options: field.options.map((o) => o.label) } : {}),
     ...(field.helpText ? { printed_help: field.helpText } : {}),
     ...(field.dateFormat ? { printed_date_format: field.dateFormat } : {}),
+    ...(field.cells ? { printed_boxes: field.cells } : {}),
     ...(unclear !== undefined ? { hard_to_read_on_paper: unclear } : {}),
     ...(answer ? { status: answer.status, ...(answer.value ? { value: answer.value } : {}) } : { status: "open" }),
   };

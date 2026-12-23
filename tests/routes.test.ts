@@ -184,11 +184,14 @@ describe("GET /api/status", () => {
 
 const verdict = (id: string) => ({
   id,
-  verdict: id === "p1_name" ? "agree" : "disagree",
   seen_label: null,
-  seen_value: null,
-  reason: "",
+  written: null,
+  options: [],
+  required: false,
+  filled_by: "person",
+  verdict: id === "p1_name" ? "agree" : "disagree",
   differs_in: id === "p1_name" ? "nothing" : "not_on_page",
+  reason: "",
 });
 function idsIn(request: FakeRequest): string[] {
   const text = wordsOf(request.input[0]);

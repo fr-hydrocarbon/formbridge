@@ -9,6 +9,8 @@ export type PageProgress = {
   stage: "waiting" | "finding" | "turning" | "checking" | "done" | "unchecked" | "failed";
   found: number;
   error: AppError | null;
+  /** The AI service has no free place at the moment, so this step takes longer. */
+  busy?: boolean;
 };
 
 export type Reading = {
@@ -41,14 +43,15 @@ export async function readForm(
       const report = (change: Partial<PageProgress>) => onProgress(number, change);
       try {
         report({ stage: "finding", found: 0 });
-        const found = (count: number) => report({ found: count });
+        const found = (count: number) => report({ found: count, busy: false });
+        const busy = () => report({ busy: true });
         let page = draft;
-        let answer = await extract(page, number, drafts.length, signal, found);
+        let answer = await extract(page, number, drafts.length, signal, found, busy);
         usage.push(...answer.usage);
         if (answer.kind === "turn") {
-          report({ stage: "turning", found: 0 });
+          report({ stage: "turning", found: 0, busy: false });
           page = pages[i] = await turnPage(page, answer.degrees);
-          answer = await extract(page, number, drafts.length, signal, found);
+          answer = await extract(page, number, drafts.length, signal, found, busy);
           usage.push(...answer.usage);
         }
         if (answer.kind === "turn") throw new AppError("sideways");
@@ -58,9 +61,9 @@ export async function readForm(
           report({ stage: "done", found: 0 }); // An instruction page. There is nothing to check.
           return read;
         }
-        report({ stage: "checking", found: read.fields.length });
+        report({ stage: "checking", found: read.fields.length, busy: false });
         try {
-          const second = await verify(page, read, drafts.length, signal);
+          const second = await verify(page, read, drafts.length, signal, busy);
           usage.push(...second.usage);
           checks.set(number, second.check);
           report({ stage: "done" });

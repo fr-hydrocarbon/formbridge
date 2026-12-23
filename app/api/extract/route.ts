@@ -10,7 +10,12 @@ export async function POST(request: Request) {
     limitVisitor(request);
     const image = await readPageImage(await request.formData());
     return ndjson(request, 240_000, async (send, signal) => {
-      const result = await extractPage(image, signal, (found) => send({ type: "progress", found }));
+      const result = await extractPage(
+        image,
+        signal,
+        (found) => send({ type: "progress", found }),
+        () => send({ type: "busy" }),
+      );
       send({ type: "result", ...result });
     });
   } catch (error) {

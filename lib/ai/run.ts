@@ -2,7 +2,8 @@ import "server-only";
 import type { Interactions } from "@google/genai";
 import { z } from "zod";
 import { AppError, type ErrorCode } from "@/lib/errors";
-import { countModelCall, rest, restingFor } from "@/lib/server/limits";
+import { countModelCall, recovered, rest, restingFor } from "@/lib/server/limits";
+import { isPaidPlan } from "@/lib/server/terms";
 import { getClient, ModelFailure, retryHint, toAppError } from "./client";
 import { MODELS, paidPriceOf, type Component, type Role, type UsageRecord } from "./models";
 
@@ -26,11 +27,15 @@ export type Question = {
   thinking: "low" | "medium" | "high";
   maxTokens: number;
   signal: AbortSignal;
+  /** The steps of the answer have to go back word for word in the next turn of a conversation. */
+  keepSteps?: boolean;
   onText?: (textSoFar: string) => void;
+  /** Every model for this job is busy, so the question has to wait for a free place. */
+  onBusy?: () => void;
 };
 
 export type ModelAnswer = {
-  /** Everything the model returned, untouched. Thoughts have to go back exactly as they came. */
+  /** With keepSteps: everything the model returned, untouched. Otherwise empty. */
   steps: Step[];
   text: string;
   /** The answer ran out of room, so the end of it is missing. */
@@ -39,41 +44,103 @@ export type ModelAnswer = {
 };
 
 const MINUTE = 60_000;
-/** How long a model is left alone after a failure that has nothing to do with the question. */
-const REST: Partial<Record<ErrorCode, number>> = {
-  daily_limit: 60 * MINUTE,
-  busy: MINUTE / 2,
-  model_timeout: MINUTE / 2,
+/**
+ * How long a model is left alone after a failure that has nothing to do with the question.
+ * A busy model often has a free place again within seconds, so those pauses start short and
+ * double. The random part keeps several waiting calls from coming back at the same moment.
+ */
+const REST: Partial<Record<ErrorCode, (failures: number) => number>> = {
+  daily_limit: () => 60 * MINUTE,
+  busy: (failures) => Math.min(MINUTE / 2, 1_500 * 2 ** (failures - 1)) * (0.8 + Math.random() * 0.4),
+  model_timeout: () => MINUTE / 2,
 };
 /** A filter can be wrong about a harmless form. The other model gets a try before we give up. */
 const WORTH_A_SECOND_TRY = new Set<ErrorCode>(["declined", "malformed_output"]);
 /** How long to wait for a free place before saying that the service is busy. The eval waits longer. */
-const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || 45_000;
+const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || MINUTE;
 
-/** Asks one question. When the first choice is busy, used up or refuses, the stand-by takes over. */
+/**
+ * On the free plan a question can sit in a queue for two minutes before the model begins.
+ * After this long without a sign of life, the next model gets the same question.
+ */
+const headStart = () => Number(process.env.FORMBRIDGE_HEAD_START_MS) || MINUTE / 3;
+
+/** Asks one question. When the first choice is busy, stuck, used up or refuses, a stand-by takes over. */
 export async function ask(question: Question): Promise<ModelAnswer> {
   const models = MODELS[question.role];
-  const giveUpAt = Date.now() + patience();
+  const asked = Date.now();
+  const giveUpAt = asked + patience();
   for (;;) {
-    let failure: AppError | null = null;
-    for (const model of models) {
-      if (restingFor(model) > 0) continue;
-      countModelCall();
-      try {
-        return await askModel(model, question);
-      } catch (error) {
-        failure = toAppError(error);
-        if (question.signal.aborted) throw failure;
-        const pause = REST[failure.code];
-        if (pause) rest(model, failure.code === "daily_limit" ? pause : (retryHint(error) ?? pause));
-        else if (!WORTH_A_SECOND_TRY.has(failure.code)) throw failure;
-      }
+    const { answer, failure } = await race(models, question);
+    if (answer) {
+      answer.usage.milliseconds = Date.now() - asked;
+      return answer;
     }
-    if (failure && WORTH_A_SECOND_TRY.has(failure.code)) throw failure;
+    if (failure && (question.signal.aborted || !REST[failure.code])) throw failure;
 
     const wait = Math.max(0, Math.min(...models.map(restingFor)));
     if (Date.now() + wait > giveUpAt) throw failure ?? new AppError(wait > MINUTE ? "daily_limit" : "busy");
+    question.onBusy?.();
     await sleep(wait, question.signal);
+  }
+}
+
+type Outcome = { answer?: ModelAnswer; failure?: AppError };
+
+/**
+ * The models start one after the other: the next one joins when one fails, or when nobody has
+ * begun to answer in time. The first complete answer counts and the others are called off.
+ */
+async function race(models: readonly string[], question: Question): Promise<Outcome> {
+  const calledOff = new AbortController();
+  const signal = AbortSignal.any([question.signal, calledOff.signal]);
+  const waiting = models.filter((model) => restingFor(model) === 0);
+  const running = new Set<Promise<Outcome>>();
+  let hasBegun = false;
+  let last: Outcome = {};
+
+  /** Asking a second model at the same time costs nothing on the free plan. On the paid plan it would. */
+  const silence = () =>
+    new Promise<null>((resolve) => {
+      if (isPaidPlan()) return;
+      const timer = setTimeout(() => !hasBegun && resolve(null), headStart());
+      signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+    });
+
+  try {
+    for (;;) {
+      const model = waiting.shift();
+      if (model) {
+        countModelCall();
+        const run: Promise<Outcome> = attempt(model, { ...question, signal }, () => (hasBegun = true)).finally(() => running.delete(run));
+        running.add(run);
+      }
+      if (running.size === 0) return last;
+
+      const outcome = await Promise.race(waiting.length ? [...running, silence()] : running);
+      if (outcome?.answer) return outcome;
+      if (!outcome?.failure) continue;
+      last = outcome;
+      const { code } = outcome.failure;
+      // If the question itself or the key is wrong, asking somebody else does not help.
+      if (question.signal.aborted || (!REST[code] && !WORTH_A_SECOND_TRY.has(code))) waiting.length = 0;
+    }
+  } finally {
+    calledOff.abort();
+  }
+}
+
+/** One call to one model. A failure is an outcome too, so this never throws. */
+async function attempt(model: string, question: Question, onBegin: () => void): Promise<Outcome> {
+  try {
+    const answer = await askModel(model, question, onBegin);
+    recovered(model);
+    return { answer };
+  } catch (error) {
+    const failure = toAppError(error);
+    const pause = REST[failure.code];
+    if (pause && !question.signal.aborted) rest(model, (failures) => retryHint(error) ?? pause(failures));
+    return { failure };
   }
 }
 
@@ -90,8 +157,8 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", stop, { once: true });
   });
 
-async function askModel(model: string, question: Question): Promise<ModelAnswer> {
-  const { onText, signal } = question;
+async function askModel(model: string, question: Question, onBegin: () => void): Promise<ModelAnswer> {
+  const { signal } = question;
   const started = Date.now();
   const request = {
     model,
@@ -104,10 +171,10 @@ async function askModel(model: string, question: Question): Promise<ModelAnswer>
     response_format: { type: "text", mime_type: "application/json", schema: toModelSchema(question.schema) },
     generation_config: { thinking_level: question.thinking, max_output_tokens: question.maxTokens },
   };
-  // Trying again is decided in ask(), where the other model can step in.
+  // Trying again is decided in ask(), where another model can step in.
   const options = { signal, maxRetries: 0 };
 
-  if (!onText) {
+  if (question.keepSteps) {
     const answer = await getClient().interactions.create({ ...request, stream: false }, options);
     return finish(model, question.component, started, answer, answer.steps ?? [], textIn(answer.steps ?? []));
   }
@@ -116,7 +183,11 @@ async function askModel(model: string, question: Question): Promise<ModelAnswer>
   let text = "";
   for await (const event of stream) {
     if (event.event_type === "error") throw new ModelFailure(event.error?.code ?? "api_error");
-    if (event.event_type === "step.delta" && event.delta.type === "text") onText((text += event.delta.text));
+    if (event.event_type.startsWith("step.")) onBegin();
+    if (event.event_type === "step.delta" && event.delta.type === "text") {
+      text += event.delta.text;
+      question.onText?.(text);
+    }
     if (event.event_type === "interaction.completed") {
       return finish(model, question.component, started, event.interaction, [], text);
     }
@@ -197,6 +268,10 @@ function simplify(node: JsonSchema): JsonSchema {
 }
 const pick = (node: JsonSchema): JsonSchema =>
   Object.fromEntries(KEPT.filter((key) => node[key] !== undefined).map((key) => [key, node[key]]));
+
+/** Everything about a question except the form itself. A stored answer is only good for exactly the same question. */
+export const setupOf = (system: string, schema: z.ZodType, thinking: Question["thinking"]): string =>
+  JSON.stringify([system, toModelSchema(schema), thinking]);
 
 export type StructuredResult<T> = {
   value: T;

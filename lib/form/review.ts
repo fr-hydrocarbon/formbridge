@@ -1,52 +1,84 @@
-import type { FormDoc, FormField } from "./schema";
+import { findOption } from "./compare";
+import type { Difference, FormDoc, FormField } from "./schema";
 
 /**
  * The review step: the two readings side by side, and a person decides. Nothing in here
  * runs by itself. Each function is one button on the screen.
  */
 
-export type IssueKind = "label" | "value" | "not_on_page" | "other" | "unreadable";
+export type Issue = Difference | "unreadable";
 
-/** What there is to decide about a field, or null if there is nothing. */
-export function issueOf(field: FormField): IssueKind | null {
+/** What there is to decide about a field now, or null if there is nothing. */
+export function issueOf(field: FormField): Issue | null {
   const check = field.check;
   if (check?.verdict === "unreadable") return "unreadable";
-  if (check?.verdict !== "disagree") return null;
-  switch (check.differsIn) {
-    case "label":
-      return check.seenLabel ? "label" : "other";
-    case "existing_value":
-      return "value";
-    case "not_on_page":
-      return "not_on_page";
-    default:
-      return "other";
-  }
+  return check?.verdict === "disagree" ? (check.differences[0] ?? null) : null;
 }
 
-const decided = (field: FormField, change: Partial<FormField> = {}): FormField => ({
-  ...field,
-  ...change,
-  check: field.check && { ...field.check, verdict: "decided" },
-});
+/**
+ * What is still open, one entry for each decision. Questions of one part of the form where the
+ * readers differ in the same way are a single decision: if one of them overlooked the heading
+ * "To be completed by employer", nobody should have to answer that sixteen times.
+ */
+export function openDecisions(form: FormDoc): FormField[][] {
+  const groups = new Map<string, FormField[]>();
+  for (const field of form.fields) {
+    const issue = issueOf(field);
+    if (!issue) continue;
+    const first = issue === "filled_by" ? field.filledBy : issue === "required" ? field.required : null;
+    const key = first === null ? field.id : JSON.stringify([issue, first, field.page, field.section]);
+    groups.set(key, [...(groups.get(key) ?? []), field]);
+  }
+  return [...groups.values()];
+}
 
-const update = (form: FormDoc, id: string, change: (field: FormField) => FormField): FormDoc => ({
+/** One difference is settled. If the readings differ in something else too, that comes up next. */
+function settled(field: FormField, change: Partial<FormField> = {}): FormField {
+  const differences = field.check?.differences.slice(1) ?? [];
+  const verdict = differences.length ? "disagree" : "decided";
+  return { ...field, ...change, check: field.check && { ...field.check, differences, verdict } };
+}
+
+const update = (form: FormDoc, ids: readonly string[], change: (field: FormField) => FormField): FormDoc => ({
   ...form,
-  fields: form.fields.map((f) => (f.id === id ? change(f) : f)),
+  fields: form.fields.map((f) => (ids.includes(f.id) ? change(f) : f)),
 });
 
 /** Keep what the first reader found. */
-export const keepFirst = (form: FormDoc, id: string): FormDoc => update(form, id, (f) => decided(f));
+export const keepFirst = (form: FormDoc, ...ids: string[]): FormDoc => update(form, ids, (f) => settled(f));
 
-/** Take the second reader's label or handwriting instead. */
-export function takeSecond(form: FormDoc, id: string): FormDoc {
-  return update(form, id, (field) => {
-    const kind = issueOf(field);
-    if (kind === "label") return decided(field, { label: field.check!.seenLabel! });
-    if (kind === "value") return decided(field, { existingValue: field.check!.seenValue });
-    return field;
+/** False when the second reader only said that something is wrong, not what is right. */
+export function hasSecondReading(field: FormField): boolean {
+  const issue = issueOf(field);
+  if (issue === "label") return field.check!.seenLabel !== null;
+  if (issue === "options") return field.check!.seenOptions.length > 1;
+  return issue === "existing_value" || issue === "filled_by" || issue === "required";
+}
+
+/** Take what the second reader found instead. */
+export function takeSecond(form: FormDoc, ...ids: string[]): FormDoc {
+  return update(form, ids, (field) => {
+    if (!hasSecondReading(field)) return field;
+    const { seenLabel, seenValue, seenOptions } = field.check!;
+    switch (issueOf(field)) {
+      case "label":
+        return settled(field, { label: seenLabel! });
+      case "existing_value":
+        return settled(field, { existingValue: seenValue });
+      case "options":
+        return settled(field, { options: seenOptions.map((label) => ({ label, box: placeOf(field, label) })) });
+      case "filled_by":
+        return settled(field, { filledBy: field.filledBy === "person" ? "someone_else" : "person" });
+      case "required":
+        return settled(field, { required: !field.required });
+      default:
+        return field;
+    }
   });
 }
+
+/** Only the first reader says where the tick boxes are. An option it did not see has to be ticked by hand. */
+const placeOf = ({ options }: FormField, label: string) => options[findOption(options.map((o) => o.label), label)]?.box ?? null;
 
 export const removeField = (form: FormDoc, id: string): FormDoc => ({
   ...form,
@@ -55,7 +87,7 @@ export const removeField = (form: FormDoc, id: string): FormDoc => ({
 
 /** Puts a field that only the second reader saw onto the form, where it belongs on the page. */
 export function addMissed(form: FormDoc, missed: FormField): FormDoc {
-  const field = decided(missed);
+  const field = settled(missed);
   const top = missed.box?.y1 ?? 1;
   const after = form.fields.findLastIndex(
     (f) => f.page < missed.page || (f.page === missed.page && (f.box?.y1 ?? 0) <= top),

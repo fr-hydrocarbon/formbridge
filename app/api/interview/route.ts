@@ -37,6 +37,7 @@ export async function POST(request: Request) {
         { language: data.language, says: data.kind === "turn" ? data.says : null, editedFields: applied },
         signal,
         (event) => send(event),
+        () => send({ type: "busy" }),
       );
       send({
         type: "result",

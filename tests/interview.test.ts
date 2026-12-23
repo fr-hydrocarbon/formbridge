@@ -54,7 +54,7 @@ describe("interview agent", () => {
     expect(reply).toEqual({ message: "¿Cómo se llama?", field_id: "full_name", quick_replies: [], stage: "asking" });
 
     const [first, second] = fake.requests;
-    expect(first!.model).toBe(MODELS.helper[0]);
+    expect(first!.model).toBe(MODELS.interviewer[0]);
     expect(first!.store).toBe(false);
     expect(first!.tools!.map((t) => t.name)).toEqual(["listMissing", "getField", "setField", "validateForm"]);
     expect(wordsOf(first!.input[0])).toBe('{"app_event":"start","language":"Spanish (español)"}');
@@ -125,13 +125,13 @@ describe("interview agent", () => {
     script(callTools(["listMissing", {}]), ask("¿Nombre?", "full_name"));
     const first = await turn(startSession(clinicForm()), null);
     fake.respondWith((request, n) =>
-      request.model === MODELS.helper[0]
+      request.model === MODELS.interviewer[0]
         ? { error: { status: 429, code: "quota_exceeded" } }
         : n === 2 ? callTools(answer("full_name", "Ana", "Ana")) : ask("¿Fecha de nacimiento?", "dob"),
     );
     const second = await turn(first.session, "Ana");
     expect(second.reply.field_id).toBe("dob");
-    expect(second.usage.map((u) => u.model)).toEqual([MODELS.helper[1], MODELS.helper[1]]);
+    expect(second.usage.map((u) => u.model)).toEqual([MODELS.interviewer[1], MODELS.interviewer[1]]);
     expect(JSON.stringify(fake.requests[1]!.input)).toContain('"signature":"sig"');
   });
 

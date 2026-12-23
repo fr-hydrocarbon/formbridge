@@ -1,4 +1,5 @@
 import type { Label } from "./labels";
+import { PLANTED_KINDS, type Planted, type PlantedKind } from "./planted";
 import type { FormScore, InterviewScore } from "./scoring";
 
 /** Turns eval results into docs/eval.md. Failures get a section of their own, not a footnote. */
@@ -16,6 +17,8 @@ export type FormResult = {
   languageRight: boolean;
   aiTextReported: number;
   score: FormScore;
+  /** Mistakes put into the list on purpose, and whether the second reader found them. */
+  planted: (Planted & { caught: boolean })[];
   explanations: { count: number; failed: number; grade: number | null; aboveGrade8: number };
   /** What a person waits for: pages run side by side, the two readers one after the other. */
   secondsToRead: number;
@@ -60,6 +63,16 @@ const KIND: Record<Label["kind"], string> = {
   scam: "scam form",
 };
 
+const PLANTED: Record<PlantedKind, string> = {
+  misread: "One digit of the handwriting changed",
+  not_blank: "Writing reported in a blank space",
+  wrong_label: "One word of the question changed",
+  options: "A printed choice left out",
+  required: "Wrong about whether it is required",
+  filled_by: "Wrong about who fills it in",
+  left_out: "A question left out",
+};
+
 /** Cut off, never rounded up: 0.9996 is 99.9%, not 100%. */
 export function percent(part: number, whole: number): string {
   if (whole === 0) return "n/a";
@@ -87,6 +100,8 @@ export function writeReport(result: EvalResult): string {
   const fields = sum((s) => s.fields) + lost;
   const found = sum((s) => s.found);
   const listed = found + sum((s) => s.invented.length);
+  const planted = forms.flatMap((f) => f.planted);
+  const caught = planted.filter((m) => m.caught);
   const parts: string[] = [];
 
   parts.push(
@@ -111,6 +126,7 @@ export function writeReport(result: EvalResult): string {
         ["Disagreement rate: fields the second reader flagged", share(sum((s) => s.disagree + s.unreadable), sum((s) => s.checked))],
         ["First-reader mistakes the second reader flagged", share(sum((s) => s.mistakesFlagged), sum((s) => s.mistakes))],
         ["Correct fields flagged by mistake", share(sum((s) => s.falseAlarms), sum((s) => s.checked - s.mistakes))],
+        ...(planted.length ? [["Planted mistakes caught by the second reader", share(caught.length, planted.length)]] : []),
         ["Planted fake fields caught by the second reader", share(sum((s) => s.decoysCaught), sum((s) => s.decoysPlanted))],
         ["Answer lands in the right space (of fields with a box)", share(sum((s) => s.boxesOnTarget), sum((s) => s.boxes))],
         ["Right type", share(sum((s) => s.rightType), found)],
@@ -155,6 +171,21 @@ export function writeReport(result: EvalResult): string {
         `${total} English explanations. Average Flesch-Kincaid grade ${(Math.ceil(grade * 10 - 1e-9) / 10).toFixed(1)}, target 6. Above grade 8: ${graded.reduce((n, f) => n + f.explanations.aboveGrade8, 0)}. Not delivered: ${forms.reduce((n, f) => n + f.explanations.failed, 0)}. The formula only works for English, so the translations are not graded.`,
       );
     }
+  }
+
+  if (planted.length) {
+    const count = (list: typeof planted, kind: PlantedKind) => list.filter((m) => m.kind === kind).length;
+    parts.push(
+      "## Planted mistakes",
+      "The first reader makes few mistakes, so they say little about the second one. For this test, each page went to the second reader once more, with up to seven mistakes put into a correct list. It was not told.",
+      table(
+        ["Mistake", "Caught"],
+        PLANTED_KINDS.filter((kind) => count(planted, kind)).map((kind) => [PLANTED[kind], share(count(caught, kind), count(planted, kind))]),
+      ),
+      ...(caught.length < planted.length
+        ? ["Not caught:", forms.flatMap((f) => f.planted.filter((m) => !m.caught).map((m) => `- ${f.id}, “${cell(m.label)}”: ${cell(m.change)}`)).join("\n")]
+        : []),
+    );
   }
 
   if (interviews.length) {

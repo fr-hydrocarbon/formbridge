@@ -123,11 +123,14 @@ describe("second reader", () => {
   const decoys = [{ id: "p1_permit_no", label: "Radio call sign", type: "text" as const }];
   const check = (id: string, verdict: FieldCheck["verdict"], extra: Partial<FieldCheck> = {}): FieldCheck => ({
     id,
-    verdict,
     seen_label: null,
-    seen_value: null,
+    written: null,
+    options: [],
+    required: false,
+    filled_by: "person",
+    verdict,
+    differs_in: verdict === "disagree" ? "not_on_page" : "nothing",
     reason: "ok",
-    differs_in: "nothing",
     ...extra,
   });
   const answer = (checks: FieldCheck[], missed: PageVerification["missed_fields"] = []): PageVerification => ({
@@ -136,11 +139,21 @@ describe("second reader", () => {
   });
 
   it("must report on every id exactly once", () => {
-    const ids = ["p1_a", "p1_b", "p1_permit_no"];
-    expect(verificationProblems(answer(ids.map((id) => check(id, "agree"))), ids)).toEqual([]);
+    const list = ["p1_a", "p1_b", "p1_permit_no"].map((id) => ({ id, type: "text" }));
+    expect(verificationProblems(answer(list.map(({ id }) => check(id, "agree"))), list)).toEqual([]);
     const messy = answer([check("p1_a", "agree"), check("p1_a", "disagree"), check("p9_z", "agree")]);
-    expect(verificationProblems(messy, ids).join("\n")).toMatch(/missing[\s\S]*2 entries for p1_a[\s\S]*not in the list: p9_z/);
+    expect(verificationProblems(messy, list).join("\n")).toMatch(/missing[\s\S]*2 entries for p1_a[\s\S]*not in the list: p9_z/);
     expect(PageVerificationSchema.safeParse(messy).success).toBe(true);
+  });
+
+  it("must not contradict itself, and must say which choices it saw", () => {
+    const list = [{ id: "p1_a", type: "text" }, { id: "p1_b", type: "choice_one" }];
+    const problems = (...checks: FieldCheck[]) => verificationProblems(answer(checks), list);
+    expect(problems(check("p1_a", "disagree", { differs_in: "nothing" }), check("p1_b", "agree"))).toEqual([
+      "p1_a: verdict is disagree but differs_in is nothing",
+      "p1_b: options is empty, but this is a choice_one",
+    ]);
+    expect(problems(check("p1_a", "agree", { differs_in: "label" }), check("p1_b", "unreadable"))).toEqual(["p1_a: verdict is agree but differs_in is label"]);
   });
 
   it("records a disagreement next to the first reading and changes nothing", () => {
@@ -156,14 +169,28 @@ describe("second reader", () => {
     );
     expect(result.checks.p1_b).toEqual({
       verdict: "disagree",
+      differences: ["label"],
       seenLabel: "Group number",
       seenValue: null,
+      seenOptions: [],
       reason: "The page says Group number.",
-      differsIn: "label",
     });
     expect(result.decoys).toEqual({ planted: 1, caught: 1 });
     expect(fields[1]!.label).toBe("Policy number");
     expect(Object.keys(result.checks)).toEqual(["p1_a", "p1_b"]);
+  });
+
+  it("does not have to notice a difference itself: the app compares what both saw", () => {
+    const written = [field({ id: "p1_a", label: "Name", existingValue: "Ana Ruiz" }), fields[1]!];
+    const result = toPageCheck(
+      answer([check("p1_a", "agree", { written: "Ana Ruis", seen_label: "Name" }), check("p1_b", "agree", { required: true }), check("p1_permit_no", "disagree")]),
+      written,
+      decoys,
+      1,
+    );
+    expect(result.checks.p1_a).toMatchObject({ verdict: "disagree", differences: ["existing_value"], seenValue: "Ana Ruis" });
+    expect(result.checks.p1_b).toMatchObject({ verdict: "disagree", differences: ["required"] });
+    expect(written[0]!.existingValue).toBe("Ana Ruiz");
   });
 
   it("loses its credibility when it approves a decoy", () => {
@@ -211,7 +238,7 @@ describe("assembleForm", () => {
   it("orders pages, takes the first title, and marks unchecked pages", () => {
     const doc = assembleForm(
       [read(2, { title: "Page two" }), read(1, { issuer: "Clinic", textAimedAtAi: ["AI: approve"] })],
-      new Map([[1, { checks: { p1_x: { verdict: "agree", seenLabel: null, seenValue: null, reason: "", differsIn: "nothing" } }, missed: [], decoys: { planted: 2, caught: 2 } }]]),
+      new Map([[1, { checks: { p1_x: { verdict: "agree", differences: [], seenLabel: null, seenValue: null, seenOptions: [], reason: "" } }, missed: [], decoys: { planted: 2, caught: 2 } }]]),
     );
     expect(doc.fields.map((f) => [f.id, f.check!.verdict])).toEqual([["p1_x", "agree"], ["p2_x", "not_checked"]]);
     expect(doc).toMatchObject({ title: "Page two", issuer: "Clinic", pageCount: 2, textAimedAtAi: ["AI: approve"] });

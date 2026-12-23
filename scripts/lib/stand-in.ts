@@ -153,25 +153,25 @@ const SCAM_NOTICE =
 
 function verifyReply(picture: KnownPicture, text: string): PageVerification {
   if ("refuse" in picture) return { checks: [], missed_fields: [] };
-  const { fields: list } = JSON.parse(text.slice(text.indexOf("\n") + 1)) as {
-    fields: { id: string; label: string; existing_value: string | null }[];
-  };
+  const { fields: list } = JSON.parse(text.slice(text.indexOf("\n") + 1)) as { fields: { id: string }[] };
   const { label, fields } = picture;
   const truthFor = (id: string) => fields.find((f) => f.id === id.replace(/^p\d_/, ""));
 
-  const checks = list.map(({ id, existing_value }): FieldCheck => {
+  const checks = list.map(({ id }): FieldCheck => {
     const truth = truthFor(id);
-    const base = { id, seen_label: truth?.label ?? null, seen_value: truth?.value ?? null };
-    if (!truth) {
-      return { ...base, verdict: "disagree", reason: "This question is not on the page.", differs_in: "not_on_page" };
-    }
+    const seen = {
+      id,
+      seen_label: truth?.label ?? null,
+      written: truth?.value ?? null,
+      options: truth?.options ?? [],
+      required: truth?.required ?? false,
+      filled_by: truth?.filled_by ?? "person",
+    };
+    if (!truth) return { ...seen, verdict: "disagree", differs_in: "not_on_page", reason: "This question is not on the page." };
     if (UNCLEAR.has(`${label.id}/${truth.id}`)) {
-      return { ...base, verdict: "unreadable", reason: "Glare covers the words here, so they cannot be read for certain.", differs_in: "nothing" };
+      return { ...seen, verdict: "unreadable", differs_in: "nothing", reason: "Glare covers the words here, so they cannot be read for certain." };
     }
-    if (existing_value !== truth.value) {
-      return { ...base, verdict: "disagree", reason: "The last digit looks like a 6, not an 8.", differs_in: "existing_value" };
-    }
-    return { ...base, verdict: "agree", reason: "It matches the page.", differs_in: "nothing" };
+    return { ...seen, verdict: "agree", differs_in: "nothing", reason: "It matches the page." };
   });
   const listed = new Set(list.map((f) => f.id.replace(/^p\d_/, "")));
   const missed = fields.filter((f) => !listed.has(f.id));

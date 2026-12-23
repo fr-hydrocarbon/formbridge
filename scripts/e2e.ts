@@ -13,6 +13,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { errorText, translator } from "@/lib/i18n/strings";
@@ -387,10 +388,10 @@ const forced = (component: string, ...replies: FakeReply[]) => async (visit: Vis
   await uploadAndRead("forms/clinic-intake.jpg")(visit);
 };
 const nonsense = saying('{"page_kind": "form", "fields": [');
-/** Both models have to fail, or the stand-by saves the day. The hint lets them recover before the next run. */
-const bothFail = (status: number, code: string) => {
+/** Every model has to fail, or a stand-by saves the day. The hint lets them recover before the next run. */
+const allFail = (status: number, code: string) => {
   const reply: FakeReply = { error: { status, code, message: "Please retry in 0.1s." } };
-  return forced("extract", reply, reply);
+  return forced("extract", ...MODELS.first_reader.map(() => reply));
 };
 
 const inParallel: Run[] = [
@@ -425,12 +426,11 @@ const inParallel: Run[] = [
   }),
 ];
 const oneByOne: Run[] = [
-  failRun("model_timeout", bothFail(504, "deadline_exceeded")),
+  failRun("model_timeout", allFail(504, "deadline_exceeded")),
   failRun("malformed_output", forced("extract", nonsense, nonsense)),
-  failRun("declined", bothFail(400, "safety")),
-  failRun("busy", bothFail(503, "service_unavailable")),
-  // Comes last: a model that is used up is left alone for an hour.
-  failRun("daily_limit", bothFail(429, "quota_exceeded")),
+  failRun("declined", allFail(400, "safety")),
+  failRun("busy", allFail(503, "service_unavailable")),
+  failRun("daily_limit", allFail(429, "quota_exceeded")),
 ];
 /** Three complete runs, one after the other. This is the bar for adding anything new. */
 const threeInARow: Run[] = [

@@ -1,23 +1,24 @@
 /** Which model does what, and what it would cost. Kept in one place so the README and the code agree. */
 
-export type Role = "first_reader" | "second_reader" | "helper";
+export type Role = "first_reader" | "second_reader" | "interviewer" | "explainer";
 
 /**
- * Each job has a first choice and a stand-by. Google counts free requests for each model
- * separately, so when one is busy or used up for the day, the other takes over.
+ * Each job has a first choice and stand-bys. Google counts free requests for each model
+ * separately, so when one is busy or used up for the day, the next one takes over.
  *
  * The two readers never share a model. A reader that checks its own work also shares its
  * own blind spots.
+ *
+ * The second reader is a small model on purpose. Asked to read for itself, it catches planted
+ * mistakes as well as we could wish (see docs/eval.md), and it answers when the larger free
+ * models turn everybody away.
  */
 export const MODELS: Readonly<Record<Role, readonly string[]>> = {
-  first_reader: ["gemini-helium", "gemini-4-hydrogen"],
-  second_reader: ["gemini-3.8-flash", "gemini-3.6-flash"],
-  /** Interviews and explains. */
-  helper: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  first_reader: ["gemini-helium", "gemini-4-hydrogen", "gemini-3.1-flash-lite"],
+  second_reader: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"],
+  interviewer: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  explainer: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
 };
-
-/** Bump when a prompt or schema changes, so old stored answers are not reused. */
-export const PROMPT_VERSION = "2026-12-23.3";
 
 type Price = { input: number; cached: number; output: number };
 
@@ -49,6 +50,7 @@ export type UsageRecord = {
   outputTokens: number;
   /** What the paid plan would charge. null for a model without a listed price. Never guessed. */
   paidPriceUsd: number | null;
+  /** From asking to the complete answer, with every wait for a busy model. */
   milliseconds: number;
   fromCache: boolean;
 };

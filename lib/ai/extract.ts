@@ -7,7 +7,7 @@ import type { Probe } from "@/lib/image/probe";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
 import type { UsageRecord } from "./models";
 import { EXTRACT_SYSTEM } from "./prompts";
-import { runStructured } from "./run";
+import { runStructured, setupOf } from "./run";
 
 export type PageImage = { bytes: Uint8Array; probe: Probe; page: number; pageCount: number };
 
@@ -28,6 +28,10 @@ export type ExtractResult =
   | { kind: "read"; read: PageRead; usage: UsageRecord[]; retriedBecause: string | null; unresolved: string[] }
   | { kind: "turn"; degrees: 90 | 180 | 270; usage: UsageRecord[] };
 
+/** On our samples a low level finds everything, and a person is waiting. */
+const THINKING = "low";
+const SETUP = setupOf(EXTRACT_SYSTEM, PageExtractionSchema, THINKING);
+
 type Stored = { value: PageExtraction; usage: UsageRecord[]; retriedBecause: string | null; unresolved: string[] };
 
 /** Component A. One page image in, a list of fields out. */
@@ -35,8 +39,9 @@ export async function extractPage(
   image: PageImage,
   signal: AbortSignal,
   onFieldCount?: (found: number) => void,
+  onBusy?: () => void,
 ): Promise<ExtractResult> {
-  const key = cacheKey("extract", [image.bytes, `${image.page}/${image.pageCount}`]);
+  const key = cacheKey("extract", [SETUP, image.bytes, `${image.page}/${image.pageCount}`]);
   const cached = await readCache<Stored>(key);
 
   let result: Stored;
@@ -51,9 +56,10 @@ export async function extractPage(
       content: [imagePart(image), { type: "text", text: `${imageNote(image)} List its fields.` }],
       schema: PageExtractionSchema,
       check: extractionProblems,
-      thinking: "medium",
+      thinking: THINKING,
       maxTokens: 40_000,
       signal,
+      onBusy,
       onText: (soFar) => {
         // Every field starts with its id, so counting ids shows progress before the JSON is complete.
         const found = soFar.match(/"id"\s*:/g)?.length ?? 0;

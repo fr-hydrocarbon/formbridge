@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PROMPT_VERSION, type Component } from "@/lib/ai/models";
+import type { Component } from "@/lib/ai/models";
 
 /**
  * Real model answers, stored by a hash of exactly what was sent.
@@ -20,10 +20,13 @@ const LOCAL = path.join(process.cwd(), ".cache", "answers");
 const localCacheOn = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
 const shipping = () => localCacheOn() && process.env.FORMBRIDGE_SHIP_CACHE === "1";
 
-/** The model is not part of the key: either the first choice or the stand-by may have answered. */
+/**
+ * The parts include the prompt and the schema, so a change to either makes old answers invalid
+ * by itself. The model is not part of the key: a stand-by may have answered.
+ */
 export function cacheKey(component: Component, parts: readonly (string | Uint8Array)[]): string {
   const hash = createHash("sha256");
-  for (const part of [component, PROMPT_VERSION, ...parts]) {
+  for (const part of [component, ...parts]) {
     const bytes = typeof part === "string" ? Buffer.from(part, "utf8") : part;
     // The length goes in first, so ["ab","c"] and ["a","bc"] get different keys.
     hash.update(`${bytes.byteLength}:`).update(bytes);

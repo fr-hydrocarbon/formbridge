@@ -8,7 +8,7 @@ import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import type { InterviewSession } from "@/lib/server/session";
 import type { UsageRecord } from "./models";
 import { INTERVIEW_SYSTEM } from "./prompts";
-import { ask, parseAnswer, says } from "./run";
+import { ask, parseAnswer, says, setupOf } from "./run";
 
 /** Component C. The agent talks; these four tools are the only way it can touch the form. */
 const TOOLS: Interactions.Tool[] = [
@@ -65,6 +65,10 @@ const TOOLS: Interactions.Tool[] = [
   },
 ];
 
+const THINKING = "low";
+/** For the eval, which stores whole conversations. */
+export const INTERVIEW_SETUP = JSON.stringify([setupOf(INTERVIEW_SYSTEM, InterviewReplySchema, THINKING), TOOLS]);
+
 const FieldIdInput = z.object({ field_id: z.string() });
 const SetFieldInputSchema = z.object({
   field_id: z.string(),
@@ -110,6 +114,7 @@ export async function interviewTurn(
   input: TurnInput,
   signal: AbortSignal,
   onEvent: (event: InterviewEvent) => void,
+  onBusy?: () => void,
 ): Promise<{ session: InterviewSession; reply: InterviewReply; usage: UsageRecord[] }> {
   if (before.personMessages.length >= MAX_MESSAGES) throw new AppError("session_expired");
 
@@ -126,15 +131,17 @@ export async function interviewTurn(
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const answer = await ask({
-      role: "helper",
+      role: "interviewer",
       component: "interview",
       system: INTERVIEW_SYSTEM,
       input: session.transcript,
       tools: TOOLS,
       schema: InterviewReplySchema,
-      thinking: "low",
+      thinking: THINKING,
       maxTokens: 8_000,
+      keepSteps: true,
       signal,
+      onBusy,
     });
     usage.push(answer.usage);
 

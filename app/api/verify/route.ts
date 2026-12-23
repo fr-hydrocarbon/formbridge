@@ -18,7 +18,8 @@ export async function POST(request: Request) {
     const listed = Listed.safeParse(parseJson(data.get("list")));
     if (!listed.success || listed.data.fields.some((f) => f.page !== image.page)) throw new AppError("bad_request");
     return ndjson(request, 240_000, async (send, signal) => {
-      const result = await verifyPage(image, listed.data.fields, listed.data.language, signal);
+      const { fields, language } = listed.data;
+      const result = await verifyPage(image, fields, language, signal, () => send({ type: "busy" }));
       send({ type: "result", ...result });
     });
   } catch (error) {

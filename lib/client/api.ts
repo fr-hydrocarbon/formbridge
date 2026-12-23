@@ -81,10 +81,12 @@ export async function extract(
   pageCount: number,
   signal: AbortSignal,
   onFound: (count: number) => void,
+  onBusy: () => void,
 ): Promise<ExtractAnswer> {
   let result: ExtractAnswer | null = null;
   await streamLines("/api/extract", pageData(page, number, pageCount), signal, (line) => {
     if (line.type === "progress") onFound(line.found as number);
+    if (line.type === "busy") onBusy();
     if (line.type === "result") result = line as unknown as ExtractAnswer;
   });
   return result!;
@@ -97,11 +99,13 @@ export async function verify(
   read: PageRead,
   pageCount: number,
   signal: AbortSignal,
+  onBusy: () => void,
 ): Promise<VerifyAnswer> {
   const data = pageData(page, read.page, pageCount);
   data.set("list", JSON.stringify({ language: read.language, fields: read.fields }));
   let result: VerifyAnswer | null = null;
   await streamLines("/api/verify", data, signal, (line) => {
+    if (line.type === "busy") onBusy();
     if (line.type === "result") result = line as unknown as VerifyAnswer;
   });
   return result!;
@@ -136,9 +140,11 @@ export async function interview(
     | { kind: "turn"; session: string; says: string | null; language: LanguageCode; edits: Edit[] },
   signal: AbortSignal,
   onEvent: (event: InterviewEvent) => void,
+  onBusy: () => void,
 ): Promise<InterviewAnswer> {
   let result: InterviewAnswer | null = null;
   await streamLines("/api/interview", request, signal, (line) => {
+    if (line.type === "busy") onBusy();
     if (line.type === "saved" || line.type === "rejected") onEvent(line as unknown as InterviewEvent);
     if (line.type === "result") result = line as unknown as InterviewAnswer;
   });

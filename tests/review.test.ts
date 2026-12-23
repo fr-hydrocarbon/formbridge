@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMissed, issueOf, keepFirst, removeField, takeSecond } from "@/lib/form/review";
+import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
 import type { FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
 import { field, form } from "./helpers/forms";
@@ -7,10 +7,11 @@ import { field, form } from "./helpers/forms";
 type Check = NonNullable<FormField["check"]>;
 const checked = (check: Partial<Check>): Check => ({
   verdict: "disagree",
+  differences: [],
   seenLabel: null,
   seenValue: null,
+  seenOptions: [],
   reason: "",
-  differsIn: "other" as never,
   ...check,
 });
 const at = (y: number) => ({ x1: 0.1, y1: y, x2: 0.5, y2: y + 0.02 });
@@ -19,22 +20,66 @@ describe("review decisions", () => {
   const label = field({
     id: "a",
     label: "Policy number",
-    check: checked({ differsIn: "label", seenLabel: "Group number" }),
+    check: checked({ differences: ["label"], seenLabel: "Group number" }),
   });
   const value = field({
     id: "b",
     existingValue: "4471",
-    check: checked({ differsIn: "existing_value", seenValue: "4477" }),
+    check: checked({ differences: ["existing_value"], seenValue: "4477" }),
   });
 
   it("names what there is to decide", () => {
     expect(issueOf(field({ id: "x" }))).toBeNull();
     expect(issueOf(label)).toBe("label");
-    expect(issueOf(value)).toBe("value");
-    expect(issueOf(field({ id: "x", check: checked({ differsIn: "label" }) }))).toBe("other");
-    expect(issueOf(field({ id: "x", check: checked({ differsIn: "not_on_page" }) }))).toBe("not_on_page");
+    expect(issueOf(value)).toBe("existing_value");
+    expect(issueOf(field({ id: "x", check: checked({ differences: ["not_on_page"] }) }))).toBe("not_on_page");
     expect(issueOf(field({ id: "x", check: checked({ verdict: "unreadable" }) }))).toBe("unreadable");
     expect(issueOf(field({ id: "x", check: checked({ verdict: "not_checked" }) }))).toBeNull();
+  });
+
+  it("offers a second reading only if there is one", () => {
+    expect([label, value].map(hasSecondReading)).toEqual([true, true]);
+    const without = [checked({ differences: ["label"] }), checked({ differences: ["type"] }), checked({ differences: ["options"], seenOptions: ["Yes"] })];
+    for (const check of without) {
+      const f = field({ id: "x", check });
+      expect(hasSecondReading(f)).toBe(false);
+      expect(takeSecond(form([f]), "x").fields[0]).toEqual(f);
+    }
+  });
+
+  it("settles one difference after the other, and drops none", () => {
+    const box = at(0.1);
+    const start = form([
+      field({
+        id: "c",
+        type: "choice_one",
+        options: [{ label: "Phone", box }, { label: "Email", box }],
+        check: checked({ differences: ["options", "filled_by", "required"], seenOptions: ["phone", "Email", "Mail"] }),
+      }),
+    ]);
+    const first = takeSecond(start, "c");
+    expect(first.fields[0]!.options).toEqual([{ label: "phone", box }, { label: "Email", box }, { label: "Mail", box: null }]);
+    expect(issueOf(first.fields[0]!)).toBe("filled_by");
+    const second = keepFirst(first, "c");
+    expect(second.fields[0]).toMatchObject({ filledBy: "person", check: { verdict: "disagree", differences: ["required"] } });
+    expect(takeSecond(second, "c").fields[0]).toMatchObject({ required: true, check: { verdict: "decided", differences: [] } });
+  });
+
+  it("asks once when the readers differ in the same way about a whole part of the form", () => {
+    const differs = (id: string, over: Partial<FormField> = {}) =>
+      field({ id, section: "Section B: To be completed by employer", check: checked({ differences: ["filled_by"] }), ...over });
+    const start = form([
+      differs("b1", { filledBy: "someone_else" }),
+      label,
+      differs("b2", { filledBy: "someone_else" }),
+      differs("b3", { filledBy: "person" }), // The other way round, so it is another question.
+      differs("c1", { section: "Section C", filledBy: "someone_else" }),
+      field({ id: "fine" }),
+    ]);
+    const open = openDecisions(start).map((group) => group.map((f) => f.id));
+    expect(open).toEqual([["b1", "b2"], [label.id], ["b3"], ["c1"]]);
+    const after = takeSecond(start, "b1", "b2");
+    expect(after.fields.filter((f) => f.check?.verdict === "decided").map((f) => [f.id, f.filledBy])).toEqual([["b1", "person"], ["b2", "person"]]);
   });
 
   it("applies exactly what the person chose", () => {

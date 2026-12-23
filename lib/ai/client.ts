@@ -76,14 +76,18 @@ export function toAppError(error: unknown): AppError {
 function codeFor(name: string, status: number, message: string, apiCode: string | null): ErrorCode {
   if (OUT_OF_TIME.has(name)) return "model_timeout";
   if (name === "APIConnectionError") return "offline";
+  // The same code stands for "slow down" and for "no more today". Only the sentence tells them apart.
+  if (status === 429 && /per day/i.test(message)) return "daily_limit";
   if (apiCode && BY_CODE[apiCode]) return BY_CODE[apiCode];
   // A mistyped key can also arrive as an ordinary bad request.
   if (status === 400 && /api key/i.test(message)) return "no_api_key";
   return BY_STATUS[status] ?? (status >= 500 ? "busy" : "unexpected");
 }
 
-/** Google often says how long to wait: "Please retry in 12.5s." */
+/** Google often says how long to wait: "Please retry in 12.5s", or for a daily limit "in 20h45m43s". */
 export function retryHint(error: unknown): number | null {
-  const seconds = /retry in ([\d.]+)\s*s/i.exec((error as Thrown | null)?.message ?? "")?.[1];
-  return seconds ? Math.ceil(Number(seconds) * 1000) : null;
+  const found = /retry in (?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec((error as Thrown | null)?.message ?? "");
+  if (!found) return null;
+  const [hours, minutes, seconds] = found.slice(1).map((n) => Number(n ?? 0)) as [number, number, number];
+  return Math.ceil(((hours * 60 + minutes) * 60 + seconds) * 1000) || null;
 }

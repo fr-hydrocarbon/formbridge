@@ -1,3 +1,4 @@
+import { differencesBetween } from "./compare";
 import type { Decoy } from "./decoys";
 import { CHOICE_TYPES } from "./field-types";
 import type { Box, FormDoc, FormField, MissedField, ModelBox, PageExtraction, PageVerification } from "./schema";
@@ -108,24 +109,31 @@ export type PageCheck = {
   decoys: { planted: number; caught: number };
 };
 
-/** Ids the second reader left out, repeated, or made up. Sent back for its one retry. */
-export function verificationProblems(result: PageVerification, expectedIds: readonly string[]): string[] {
-  const expected = new Set(expectedIds);
+/** Ids the second reader left out, repeated or made up, and answers that contradict themselves. Sent back for its one retry. */
+export function verificationProblems(result: PageVerification, list: readonly { id: string; type: string }[]): string[] {
+  const types = new Map(list.map((f) => [f.id, f.type]));
   const counts = new Map<string, number>();
   for (const check of result.checks) counts.set(check.id, (counts.get(check.id) ?? 0) + 1);
   const problems: string[] = [];
-  const missing = expectedIds.filter((id) => !counts.has(id));
+  const missing = list.filter((f) => !counts.has(f.id)).map((f) => f.id);
   if (missing.length) problems.push(`checks is missing these ids: ${missing.join(", ")}`);
   for (const [id, count] of counts) {
-    if (!expected.has(id)) problems.push(`checks has an id that is not in the list: ${id}`);
+    if (!types.has(id)) problems.push(`checks has an id that is not in the list: ${id}`);
     else if (count > 1) problems.push(`checks has ${count} entries for ${id}`);
+  }
+  for (const { id, verdict, differs_in, options } of result.checks) {
+    if (verdict === "disagree" && differs_in === "nothing") problems.push(`${id}: verdict is disagree but differs_in is nothing`);
+    if (verdict === "agree" && differs_in !== "nothing") problems.push(`${id}: verdict is agree but differs_in is ${differs_in}`);
+    if (verdict === "agree" && CHOICE_TYPES.has(types.get(id) as never) && options.length === 0) {
+      problems.push(`${id}: options is empty, but this is a ${types.get(id)}`);
+    }
   }
   return problems;
 }
 
 /**
- * Attaches the second reader's verdicts. Nothing is corrected here: a disagreement is
- * recorded next to the first reading so the person can see both and choose.
+ * Puts the second reading next to the first one. Nothing is corrected here: each difference
+ * is recorded, so that the person can see both readings and choose.
  */
 export function toPageCheck(
   result: PageVerification,
@@ -141,30 +149,23 @@ export function toPageCheck(
   for (const field of fields) {
     const check = byId.get(field.id);
     if (!check) {
-      checks[field.id] = {
-        verdict: "not_checked",
-        seenLabel: null,
-        seenValue: null,
-        reason: "The second reader did not report on this field.",
-        differsIn: "nothing",
-      };
-    } else if (careless && check.verdict === "agree") {
-      checks[field.id] = {
-        verdict: "not_checked",
-        seenLabel: cutOrNull(check.seen_label, 1200),
-        seenValue: cutOrNull(check.seen_value, 2000),
-        reason: "The second reader missed a trap on this page, so its approval does not count.",
-        differsIn: "nothing",
-      };
-    } else {
-      checks[field.id] = {
-        verdict: check.verdict,
-        seenLabel: cutOrNull(check.seen_label, 1200),
-        seenValue: cutOrNull(check.seen_value, 2000),
-        reason: cut(check.reason.trim(), 1200),
-        differsIn: check.verdict === "agree" ? "nothing" : check.differs_in,
-      };
+      checks[field.id] = notChecked("The second reader did not report on this field.");
+      continue;
     }
+    const isUnreadable = check.verdict === "unreadable";
+    const differences = isUnreadable ? [] : differencesBetween(field, check);
+    if (differences.length === 0 && !isUnreadable && careless) {
+      checks[field.id] = notChecked("The second reader missed a trap on this page, so its approval does not count.");
+      continue;
+    }
+    checks[field.id] = {
+      verdict: isUnreadable ? "unreadable" : differences.length ? "disagree" : "agree",
+      differences,
+      seenLabel: cutOrNull(check.seen_label, 1200),
+      seenValue: cutOrNull(check.written, 2000),
+      seenOptions: check.options.map((o) => cut(o.trim(), 400)).filter(Boolean).slice(0, 60),
+      reason: cut(check.reason.trim(), 1200),
+    };
   }
 
   const taken = new Set(fields.map((f) => f.id));
@@ -175,6 +176,15 @@ export function toPageCheck(
     .map((m) => fromMissed(m, pageNumber, taken));
   return { checks, missed, decoys: { planted: decoys.length, caught } };
 }
+
+const notChecked = (reason: string): NonNullable<FormField["check"]> => ({
+  verdict: "not_checked",
+  differences: [],
+  seenLabel: null,
+  seenValue: null,
+  seenOptions: [],
+  reason,
+});
 
 function fromMissed(missed: MissedField, pageNumber: number, taken: Set<string>): FormField {
   // The second reader does not list options, so a choice it found is asked as plain text.
@@ -199,10 +209,11 @@ function fromMissed(missed: MissedField, pageNumber: number, taken: Set<string>)
     source: "second_reader",
     check: {
       verdict: "disagree",
+      differences: ["not_on_page"],
       seenLabel: cut(missed.label.trim(), 1200),
       seenValue: null,
+      seenOptions: [],
       reason: cut(`Only the second reader saw this field. ${missed.where}`.trim(), 1200),
-      differsIn: "not_on_page",
     },
   };
 }
@@ -232,13 +243,7 @@ export function assembleForm(pages: readonly PageRead[], checks: ReadonlyMap<num
     fields: ordered.flatMap((page) =>
       page.fields.map((field) => ({
         ...field,
-        check: checks.get(page.page)?.checks[field.id] ?? {
-          verdict: "not_checked" as const,
-          seenLabel: null,
-          seenValue: null,
-          reason: "The second reader has not checked this page.",
-          differsIn: "nothing" as const,
-        },
+        check: checks.get(page.page)?.checks[field.id] ?? notChecked("The second reader has not checked this page."),
       })),
     ),
   };

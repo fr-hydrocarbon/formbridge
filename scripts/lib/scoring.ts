@@ -219,9 +219,7 @@ export function scoreForm(
       if (t.value !== null) score.misread.push({ label: t.label, truth: t.value, read: null });
       continue;
     }
-    const typeOk = f.type === t.type || t.also.includes(f.type);
-    const valueOk = sameWriting(f.existingValue, t.value);
-    const choicesOk = t.options.length === 0 || sharedOptions(t, f) === 1;
+    const { typeOk, valueOk, choicesOk } = compare(t, f);
     if (typeOk) score.rightType++;
     if (f.required === t.required) score.rightRequired++;
     if (f.consent === t.consent) score.rightConsent++;
@@ -243,11 +241,23 @@ export function scoreForm(
       overlaps += overlap(f.box, t.box);
       if (lands(f.box, t.box)) score.boxesOnTarget++;
     }
-    countCheck(score, f, typeOk && valueOk && choicesOk && f.required === t.required && f.filledBy === t.filled_by);
+    countCheck(score, f, isRight(t, f));
   }
   for (const f of form.fields) if (!used.has(f.id)) countCheck(score, f, false);
   score.meanOverlap = score.boxes ? overlaps / score.boxes : 0;
   return score;
+}
+
+const compare = (t: TruthField, f: FormField) => ({
+  typeOk: f.type === t.type || t.also.includes(f.type),
+  valueOk: sameWriting(f.existingValue, t.value),
+  choicesOk: t.options.length === 0 || sharedOptions(t, f) === 1,
+});
+
+/** Everything about the field that the second reader is asked to check. */
+export function isRight(t: TruthField, f: FormField): boolean {
+  const { typeOk, valueOk, choicesOk } = compare(t, f);
+  return typeOk && valueOk && choicesOk && f.required === t.required && f.filledBy === t.filled_by;
 }
 
 function countCheck(score: FormScore, field: FormField, isRight: boolean): void {

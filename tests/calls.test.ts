@@ -6,7 +6,7 @@ import { toModelSchema } from "@/lib/ai/run";
 import { verifyPage } from "@/lib/ai/verify";
 import { AppError } from "@/lib/errors";
 import { ExplanationBatchSchema, InterviewReplySchema, PageExtractionSchema, PageVerificationSchema, type Explanation } from "@/lib/form/schema";
-import { forVisitor, resetLimits } from "@/lib/server/limits";
+import { forVisitor, recovered, resetLimits, rest, restingFor } from "@/lib/server/limits";
 import { json, startFakeGemini, text, wordsOf, type FakeReply, type FakeRequest } from "./helpers/fake-gemini";
 import { extracted, field, page } from "./helpers/forms";
 
@@ -28,6 +28,7 @@ afterAll(() => fake.close());
 beforeEach(() => {
   resetLimits();
   vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "1"); // Say "busy" at once. Waiting has a test of its own.
+  vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "");
 });
 
 const failure = async (work: Promise<unknown>): Promise<AppError> => {
@@ -169,6 +170,22 @@ describe("when a model cannot answer", () => {
     expect((await failure(extractPage(image, signal()))).code).toBe("no_api_key");
   });
 
+  it("tells a used up day from a busy minute, although Google gives both the same code", async () => {
+    vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "1000");
+    const [first] = MODELS.first_reader;
+    const limit = (words: string, wait: string) =>
+      `Rate limit exceeded for model ${first} (limit: ${words} on Free Tier). Please retry in ${wait} or upgrade your tier at https://aistudio.google.com/rate-limit.`;
+    fake.respondWith(() => error(429, "too_many_requests", limit("20 requests per day", "20h45m43s")));
+    expect((await failure(extractPage(image, signal()))).code).toBe("daily_limit");
+    expect(fake.requests).toHaveLength(MODELS.first_reader.length);
+    expect(restingFor(first!) / 3_600_000).toBeCloseTo(20.76, 1);
+
+    resetLimits();
+    fake.respondWith((_request, n) => (n === 1 ? error(429, "too_many_requests", limit("5 requests per minute", "38s")) : json(good)));
+    expect((await extractPage(image, signal())).usage[0]!.model).toBe(MODELS.first_reader[1]);
+    expect(restingFor(first!) / 1000).toBeCloseTo(38, 0);
+  });
+
   it("notices a failure in the middle of a streamed answer", async () => {
     fake.respondWith(() => ({ ...json(good), breaksWith: "safety" }));
     expect((await failure(extractPage(image, signal()))).code).toBe("declined");
@@ -186,7 +203,7 @@ describe("when a model cannot answer", () => {
   it("gives a refused page to the other model once", async () => {
     fake.respondWith((_request, n) => (n === 1 ? error(400, "prohibited_content") : json(good)));
     expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
-    expect(modelsAsked()).toEqual([...MODELS.first_reader]);
+    expect(modelsAsked()).toEqual(MODELS.first_reader.slice(0, 2));
   });
 
   it("does not ask another model when the question itself or the key is wrong", async () => {
@@ -199,11 +216,74 @@ describe("when a model cannot answer", () => {
 
   it("waits a moment when every model is busy, as long as Google says", async () => {
     vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "3000");
-    fake.respondWith((_request, n) => (n <= 2 ? error(429, "rate_limit_exceeded", "Please retry in 0.2s.") : json(good)));
+    const models = MODELS.first_reader.length;
+    fake.respondWith((_request, n) => (n <= models ? error(429, "rate_limit_exceeded", "Please retry in 0.2s.") : json(good)));
     const from = Date.now();
-    expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
+    let notes = 0;
+    const answer = await extractPage(image, signal(), undefined, () => notes++);
+    expect(answer).toMatchObject({ kind: "read" });
     expect(Date.now() - from).toBeGreaterThanOrEqual(190);
-    expect(fake.requests).toHaveLength(3);
+    expect(answer.usage[0]!.milliseconds).toBeGreaterThanOrEqual(190); // The wait counts too.
+    expect(fake.requests).toHaveLength(models + 1);
+    expect(notes).toBe(1); // The screen was told to say so.
+  });
+
+  it("leaves a busy model alone for longer each time, and starts over once it has answered", () => {
+    const pauses: number[] = [];
+    const fail = () => rest("m", (failures) => (pauses.push(failures), 0));
+    fail();
+    fail();
+    fail();
+    recovered("m");
+    fail();
+    expect(pauses).toEqual([1, 2, 3, 1]);
+  });
+
+  it("counts failures side by side as one", () => {
+    const pauses: number[] = [];
+    for (let i = 0; i < 3; i++) rest("m", (failures) => (pauses.push(failures), 5_000));
+    expect(pauses).toEqual([1, 1, 1]);
+    expect(restingFor("m")).toBeGreaterThan(4_000);
+  });
+
+  it("gives a question that is stuck in a queue to the next model as well, and takes the first answer", async () => {
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    const [first, standBy] = MODELS.first_reader;
+    fake.respondWith((request) => (request.model === first ? { ...json(good), delayMs: 3_000 } : json(good)));
+    const from = Date.now();
+    const { usage } = await extractPage(image, signal());
+    expect(usage.map((u) => u.model)).toEqual([standBy]);
+    expect(Date.now() - from).toBeLessThan(1_500);
+    expect(modelsAsked()).toEqual([first, standBy]);
+    // Being slow once is no reason to leave the model alone.
+    expect(restingFor(first!)).toBe(0);
+  });
+
+  it("does not disturb a model that has begun to write", async () => {
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    const long = page(Array.from({ length: 12 }, (_, i) => extracted({ id: `f${i}`, label: `Label ${i}` })));
+    fake.respondWith(() => ({ ...json(long), paceMs: 40 }));
+    const { usage } = await extractPage(image, signal());
+    expect(usage[0]!.model).toBe(MODELS.first_reader[0]);
+    expect(usage[0]!.milliseconds).toBeGreaterThan(120);
+    expect(fake.requests).toHaveLength(1);
+  });
+
+  it("still waits for a stuck model when no stand-by can help", async () => {
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    const [first] = MODELS.first_reader;
+    fake.respondWith((request) => (request.model === first ? { ...json(good), delayMs: 400 } : error(503, "service_unavailable")));
+    const { usage } = await extractPage(image, signal());
+    expect(usage[0]!.model).toBe(first);
+  });
+
+  it("never asks two models at once on the paid plan, where both would cost money", async () => {
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "30");
+    vi.stubEnv("GEMINI_PAID", "1");
+    fake.respondWith(() => ({ ...json(good), delayMs: 200 }));
+    await extractPage(image, signal());
+    expect(fake.requests).toHaveLength(1);
+    vi.stubEnv("GEMINI_PAID", "");
   });
 
   it("stops waiting when the person leaves", async () => {
@@ -271,17 +351,20 @@ describe("verification call", () => {
     json({
       checks: listIn(request).fields.map((f) => ({
         id: f.id,
-        verdict: verdictFor(f.label),
         seen_label: f.label,
-        seen_value: null,
+        written: null,
+        options: [],
+        required: false,
+        filled_by: "person",
+        verdict: verdictFor(f.label),
+        differs_in: verdictFor(f.label) === "disagree" ? "not_on_page" : "nothing",
         reason: "r",
-        differs_in: "nothing",
       })),
       missed_fields: [],
     });
   const real = new Set(fields.map((f) => f.label));
 
-  it("goes to a different model that sees neither boxes nor confidence, plus two hidden decoys", async () => {
+  it("goes to a different model that is not told what the first one saw, plus two hidden decoys", async () => {
     fake.respondWith((request) => verdicts(request, (label) => (real.has(label) ? "agree" : "disagree")));
     const { check } = await verifyPage(image, fields, "en", signal());
     expect(check.decoys).toEqual({ planted: 2, caught: 2 });
@@ -289,7 +372,8 @@ describe("verification call", () => {
 
     const list = listIn(fake.requests[0]!);
     expect(list.fields).toHaveLength(6);
-    expect(JSON.stringify(list)).not.toMatch(/box|confidence|decoy/);
+    for (const entry of list.fields) expect(Object.keys(entry)).toEqual(["id", "section", "label", "type"]);
+    expect(JSON.stringify(list)).not.toContain("decoy");
     expect(fake.requests[0]!.input).toHaveLength(1);
     expect(fake.requests[0]!.model).toBe(MODELS.second_reader[0]);
   });
@@ -332,7 +416,7 @@ describe("explanations", () => {
     expect(Object.keys(got)).toHaveLength(30);
     expect(fake.requests).toHaveLength(3);
     expect(most).toBe(3);
-    expect(fake.requests[0]!.model).toBe(MODELS.helper[0]);
+    expect(fake.requests[0]!.model).toBe(MODELS.explainer[0]);
   });
 
   it("keeps the good groups when one group fails", async () => {

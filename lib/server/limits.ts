@@ -36,10 +36,18 @@ export function countModelCall(now = new Date()): void {
   callsToday += 1;
 }
 
-/** Models that are busy or used up, and until when to leave them alone. */
-const resting = new Map<string, number>();
-export const rest = (model: string, ms: number) => void resting.set(model, Date.now() + ms);
-export const restingFor = (model: string): number => Math.max(0, (resting.get(model) ?? 0) - Date.now());
+/** Models that are busy or used up: until when to leave them alone, and how often in a row they failed. */
+const resting = new Map<string, { until: number; failures: number }>();
+
+/** `pause` is told how many times in a row the model has failed, so that the pauses can grow. */
+export function rest(model: string, pause: (failures: number) => number): void {
+  const last = resting.get(model);
+  // Calls that fail side by side count as one failure.
+  const failures = last && last.until > Date.now() ? last.failures : (last?.failures ?? 0) + 1;
+  resting.set(model, { until: Date.now() + pause(failures), failures });
+}
+export const recovered = (model: string) => void resting.delete(model);
+export const restingFor = (model: string): number => Math.max(0, (resting.get(model)?.until ?? 0) - Date.now());
 
 const visitors = new Map<string, { count: number; resetsAt: number }>();
 

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayPair, displayValue } from "@/lib/form/mask";
-import { addMissed, issueOf, keepFirst, removeField, takeSecond, type IssueKind } from "@/lib/form/review";
+import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
 import type { Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import type { ScreenProps } from "./common";
@@ -37,14 +37,14 @@ export function Review({
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
 
   const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
-  const issues = form.fields.filter((f) => issueOf(f) !== null && !seen.has(f.id));
-  const issueIds = new Set(issues.map((f) => f.id));
+  const decisions = openDecisions(form).filter(([f]) => !seen.has(f!.id));
+  const issueIds = new Set(decisions.flat().map((f) => f.id));
   const others = form.fields.filter((f) => handsOff(f) === "someone_else" && !issueIds.has(f.id));
   const yours = form.fields.filter((f) => !["someone_else", null].includes(handsOff(f)) && !issueIds.has(f.id));
   const rest = form.fields.filter((f) => handsOff(f) === null && !issueIds.has(f.id));
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
   const agreed = rest.filter((f) => f.check?.verdict !== "not_checked");
-  const toDecide = issues.length + missed.length;
+  const toDecide = decisions.length + missed.length;
 
   const markers = (page: number): Marker[] =>
     form.fields
@@ -120,21 +120,23 @@ export function Review({
               {t("lookAtThese")} ({toDecide})
             </h2>
             <ul className="fields">
-              {issues.map((field) =>
-                item(
+              {decisions.map((fields) => {
+                const [field] = fields as [FormField];
+                const ids = fields.map((f) => f.id);
+                return item(
                   field,
                   <Decision
                     t={t}
                     formLanguage={form.language}
                     field={field}
-                    kind={issueOf(field)!}
-                    onFirst={() => onForm(keepFirst(form, field.id))}
-                    onSecond={() => onForm(takeSecond(form, field.id))}
+                    count={fields.length}
+                    onFirst={() => onForm(keepFirst(form, ...ids))}
+                    onSecond={() => onForm(takeSecond(form, ...ids))}
                     onRemove={() => onForm(removeField(form, field.id))}
                     onLeave={() => setSeen((s) => new Set(s).add(field.id))}
                   />,
-                ),
-              )}
+                );
+              })}
               {missed.map((field) =>
                 item(
                   field,
@@ -284,12 +286,37 @@ function FieldItem({
   );
 }
 
+/** Differences the app found by itself. For the others, the second reader says what is wrong. */
+const FOUND_BY_APP = {
+  existing_value: "differsValue",
+  options: "differsOptions",
+  filled_by: "differsFiller",
+  required: "differsRequired",
+} as const;
+
+function readingsOf(t: ScreenProps["t"], field: FormField): [first: string | null, second: string | null] {
+  const { seenLabel, seenValue, seenOptions } = field.check!;
+  const isMine = field.filledBy === "person";
+  switch (issueOf(field)) {
+    case "existing_value":
+      return displayPair(field, field.existingValue, seenValue);
+    case "options":
+      return [field.options.map((o) => o.label).join(" · "), seenOptions.join(" · ")];
+    case "filled_by":
+      return [t(isMine ? "fillerYou" : "fillerOther"), t(isMine ? "fillerOther" : "fillerYou")];
+    case "required":
+      return [t(field.required ? "required" : "notRequired"), t(field.required ? "notRequired" : "required")];
+    default:
+      return [field.label, seenLabel];
+  }
+}
+
 /** Both readings, side by side. The app never picks one. */
 function Decision({
   t,
   formLanguage,
   field,
-  kind,
+  count,
   onFirst,
   onSecond,
   onRemove,
@@ -298,38 +325,42 @@ function Decision({
   t: ScreenProps["t"];
   formLanguage: string;
   field: FormField;
-  kind: IssueKind;
+  /** How many questions this one decision is about. */
+  count: number;
   onFirst: () => void;
   onSecond: () => void;
   onRemove: () => void;
   onLeave: () => void;
 }) {
-  const check = field.check!;
-  const heading = kind === "unreadable" ? t("cannotRead") : t("readersDisagree");
+  const issue = issueOf(field)!;
+  const why = issue in FOUND_BY_APP ? t(FOUND_BY_APP[issue as keyof typeof FOUND_BY_APP]) : null;
   const small = "button button--small";
-  const readings =
-    kind === "label"
-      ? [field.label, check.seenLabel]
-      : kind === "value"
-        ? displayPair(field, field.existingValue, check.seenValue)
-        : null;
+  /** Words from the paper stay in its language. "Required" and "You" are ours. */
+  const isFromPaper = issue !== "filled_by" && issue !== "required";
 
   return (
     <div className="decision">
       <p>
-        <strong>{heading}.</strong>{" "}
-        <span lang="en" dir="ltr">
-          {check.reason}
-        </span>
+        <strong>{t(issue === "unreadable" ? "cannotRead" : "readersDisagree")}.</strong>{" "}
+        {why ?? (
+          <span lang="en" dir="ltr">
+            {field.check!.reason}
+          </span>
+        )}
+        {count > 1 && <> {t("oneForAll", { n: count })}</>}
       </p>
-      {readings ? (
+      {hasSecondReading(field) ? (
         <div className="readings">
-          {readings.map((reading, i) => (
+          {readingsOf(t, field).map((reading, i) => (
             <div key={i} className="reading-card">
               <small>{i === 0 ? t("firstReading") : t("secondReading")}</small>
-              <b lang={formLanguage} dir="auto">
-                {reading || "—"}
-              </b>
+              {reading ? (
+                <b lang={isFromPaper ? formLanguage : undefined} dir="auto">
+                  {reading}
+                </b>
+              ) : (
+                <b>{t("nothingWritten")}</b>
+              )}
               <button type="button" className={small} onClick={i === 0 ? onFirst : onSecond}>
                 {t("useThis")}
               </button>
@@ -338,7 +369,7 @@ function Decision({
         </div>
       ) : (
         <div className="row">
-          <button type="button" className={small} onClick={kind === "unreadable" ? onLeave : onFirst}>
+          <button type="button" className={small} onClick={issue === "unreadable" ? onLeave : onFirst}>
             {t("keepIt")}
           </button>
           <button type="button" className={small} onClick={onRemove}>
@@ -346,7 +377,7 @@ function Decision({
           </button>
         </div>
       )}
-      {kind === "value" && (
+      {issue === "existing_value" && (
         <button type="button" className="link link--start" onClick={onLeave}>
           {t("askMe")}
         </button>

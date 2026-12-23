@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TruthField } from "@/scripts/samples/paper";
 import { loadLabels, turnBox } from "@/scripts/lib/labels";
 import { PEOPLE } from "@/scripts/lib/people";
+import { plantMistakes, PLANTED_KINDS, wasCaught } from "@/scripts/lib/planted";
 import { percent, writeReport } from "@/scripts/lib/report";
 import { lands, overlap, pairFields, sameWriting, scoreForm, scoreInterview, similarity } from "@/scripts/lib/scoring";
 import { field, form } from "./helpers/forms";
@@ -22,8 +23,8 @@ const truth = (over: Partial<TruthField> & Pick<TruthField, "id" | "label">): Tr
   option_boxes: [],
   ...over,
 });
-const agree = { verdict: "agree", seenLabel: null, seenValue: null, reason: "", differsIn: "nothing" } as const;
-const disagree = { ...agree, verdict: "disagree", differsIn: "existing_value" } as const;
+const agree = field({ id: "any" }).check!;
+const disagree: typeof agree = { ...agree, verdict: "disagree", differences: ["existing_value"] };
 
 describe("label matching", () => {
   it("forgives punctuation, numbering and a printed date pattern", () => {
@@ -142,6 +143,41 @@ describe("form score", () => {
     expect(sameWriting("560  Quarry Road", "560 quarry road")).toBe(true);
     expect(sameWriting("560 Quarry Rd", "560 Quarry Road")).toBe(false);
     expect(sameWriting(null, "")).toBe(true);
+  });
+});
+
+describe("planted mistakes", () => {
+  const options = ["Phone", "Email", "Mail"].map((label) => ({ label, box: null }));
+  const fields = [
+    field({ id: "no", label: "Member number", existingValue: "40071836" }),
+    field({ id: "first", label: "First name" }),
+    field({ id: "reach", label: "Best way to reach you", type: "choice_one", options }),
+    ...["City", "Employer", "School", "Notes"].map((label) => field({ id: label, label })),
+  ];
+  const all = new Set(fields.map((f) => f.id));
+
+  it("makes one of each kind, always the same ones, each in a field of its own", () => {
+    const { list, planted } = plantMistakes("seed", fields, all);
+    expect(planted.map((m) => m.kind)).toEqual([...PLANTED_KINDS]);
+    expect(new Set(planted.map((m) => m.id)).size).toBe(PLANTED_KINDS.length);
+    expect(plantMistakes("seed", fields, all)).toEqual({ list, planted });
+    expect(list).toHaveLength(fields.length - 1); // One was left out.
+    expect(list.find((f) => f.id === "no")!.existingValue).toMatch(/^\d{8}$/);
+    expect(list.find((f) => f.id === "no")!.existingValue).not.toBe("40071836");
+    expect(fields[0]!.existingValue).toBe("40071836");
+  });
+
+  it("leaves fields alone that the first reader got wrong by itself", () => {
+    expect(plantMistakes("seed", fields, new Set()).planted).toEqual([]);
+  });
+
+  it("only counts a mistake as caught when the second reader objects to that field, or offers the missing one", () => {
+    const [mistake, lost] = [{ kind: "misread", id: "no", label: "Member number", change: "" }, { kind: "left_out", id: "x", label: "Middle name", change: "" }] as const;
+    const check = (verdict: typeof agree, missed: string[] = []) => ({ checks: { no: verdict }, missed: missed.map((label) => field({ id: label, label })), decoys: { planted: 0, caught: 0 } });
+    expect(wasCaught(mistake, check(disagree))).toBe(true);
+    expect(wasCaught(mistake, check(agree, ["Member number"]))).toBe(false);
+    expect(wasCaught(lost, check(agree, ["Middle name (if any)"]))).toBe(true);
+    expect(wasCaught(lost, check(disagree))).toBe(false);
   });
 });
 

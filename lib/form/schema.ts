@@ -91,24 +91,24 @@ export type PageExtraction = z.infer<typeof PageExtractionSchema>;
 export const VERDICTS = ["agree", "disagree", "unreadable"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-export const DIFFERENCES = [
-  "nothing",
-  "not_on_page",
-  "label",
-  "type",
-  "options",
-  "required",
-  "filled_by",
-  "existing_value",
-] as const;
+/**
+ * What two readings of a field can differ in, most important first. The second reader judges
+ * the first three. The app finds the others itself, in compare.ts.
+ */
+export const DIFFERENCES = ["not_on_page", "label", "type", "existing_value", "options", "filled_by", "required"] as const;
+export type Difference = (typeof DIFFERENCES)[number];
 
+/** What the second reader sees comes before what it thinks of the entry, so it has to look first. */
 export const FieldCheckSchema = z.object({
   id: z.string(),
+  seen_label: z.string().nullable().describe("The label you read on the page for this question. null if it is not there"),
+  written: z.string().nullable().describe("What is already written, typed or ticked in its space, copied exactly. null if blank"),
+  options: z.array(z.string()).describe("For choice_one and choice_many: every option printed for it. Empty for every other type"),
+  required: z.boolean().describe("true only if the page marks this question as required"),
+  filled_by: z.enum(["person", "someone_else"]),
   verdict: z.enum(VERDICTS),
-  seen_label: z.string().nullable().describe("The label you read on the page for this field. null if it is not there"),
-  seen_value: z.string().nullable().describe("The handwriting, typing or ticked option you read in its space. null if blank"),
+  differs_in: z.enum(["nothing", "not_on_page", "label", "type"]),
   reason: z.string().describe("One short sentence for the person using the form"),
-  differs_in: z.enum(DIFFERENCES),
 });
 export type FieldCheck = z.infer<typeof FieldCheckSchema>;
 
@@ -178,12 +178,15 @@ export const FormFieldSchema = z.object({
   source: z.enum(["first_reader", "second_reader"]),
   check: z
     .object({
-      /** "decided" means a person looked at a disagreement and chose. */
+      /** "decided" means a person looked at every difference and chose. */
       verdict: z.enum(["agree", "disagree", "unreadable", "not_checked", "decided"]),
+      /** What a person still has to decide, most important first. */
+      differences: z.array(z.enum(DIFFERENCES)).max(DIFFERENCES.length),
+      /** The second reading. */
       seenLabel: z.string().max(1200).nullable(),
       seenValue: z.string().max(2000).nullable(),
+      seenOptions: z.array(z.string().max(400)).max(60),
       reason: z.string().max(1200),
-      differsIn: z.enum(DIFFERENCES),
     })
     .nullable(),
 });

@@ -48,13 +48,18 @@ export function ReadingScreen({
                 <Lane
                   name={t("firstReader")}
                   state={first}
-                  text={now.stage === "turning" ? t("turning") : (count ?? (first === "waiting" ? t("waiting") : t("finding")))}
+                  text={
+                    count ??
+                    (first === "waiting" ? t("waiting") : now.busy ? t("busyNow") : now.stage === "turning" ? t("turning") : t("finding"))
+                  }
                 />
                 <Lane
                   name={t("secondReader")}
                   state={second}
                   text={
-                    second === "working" ? t("checking") : second === "done" ? t("checkedAll") : second === "failed" ? t("checkFailed") : t("waiting")
+                    second === "working"
+                      ? t(now.busy ? "busyNow" : "checking")
+                      : t(second === "done" ? "checkedAll" : second === "failed" ? "checkFailed" : "waiting")
                   }
                 />
                 {now.stage === "failed" && now.error && (

@@ -5,7 +5,10 @@ import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
 import { averageGrade } from "@/lib/text/readability";
 import type { UsageRecord } from "./models";
 import { EXPLAIN_SYSTEM } from "./prompts";
-import { runStructured } from "./run";
+import { runStructured, setupOf } from "./run";
+
+const THINKING = "low";
+const SETUP = setupOf(EXPLAIN_SYSTEM, ExplanationBatchSchema, THINKING);
 
 /** Google counts requests, not words, so the groups are not too small. */
 const FIELDS_PER_CALL = 12;
@@ -59,22 +62,23 @@ async function explainGroup(group: readonly FormField[], language: LanguageCode,
       type: f.type,
       options: f.options.map((o) => o.label),
       printed_help: f.helpText,
+      filled_by: f.filledBy,
       agrees_to_something: f.consent,
     })),
   });
-  const key = cacheKey("explain", [request]);
+  const key = cacheKey("explain", [SETUP, request]);
   const cached = await readCache<Stored>(key);
   if (cached) return { ...cached, usage: cached.usage.map((u) => ({ ...u, fromCache: true })) };
 
   const ids = group.map((f) => f.id);
   const { value, usage } = await runStructured({
-    role: "helper",
+    role: "explainer",
     component: "explain",
     system: EXPLAIN_SYSTEM,
     content: [{ type: "text", text: request }],
     schema: ExplanationBatchSchema,
     check: (batch) => explanationProblems(batch, ids),
-    thinking: "low",
+    thinking: THINKING,
     maxTokens: 16_000,
     signal,
   });

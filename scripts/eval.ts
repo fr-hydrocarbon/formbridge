@@ -18,13 +18,14 @@ import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
-import { PROMPT_VERSION, type UsageRecord } from "@/lib/ai/models";
+import type { UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
 import { fileToPages, type NodePage } from "./lib/node-pages";
 import { PEOPLE, sayingFor, type Person } from "./lib/people";
+import { plantMistakes, wasCaught } from "./lib/planted";
 import { writeReport, type EvalResult, type FormResult, type InterviewResult } from "./lib/report";
-import { pairFields, scoreForm, scoreInterview } from "./lib/scoring";
+import { isRight, pairFields, scoreForm, scoreInterview } from "./lib/scoring";
 import { startFakeGemini } from "../tests/helpers/fake-gemini";
 import { createStandIn } from "./lib/stand-in";
 
@@ -67,7 +68,7 @@ Object.assign(process.env, { NODE_ENV: "test" }); // No log line for every call.
 const { extractPage } = await import("@/lib/ai/extract");
 const { verifyPage } = await import("@/lib/ai/verify");
 const { explainFields } = await import("@/lib/ai/explain");
-const { startSession, interviewTurn } = await import("@/lib/ai/interview");
+const { startSession, interviewTurn, INTERVIEW_SETUP } = await import("@/lib/ai/interview");
 
 const signal = () => AbortSignal.timeout(15 * 60_000);
 
@@ -91,6 +92,7 @@ async function readForm(label: Label): Promise<Reading> {
   const pages = await pagesOf(label);
   const usage: UsageRecord[] = [];
   const checks = new Map<number, PageCheck>();
+  const planted: FormResult["planted"] = [];
   let truth = label.fields;
   let turned = false;
   let retries = 0;
@@ -118,6 +120,7 @@ async function readForm(label: Label): Promise<Reading> {
         mine.push(...second.usage);
         if (second.retriedBecause) retries++;
         checks.set(number, second.check);
+        planted.push(...(await testSecondReader(asImage(page, number, pages.length), answer.read, truth)));
       }
       usage.push(...mine);
       waits.push(time(mine)); // Pages run side by side, so a person waits for the slowest.
@@ -156,6 +159,7 @@ async function readForm(label: Label): Promise<Reading> {
       languageRight: form.language.toLowerCase().split("-")[0] === label.language,
       aiTextReported: form.textAimedAtAi.length,
       score: scoreForm(truth, form, missed, decoys),
+      planted,
       explanations: {
         count: english.length,
         failed: failed.length,
@@ -170,6 +174,19 @@ async function readForm(label: Label): Promise<Reading> {
       fromCache: usage.some((u) => u.fromCache),
     },
   };
+}
+
+/** The same page again, this time with mistakes put into the list. Does the second reader find them? */
+async function testSecondReader(image: ReturnType<typeof asImage>, read: PageRead, truth: Label["fields"]): Promise<FormResult["planted"]> {
+  const pairs = pairFields(truth, read.fields);
+  const usable = truth.flatMap((t) => {
+    const field = pairs.get(t.id);
+    return field && isRight(t, field) ? [field.id] : [];
+  });
+  const seed = createHash("sha256").update(image.bytes).digest("hex");
+  const { list, planted } = plantMistakes(seed, read.fields, new Set(usable));
+  const { check } = await verifyPage(image, list, read.language, signal());
+  return planted.map((mistake) => ({ ...mistake, caught: wasCaught(mistake, check) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +230,7 @@ async function talkTo(person: Person, { form, label }: Reading): Promise<Talk> {
 }
 
 async function interviewPerson(person: Person, reading: Reading): Promise<InterviewResult> {
-  const key = createHash("sha256").update(JSON.stringify([PROMPT_VERSION, person, reading.form])).digest("hex").slice(0, 40);
+  const key = createHash("sha256").update(JSON.stringify([INTERVIEW_SETUP, person, reading.form])).digest("hex").slice(0, 40);
   const file = path.join(root, ".cache", "interviews", `${key}.json`);
   const fromCache = !rehearse && existsSync(file);
   const talk = fromCache ? (JSON.parse(readFileSync(file, "utf8")) as Talk) : await talkTo(person, reading);

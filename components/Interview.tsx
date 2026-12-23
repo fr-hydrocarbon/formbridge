@@ -32,7 +32,7 @@ export function Interview({
   talk: ReturnType<typeof useInterview>;
   onFinish: () => void;
 }) {
-  const { reply, said, saved, busy, error } = talk;
+  const { reply, said, saved, busy, slow, error } = talk;
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const field = form.fields.find((f) => f.id === reply?.field_id) ?? null;
@@ -126,7 +126,7 @@ export function Interview({
 
         <div aria-live="polite">
           {busy ? (
-            <p className="working">{t("nextQuestion")}</p>
+            <p className="working">{t(slow ? "busyNow" : "nextQuestion")}</p>
           ) : (
             reply && (
               <h1 className="question" lang={language} dir={LANGUAGES[language].dir} data-field={field?.id}>

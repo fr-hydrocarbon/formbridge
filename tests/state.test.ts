@@ -171,7 +171,7 @@ describe("seedAnswers", () => {
       field({
         id: "name",
         existingValue: "Ana Ruiz",
-        check: { verdict, seenLabel: null, seenValue: null, reason: "", differsIn: "existing_value" },
+        check: { verdict, differences: verdict === "disagree" ? ["existing_value"] : [], seenLabel: null, seenValue: null, seenOptions: [], reason: "" },
       }),
     ]);
 
@@ -185,6 +185,11 @@ describe("seedAnswers", () => {
       expect(seedAnswers(f)).toEqual({});
       expect(describeField(f.fields[0]!, {})).toMatchObject({ status: "open", hard_to_read_on_paper: "Ana Ruiz" });
     }
+  });
+
+  it("trusts writing that both read the same, even if something else is still open", () => {
+    const check = { ...written("disagree").fields[0]!.check!, differences: ["required" as const] };
+    expect(seedAnswers(form([field({ id: "name", existingValue: "Ana Ruiz", check })]))).toMatchObject({ name: { value: "Ana Ruiz" } });
   });
 
   it("never seeds a consent box that is already ticked", () => {

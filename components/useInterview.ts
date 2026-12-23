@@ -27,6 +27,8 @@ export function useInterview(options: {
   const [said, setSaid] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** The AI service has no free place at the moment, so the next question takes longer. */
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
   const session = useRef<string | null>(null);
@@ -42,6 +44,7 @@ export function useInterview(options: {
       work.current = controller;
       lastRequest.current = request;
       setBusy(true);
+      setSlow(false);
       setError(null);
       setSaved([]);
       setSaid(request.says);
@@ -60,6 +63,7 @@ export function useInterview(options: {
             setSaved((ids) => [...ids, event.fieldId]);
             onAnswers((now) => ({ ...now, [event.fieldId]: event.answer }));
           },
+          () => setSlow(true),
         );
         session.current = result.session;
         setReply(result.reply);
@@ -114,7 +118,7 @@ export function useInterview(options: {
     setBusy(false);
   }, []);
 
-  return { reply, said, saved, busy, error, begin, say, retry, edit, goOn, reset };
+  return { reply, said, saved, busy, slow, error, begin, say, retry, edit, goOn, reset };
 }
 
 /** Everything already answered, so that a new conversation does not ask again. */
