@@ -19,6 +19,8 @@ export type SheetWords = {
   signHere: string;
   agreeHere: string;
   secretHere: string;
+  someoneElse: string;
+  someoneElseIntro: string;
   stillBlank: string;
   checkSpelling: string;
   alreadyOnForm: string;
@@ -130,8 +132,20 @@ export async function writeSheet(options: {
     await heading(words.onlyYou, PINK);
     top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
     for (const field of report.forThePerson) {
-      const what = { signature: words.signHere, consent: words.agreeHere, secret: words.secretHere }[handsOff(field)!];
+      const what = { signature: words.signHere, consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
+        handsOff(field)!
+      ];
       await row(field, numbered.get(field.id)!, what, null, PINK);
+    }
+  }
+  if (report.forSomeoneElse.length) {
+    await heading(words.someoneElse);
+    top += 3 + (await pen.paragraph(words.someoneElseIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
+    // Only the sections. The person has nothing to do in them, so a full list would just be noise.
+    const parts = new Set(report.forSomeoneElse.map((f) => `${f.section ?? f.label} (${words.page} ${f.page})`));
+    for (const part of parts) {
+      await room(18);
+      top += 3 + (await pen.paragraph(part, MARGIN, top, { width: full, size: 9.5, bold: true, color: INK, align }));
     }
   }
 

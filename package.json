@@ -2,6 +2,7 @@
   "name": "formbridge",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Understand and complete paper forms in your own language.",
   "license": "MIT",
   "engines": {

@@ -7,7 +7,7 @@ import { normalizeValue } from "./values";
  * the interview agent can only touch the form by going through these functions.
  */
 
-export type HandsOff = "signature" | "consent" | "secret";
+export type HandsOff = "someone_else" | "signature" | "consent" | "secret";
 
 /** Things no office needs on a paper form, and no helper should ever collect. */
 const SECRET_LABEL =
@@ -15,6 +15,7 @@ const SECRET_LABEL =
 
 /** Why the app must leave this field to the person, or null if it may be filled. */
 export function handsOff(field: FormField): HandsOff | null {
+  if (field.filledBy === "someone_else") return "someone_else";
   if (field.type === "signature") return "signature";
   if (field.consent) return "consent";
   if (SECRET_LABEL.test(field.label)) return "secret";
@@ -81,6 +82,7 @@ export function setField(
   const reserved = handsOff(field);
   if (reserved) {
     const why = {
+      someone_else: "The form gives this part to someone else, such as an employer or doctor. Leave it empty.",
       signature: "Only the person may sign, by hand, on the printed form.",
       consent: "This box agrees to something. Only the person may decide and tick it, by hand, on the printed form.",
       secret: "This asks for a password, code or gift card. Never collect it. Tell the person not to share it.",
@@ -162,7 +164,7 @@ export function editField(form: FormDoc, answers: Answers, fieldId: string, valu
   const field = form.fields.find((f) => f.id === fieldId);
   if (!field) return { ok: false, code: "unknown_field", problem: `There is no field "${fieldId}".` };
   if (handsOff(field)) {
-    return { ok: false, code: "hands_off", problem: "Only you can do this one, by hand, on the printed form." };
+    return { ok: false, code: "hands_off", problem: "This one has to be done by hand, on the printed form." };
   }
   if (value === null || !value.trim()) {
     const answer: Answer = { status: "skipped", value: "", quote: null, via: "typed", respelled: false };
@@ -226,7 +228,8 @@ export function validateForm(form: FormDoc, answers: Answers, today = new Date()
     openRequired: openFields(form, answers).filter((f) => f.required),
     openOptional: openFields(form, answers).filter((f) => !f.required),
     requiredLeftBlank: blank.filter((f) => f.required && answers[f.id]?.status === "skipped"),
-    forThePerson: form.fields.filter((f) => handsOff(f) !== null),
+    forThePerson: form.fields.filter((f) => !["someone_else", null].includes(handsOff(f))),
+    forSomeoneElse: form.fields.filter((f) => handsOff(f) === "someone_else"),
   };
 }
 

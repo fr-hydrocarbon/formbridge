@@ -100,11 +100,27 @@ export function Finish({
                       {field.label}
                     </b>
                     <span>
-                      {{ signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere") }[handsOff(field)!]}
+                      {
+                        { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
+                          handsOff(field)!
+                        ]
+                      }
                       {" · "}
                       {t("page")} {field.page}
                     </span>
                   </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {report.forSomeoneElse.length > 0 && (
+            <section className="copy copy--white">
+              <h2>{t("someoneElse")}</h2>
+              <p>{t("someoneElseIntro")}</p>
+              <ul className="parts" lang={form.language} dir="auto">
+                {[...new Set(report.forSomeoneElse.map((f) => f.section ?? f.label))].map((part) => (
+                  <li key={part}>{part}</li>
                 ))}
               </ul>
             </section>

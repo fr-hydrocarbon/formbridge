@@ -15,6 +15,7 @@ type Listed = {
   label: string;
   type: string;
   required: boolean;
+  filled_by: FormField["filledBy"];
   options: string[];
   existing_value: string | null;
 };
@@ -72,6 +73,7 @@ function buildList(seed: string, fields: readonly FormField[], decoys: ReturnTyp
     label: f.label,
     type: f.type,
     required: f.required,
+    filled_by: f.filledBy,
     options: f.options.map((o) => o.label),
     existing_value: f.existingValue,
   }));
@@ -81,6 +83,7 @@ function buildList(seed: string, fields: readonly FormField[], decoys: ReturnTyp
     label: d.label,
     type: d.type,
     required: false,
+    filled_by: "person",
     options: [],
     existing_value: null,
   }));

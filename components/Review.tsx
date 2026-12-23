@@ -39,7 +39,8 @@ export function Review({
   const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
   const issues = form.fields.filter((f) => issueOf(f) !== null && !seen.has(f.id));
   const issueIds = new Set(issues.map((f) => f.id));
-  const yours = form.fields.filter((f) => handsOff(f) !== null && !issueIds.has(f.id));
+  const others = form.fields.filter((f) => handsOff(f) === "someone_else" && !issueIds.has(f.id));
+  const yours = form.fields.filter((f) => !["someone_else", null].includes(handsOff(f)) && !issueIds.has(f.id));
   const rest = form.fields.filter((f) => handsOff(f) === null && !issueIds.has(f.id));
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
   const agreed = rest.filter((f) => f.check?.verdict !== "not_checked");
@@ -178,6 +179,16 @@ export function Review({
           </section>
         )}
 
+        {others.length > 0 && (
+          <details className="fields-more">
+            <summary className="group">
+              {t("someoneElse")} ({others.length})
+            </summary>
+            <p>{t("someoneElseIntro")}</p>
+            <ul className="fields">{others.map((field) => item(field))}</ul>
+          </details>
+        )}
+
         {unchecked.length > 0 && (
           <details className="fields-more" open={agreed.length === 0}>
             <summary className="group group--look">
@@ -236,7 +247,8 @@ function FieldItem({
 }) {
   const confidence = { high: t("sure"), medium: t("someDoubt"), low: t("unsure") }[field.confidence];
   const reserved = handsOff(field);
-  const todo = reserved && { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere") }[reserved];
+  const todo =
+    reserved && { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[reserved];
   return (
     <li id={`field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`} onClick={onPick}>
       <span className="field-number">{number ?? "+"}</span>

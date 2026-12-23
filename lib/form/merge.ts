@@ -112,6 +112,7 @@ export function toFormFields(page: PageExtraction, pageNumber: number, size: Siz
       type,
       required: field.required,
       consent: field.consent,
+      filledBy: field.filled_by,
       options: type === "text" ? [] : options.map((o) => ({ label: cut(o.label.trim(), 400), box: toUnitBox(o.box, size) })),
       helpText: cutOrNull(field.help_text, 1200),
       dateFormat: type === "date" ? cutOrNull(field.date_format, 60) : null,
@@ -213,6 +214,7 @@ function fromMissed(missed: MissedField, pageNumber: number, size: Size, taken: 
     required: false,
     // Nobody has read the small print next to this tick box yet, so leave it to the person.
     consent: type === "checkbox",
+    filledBy: "person",
     options: [],
     helpText: null,
     dateFormat: null,

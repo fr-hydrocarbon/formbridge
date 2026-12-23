@@ -107,6 +107,11 @@ describe("extraction call", () => {
     expect(await failure(extractPage(image, signal()))).toMatchObject({ code: "unreadable" });
   });
 
+  it("lets an instruction page through with nothing to fill in", async () => {
+    fake.respondWith(() => json(page([], { page_kind: "instructions" })));
+    expect(await extractPage(image, signal())).toMatchObject({ kind: "read", read: { fields: [] } });
+  });
+
   it("asks the app to turn a sideways page", async () => {
     for (const [rotation, degrees] of [["turned_left", 90], ["upside_down", 180], ["turned_right", 270]] as const) {
       fake.respondWith(() => json(page([], { rotation })));

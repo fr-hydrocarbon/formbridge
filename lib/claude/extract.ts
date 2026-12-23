@@ -70,7 +70,10 @@ export async function extractPage(
   }
 
   const page = result.value;
-  if (page.page_kind !== "form") throw new AppError(page.page_kind, page.problem);
+  // An instruction page is part of the form. It just has nothing to fill in.
+  if (page.page_kind === "not_a_form" || page.page_kind === "unreadable") {
+    throw new AppError(page.page_kind, page.problem);
+  }
   const degrees = TURN[page.rotation];
   if (degrees !== 0) return { kind: "turn", degrees, usage: result.usage };
 

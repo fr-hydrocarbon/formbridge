@@ -84,6 +84,8 @@ const en = {
   signHere: "Sign by hand",
   agreeHere: "Read it, then decide",
   secretHere: "Do not share this with anyone",
+  someoneElse: "For someone else to fill in",
+  someoneElseIntro: "The form gives these parts to another person or office. Leave them empty and take the form to them.",
 
   answeredCount: "{done} of {total} answered",
   onYourForm: "On your form",
@@ -221,6 +223,9 @@ const es: Strings = {
   signHere: "Firme a mano",
   agreeHere: "Léalo y después decida",
   secretHere: "No comparta esto con nadie",
+  someoneElse: "Para que lo llene otra persona",
+  someoneElseIntro:
+    "El formulario deja estas partes a otra persona u oficina. Déjelas en blanco y lléveles el formulario.",
 
   answeredCount: "{done} de {total} respondidas",
   onYourForm: "En su formulario",
@@ -427,6 +432,8 @@ export function sheetWords(language: LanguageCode): SheetWords {
     signHere: t("signHere"),
     agreeHere: t("agreeHere"),
     secretHere: t("secretHere"),
+    someoneElse: t("someoneElse"),
+    someoneElseIntro: t("someoneElseIntro"),
     stillBlank: t("stillBlank"),
     checkSpelling: t("checkSpelling"),
     alreadyOnForm: t("alreadyOnForm"),

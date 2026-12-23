@@ -54,6 +54,10 @@ export async function readForm(
         if (answer.kind === "turn") throw new AppError("sideways");
 
         const { read } = answer;
+        if (read.fields.length === 0) {
+          report({ stage: "done", found: 0 }); // An instruction page. There is nothing to check.
+          return read;
+        }
         report({ stage: "checking", found: read.fields.length });
         try {
           const second = await verify(page, read, drafts.length, signal);
@@ -75,6 +79,11 @@ export async function readForm(
   const failure = outcomes.find((o) => o.status === "rejected");
   if (failure) throw failure.reason;
   const reads = outcomes.map((o) => (o as PromiseFulfilledResult<PageRead>).value);
+  if (reads.every((r) => r.fields.length === 0)) {
+    const error = new AppError("not_a_form");
+    onProgress(1, { stage: "failed", error });
+    throw error;
+  }
   const all = [...checks.values()];
   return {
     form: assembleForm(reads, checks),

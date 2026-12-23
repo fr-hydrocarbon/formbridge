@@ -124,6 +124,22 @@ describe("what is asked", () => {
     expect(openFields(clinicForm(), {}).length).toBe(5);
   });
 
+  it("leaves the parts meant for an employer or doctor alone, signature included", () => {
+    const employer = form([
+      field({ id: "mine", label: "Applicant name" }),
+      field({ id: "theirs", label: "Date coverage started", type: "date", filledBy: "someone_else" }),
+      field({ id: "their_sign", type: "signature", consent: true, filledBy: "someone_else" }),
+    ]);
+    expect(askable(employer).map((f) => f.id)).toEqual(["mine"]);
+    expect(set({ field_id: "theirs", value: "2020-01", user_quote: "soltera" }, {}, employer)).toMatchObject({
+      ok: false,
+      code: "hands_off",
+    });
+    const report = validateForm(employer, {});
+    expect(report.forThePerson).toEqual([]);
+    expect(report.forSomeoneElse.map((f) => f.id)).toEqual(["theirs", "their_sign"]);
+  });
+
   it("recognises secrets in several languages, but not a postal PIN code", () => {
     const labelled = (label: string) => handsOff(field({ id: "x", label }));
     expect(labelled("One-time code sent to your phone")).toBe("secret");

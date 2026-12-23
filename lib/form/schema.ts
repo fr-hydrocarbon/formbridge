@@ -49,6 +49,9 @@ export const ExtractedFieldSchema = z.object({
   consent: z
     .boolean()
     .describe("true if ticking, initialling or signing here agrees to, certifies, or waives something"),
+  filled_by: z
+    .enum(["person", "someone_else"])
+    .describe("someone_else if the form says an employer, doctor, school, landlord or other third party completes it"),
   options: z
     .array(
       z.object({
@@ -73,7 +76,7 @@ export const ExtractedFieldSchema = z.object({
 export type ExtractedField = z.infer<typeof ExtractedFieldSchema>;
 
 export const PageExtractionSchema = z.object({
-  page_kind: z.enum(["form", "not_a_form", "unreadable"]),
+  page_kind: z.enum(["form", "instructions", "not_a_form", "unreadable"]),
   problem: z
     .string()
     .nullable()
@@ -107,6 +110,7 @@ export const DIFFERENCES = [
   "type",
   "options",
   "required",
+  "filled_by",
   "existing_value",
 ] as const;
 
@@ -182,6 +186,7 @@ export const FormFieldSchema = z.object({
   type: z.enum(FIELD_TYPES),
   required: z.boolean(),
   consent: z.boolean(),
+  filledBy: z.enum(["person", "someone_else"]),
   options: z.array(z.object({ label: z.string().max(400), box: UnitBoxSchema.nullable() })).max(60),
   helpText: z.string().max(1200).nullable(),
   dateFormat: z.string().max(60).nullable(),

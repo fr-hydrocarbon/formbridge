@@ -15,7 +15,7 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "page", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
+  ["title", "forYou", "page", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
 ) as SheetWords;
 
 const painted: string[] = [];

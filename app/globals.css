@@ -1115,6 +1115,12 @@ button:disabled {
 .todo span {
   color: var(--pink-ink);
 }
+.parts {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+  font-weight: 650;
+}
 .answers li {
   padding: 0.75rem 0;
   border-top: 1px dashed #b89b26;
