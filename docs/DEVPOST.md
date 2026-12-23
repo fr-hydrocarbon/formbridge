@@ -63,7 +63,7 @@ For the person: they understand what they are agreeing to before they sign, and 
 
 ## What we built during the hackathon
 
-Everything in the repository, from an empty folder: the four AI components and their checks, the line finder, the interface in English and Spanish, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
+Everything in the repository, from an empty folder: the four AI components and their checks, the line finder, the interface in 15 languages, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
 
 ## What was hard
 
@@ -75,6 +75,6 @@ Everything in the repository, from an empty folder: the four AI components and t
 
 ## What is next
 
-- Buttons in all 15 languages, checked by native speakers
+- Native speakers who check all 15 languages
 - Tests with real photos, real handwriting and people who really struggle with forms
 - A scan for risky clauses, explanations read aloud, and a list of documents to bring

@@ -26,7 +26,7 @@ FormBridge is for those people, and for the relatives, librarians and volunteers
 3. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence.
 4. **Finished form.** A PDF with your answers in the right places, and an answer sheet in your language that lists what only you can do: sign, agree, give permission.
 
-Questions and explanations work in 15 languages. The buttons are in English and Spanish so far.
+Everything is there in 15 languages: the questions, the explanations, the buttons and the notices. On a phone that is set to one of them, the app opens in that language.
 
 ## Four rules the code enforces
 
@@ -125,7 +125,7 @@ npm test                # unit tests: rules, schemas, PDF filling, API routes
 npm run build
 npm run check:bundle    # no key, SDK or prompt in the files a browser downloads
 npm run check:places    # do crosses and answers land right on forms it has never seen? No key needed
-npm run e2e             # whole journeys in Chrome, with a script playing the AI
+npm run e2e             # whole journeys in Chrome in every language, with a script playing the AI
 npm run eval            # measures the real models. Needs a key and uses free requests
 ```
 
@@ -155,9 +155,9 @@ ID-like numbers are masked on screen until you ask to see them.
 
 - At most 3 pages at a time, and one form at a time.
 - The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
-- The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day for 3.5 Flash-Lite, 20 a day each for 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests.
+- The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day for 3.5 Flash-Lite, 20 a day each for Helium, 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests.
 - On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
-- The explanations and questions in languages other than English have not been checked by native speakers.
+- No native speaker has checked the other 14 languages yet. The buttons and notices were written with an AI coding tool. Other models then checked them, mostly by turning them back into English without seeing the original. That led to 76 corrections, such as a Korean headline that said "in plain language" instead of "in your language". It does not replace a person who speaks the language. The texts are in [`lib/i18n/text`](lib/i18n/text), one file for each language. The questions and explanations are written by the model while you use the app.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
 - If the first reader gives no place for an answer, it goes on the answer sheet for you to copy by hand. An answer can also end up on the wrong line, so look at the printed page before you sign.
 - It needs an internet connection, and a dense page takes a while to read.
