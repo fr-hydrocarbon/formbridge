@@ -228,7 +228,9 @@ describe("ground truth", () => {
   it("only gives the made-up people facts for fields that exist and that they may answer", () => {
     for (const person of PEOPLE) {
       const { fields } = labels.find((l) => l.id === person.form)!;
-      const theirs = fields.filter((f) => f.filled_by === "person" && f.type !== "signature" && !f.consent).map((f) => f.id);
+      const theirs = fields
+        .filter((f) => f.filled_by === "person" && f.type !== "signature" && !f.consent && f.value === null)
+        .map((f) => f.id);
       expect(Object.keys(person.facts).sort()).toEqual(theirs.sort());
       for (const fact of Object.values(person.facts)) for (const id of fact.covers ?? []) expect(theirs).toContain(id);
     }

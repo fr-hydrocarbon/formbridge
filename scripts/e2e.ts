@@ -4,10 +4,11 @@
  *   npm run build && npm run e2e            Claude is played by a script. Free. Proves the plumbing.
  *   npm run build && npm run e2e -- --real  Uses the key in .env.local. COSTS MONEY (about US$ 3).
  *
- * Needs Google Chrome. Pictures and PDFs go to .cache/e2e, or to docs/screenshots with --real.
+ * Needs Google Chrome. Pictures and PDFs go to .cache. With --real, the four screenshots for
+ * the submission are also copied to docs/screenshots.
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -17,20 +18,30 @@ import { errorText, translator } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeClaude, type FakeReply } from "../tests/helpers/fake-claude";
 import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
-import { MARIA, PEOPLE, sayingFor, YOUSSEF, type Person } from "./lib/people";
+import { MARIA, ROSA, sayingFor, YOUSSEF, type Person } from "./lib/people";
 import { similarity } from "./lib/scoring";
 import { createStandIn } from "./lib/stand-in";
 
 const real = process.argv.includes("--real");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const root = path.resolve(import.meta.dirname, "..");
-const out = path.join(root, real ? "docs/screenshots" : ".cache/e2e");
+const out = path.join(root, real ? ".cache/e2e-real" : ".cache/e2e");
+const chosen = path.join(root, "docs/screenshots");
 const PORT = 3217;
 const site = `http://127.0.0.1:${PORT}`;
 const patience = real ? 280_000 : 20_000;
 const labels = new Map(loadLabels().map((l) => [l.id, l]));
 const axe = readFileSync(path.join(root, "node_modules/axe-core/axe.min.js"), "utf8");
 mkdirSync(out, { recursive: true });
+
+/** Only real answers become submission screenshots. The first picture for each name wins. */
+const kept = new Set<string>();
+function keep(picture: string, name: string) {
+  if (!real || kept.has(name)) return;
+  kept.add(name);
+  mkdirSync(chosen, { recursive: true });
+  copyFileSync(path.join(out, `${picture}.png`), path.join(chosen, `${name}.png`));
+}
 
 if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run build first");
 
@@ -274,16 +285,20 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     await visit.page.waitForTimeout(real ? 9000 : 600); // Explanations arrive a moment later.
     await shot("4-review");
     await shot("4-review-long", true);
+    // A real disagreement, not a staged one. If there is none in any run, there is no such picture.
+    if (pictures && (await visit.page.locator(".decision").count()) > 0) keep(`${pictures}-4-review`, "1-review");
     await visit.accessible("review");
     await visit.decide(label);
     await visit.button("startQuestions").click();
     await visit.answer(label, person, 2);
     await shot("5-interview");
+    if (pictures) keep(`${pictures}-5-interview`, phone ? "4-phone" : "2-interview");
     await visit.accessible("interview");
     const turns = 2 + (await visit.answer(label, person));
     await shot("5-interview-done");
     await visit.button("checkMyAnswers").click();
     await shot("6-finish");
+    if (pictures) keep(`${pictures}-6-finish`, "3-finish");
     await shot("6-finish-long", true);
     await visit.accessible("finish");
     const pdf = await visit.downloadPdf(`${pictures ?? person.form}-filled`);
@@ -394,12 +409,11 @@ const oneByOne: Run[] = [
   failRun("declined", forced("extract", { content: [], stop_reason: "refusal" })),
   failRun("busy", forced("extract", { error: { status: 529, type: "overloaded_error" } })),
 ];
-const CREDIT_UNION: Person = { form: "address-change", language: "en", about: "", facts: {} };
 /** Three complete runs, one after the other. This is the bar for adding anything new. */
 const threeInARow: Run[] = [
   fullRun(MARIA, "clinic"),
   fullRun(YOUSSEF, "medicare"),
-  fullRun(CREDIT_UNION, "credit-union"),
+  fullRun(ROSA, "credit-union"),
 ];
 
 // ---------------------------------------------------------------------------
@@ -426,7 +440,7 @@ async function attempt(run: Run) {
 
 try {
   await siteIsUp();
-  if (real) for (const run of threeInARow) await attempt(run);
+  if (real) for (const run of [...threeInARow, fullRun(MARIA, "phone", true)]) await attempt(run);
   else {
     // A script gives the same answers every time, so the order proves nothing and runs can overlap.
     const waiting = [...threeInARow, fullRun(MARIA, "phone", true), ...inParallel];
@@ -449,4 +463,4 @@ const problems = [...accessibility].flatMap(([screen, found]) => [...found].map(
 console.log(problems.length ? `Accessibility problems:\n  ${problems.join("\n  ")}` : "Accessibility: no WCAG A or AA problems found by axe");
 console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with Claude" : "with a script playing Claude"}`);
 writeFileSync(path.join(out, "server.log"), serverLog.join(""));
-if (PEOPLE.length === 0 || failures.length || problems.length) process.exitCode = 1;
+if (failures.length || problems.length) process.exitCode = 1;

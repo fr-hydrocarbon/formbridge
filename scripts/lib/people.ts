@@ -94,7 +94,22 @@ export const YOUSSEF: Person = {
   },
 };
 
-export const PEOPLE = [MARIA, YOUSSEF];
+/** Speaks English. Most of her form is already filled in by hand, so only three questions may come. */
+export const ROSA: Person = {
+  form: "address-change",
+  language: "en",
+  about: "English speaker, form already half filled in by hand",
+  facts: {
+    new_unit: { says: "It is a house, so there is no unit number", expect: null },
+    home_phone: { says: "I don't have a home phone", expect: null },
+    others: {
+      says: "My husband Luis Quispe moved with me",
+      expect: ["Luis Quispe", "Luis Quispe (husband)", "Luis Quispe, husband", "My husband Luis Quispe", "My husband, Luis Quispe", "Husband: Luis Quispe"],
+    },
+  },
+};
+
+export const PEOPLE = [MARIA, YOUSSEF, ROSA];
 
 export const sayingFor = (fact: Fact, timesAsked: number): string =>
   typeof fact.says === "string" ? fact.says : fact.says[Math.min(timesAsked, fact.says.length - 1)]!;

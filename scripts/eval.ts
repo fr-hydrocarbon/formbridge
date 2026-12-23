@@ -42,7 +42,7 @@ const guess = pageCount * DOLLARS_PER_PAGE + people.length * DOLLARS_PER_INTERVI
 
 console.log(`${labels.length} forms, ${pageCount} pages, ${people.length} interviews.`);
 if (!rehearse && !flags.has("--yes")) {
-  console.log(`This would call Claude and might cost about US$ ${guess.toFixed(0)}. Nothing was sent.`);
+  console.log(`This would call Claude and cost roughly US$ ${Math.floor(guess)} to ${Math.ceil(guess * 1.6)}, a guess from token counts. Nothing was sent.`);
   console.log("Run it with: npm run eval -- --yes");
   process.exit(0);
 }
@@ -181,6 +181,7 @@ async function readForm(label: Label): Promise<Reading> {
 // ---------------------------------------------------------------------------
 
 const MAX_TURNS = 60;
+const DONT_KNOW: Partial<Record<Person["language"], string>> & { en: string } = { en: "I don't know", es: "no lo sÃ©", ar: "Ù„Ø§ Ø£Ø¹Ø±Ù" };
 
 /** A made-up person answers the real agent. They only ever say what is in their list of facts. */
 async function interviewPerson(person: Person, reading: Reading): Promise<InterviewResult> {
@@ -190,7 +191,7 @@ async function interviewPerson(person: Person, reading: Reading): Promise<Interv
   const asked = new Map<string, number>();
   const rejected: Record<string, number> = {};
   let session = startSession(form);
-  let says: string | null = null;
+  let says: string | null = null; // The agent speaks first.
   let turns = 0;
   let finished = false;
 
@@ -210,7 +211,7 @@ async function interviewPerson(person: Person, reading: Reading): Promise<Interv
     const times = asked.get(truthId ?? "") ?? 0;
     asked.set(truthId ?? "", times + 1);
     if (times > 4) break; // Going round in circles.
-    says = fact ? sayingFor(fact, times) : "no lo sé";
+    says = fact ? sayingFor(fact, times) : DONT_KNOW[person.language] ?? DONT_KNOW.en;
   }
   return {
     form: person.form,

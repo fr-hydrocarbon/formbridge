@@ -8,7 +8,7 @@ import { probeImage } from "@/lib/image/probe";
 import { json, type FakeBlock, type FakeReply, type FakeRequest } from "../../tests/helpers/fake-claude";
 import type { TruthField } from "../samples/paper";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, type Label } from "./labels";
-import { MARIA } from "./people";
+import { PEOPLE } from "./people";
 
 /**
  * Plays the part of Claude so the whole app can run in a browser with no key and no cost.
@@ -307,9 +307,10 @@ function afterText(request: FakeRequest, content: string): FakeReply {
   }
   const page = /^p\d_/.exec(asked)?.[0] ?? "";
   const name = asked.slice(page.length);
-  const fact = MARIA.facts[name];
-  const known = fact && [fact.says].flat().includes(words);
-  if (!known) {
+  // The people in people.ts always say the same things, so their words tell who is talking.
+  const person = PEOPLE.find((p) => p.language !== "ar" && [p.facts[name]?.says].flat().includes(words));
+  const fact = person?.facts[name];
+  if (!person || !fact) {
     // Any other form: the tests type the value exactly as it should be stored.
     return callTools([{ name: "setField", input: { field_id: asked, action: "answer", value: words, user_quote: words } }]);
   }
@@ -317,7 +318,7 @@ function afterText(request: FakeRequest, content: string): FakeReply {
     [name, ...(fact.covers ?? [])]
       .filter((id) => id !== "apt" || knowsField(request, `${page}apt`))
       .map((id) => {
-        const { expect } = MARIA.facts[id]!;
+        const { expect } = person.facts[id]!;
         return {
           name: "setField",
           input: {
