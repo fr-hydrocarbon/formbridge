@@ -53,7 +53,7 @@ describe("interview agent", () => {
     expect(first!.model).toBe("claude-sonnet-5-6");
     expect(first!.tools!.map((t) => t.name)).toEqual(["listMissing", "getField", "setField", "validateForm"]);
     expect(first!.messages[0]!.content).toBe('{"app_event":"start","language":"Spanish (español)"}');
-    const [listed] = toolResults(second!) as [{ open_fields: { id: string }[] }];
+    const [listed] = toolResults(second!) as unknown as [{ open_fields: { id: string }[] }];
     expect(listed.open_fields.map((f) => f.id)).toEqual(["full_name", "dob", "marital", "phone", "ssn"]);
     expect(session.personMessages).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe("interview agent", () => {
     expect(session.answers.full_name).toMatchObject({ value: "María López", quote: "María López" });
     expect(session.answers.dob).toMatchObject({ value: "1988-05-03" });
     expect(events.map((e) => e.type)).toEqual(["saved", "saved"]);
-    const results = toolResults(fake.requests[1]!) as { saved: boolean; next_open: { id: string }[] }[];
+    const results = toolResults(fake.requests[1]!) as unknown as { saved: boolean; next_open: { id: string }[] }[];
     expect(results).toHaveLength(2);
     expect(results[1]!.next_open.map((f) => f.id)).toEqual(["marital", "phone", "ssn"]);
   });
