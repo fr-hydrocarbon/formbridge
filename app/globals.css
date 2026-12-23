@@ -1260,18 +1260,22 @@ button:disabled {
     grid-template-columns: minmax(0, 1fr);
   }
   .crossing {
-    min-height: 23rem;
+    min-height: 25rem;
   }
   .crossing-stack {
-    inset: 0.4rem 12% 0 0;
+    inset: 2.6rem 8% 0 0;
   }
   .crossing-form {
     gap: 0.75rem;
     padding: 1.1rem 1rem;
   }
   .crossing-slip {
-    top: 3.4rem;
+    top: 2rem;
+    width: min(17rem, 55%);
     font-size: 1.05rem;
+  }
+  .crossing-arrow {
+    left: -2.2rem;
   }
   .review-papers,
   .finish-papers {

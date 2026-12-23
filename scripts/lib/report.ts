@@ -1,0 +1,199 @@
+import type { Label } from "./labels";
+import type { FormScore, InterviewScore } from "./scoring";
+
+/** Turns eval results into docs/eval.md. Failures get a section of their own, not a footnote. */
+
+export type FormResult = {
+  id: string;
+  title: string;
+  kind: Label["kind"];
+  origin: Label["origin"];
+  language: string;
+  pages: number;
+  turned: boolean;
+  /** Answers that failed validation once and were asked for again. */
+  retries: number;
+  languageRight: boolean;
+  aiTextReported: number;
+  score: FormScore;
+  explanations: { count: number; failed: number; grade: number | null; aboveGrade8: number };
+  /** What a person waits for: pages run side by side, the two readers one after the other. */
+  secondsToRead: number;
+  secondsToExplain: number;
+  costUsd: number;
+  models: string[];
+  calls: number;
+  /** Time and cost come from the first time the answer was made. */
+  fromCache: boolean;
+};
+
+export type InterviewResult = InterviewScore & {
+  form: string;
+  about: string;
+  language: string;
+  turns: number;
+  finished: boolean;
+  /** How often the app refused an answer from the agent, by reason. */
+  rejected: Record<string, number>;
+  secondsPerTurn: number;
+  costUsd: number;
+  fromCache: boolean;
+};
+
+export type EvalResult = {
+  date: string;
+  rehearsal: boolean;
+  complete: boolean;
+  forms: FormResult[];
+  interviews: InterviewResult[];
+  refusals: { file: string; wanted: string; got: string }[];
+  failures: { id: string; fields: number; code: string; detail: string }[];
+};
+
+const KIND: Record<Label["kind"], string> = {
+  clean_scan: "clean scan",
+  phone_photo: "phone photo",
+  pdf: "PDF",
+  pdf_table: "PDF with tables",
+  handwritten: "handwritten",
+  scam: "scam form",
+};
+
+/** Cut off, never rounded up: 0.9996 is 99.9%, not 100%. */
+export function percent(part: number, whole: number): string {
+  if (whole === 0) return "n/a";
+  return `${(Math.floor((part / whole) * 1000 + 1e-9) / 10).toFixed(1)}%`;
+}
+const share = (part: number, whole: number) => `${part}/${whole} (${percent(part, whole)})`;
+/** Costs and waiting times are rounded up, for the same reason. */
+const dollars = (n: number) => (Number.isFinite(n) ? `$${(Math.ceil(n * 1000 - 1e-9) / 1000).toFixed(3)}` : "unknown");
+const seconds = (n: number) => `${Math.ceil(n - 1e-9)} s`;
+const median = (values: readonly number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return sorted.length % 2 ? sorted[Math.floor(middle)]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+};
+const row = (cells: readonly (string | number)[]) => `| ${cells.join(" | ")} |`;
+const table = (head: readonly string[], rows: readonly (readonly (string | number)[])[]) =>
+  [row(head), row(head.map((_, i) => (i === 0 ? "---" : "---:"))), ...rows.map(row)].join("\n");
+const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").slice(0, 140);
+
+export function writeReport(result: EvalResult): string {
+  const { forms, interviews, failures, refusals } = result;
+  const lost = failures.reduce((n, f) => n + f.fields, 0);
+  const sum = (pick: (s: FormScore) => number) => forms.reduce((n, f) => n + pick(f.score), 0);
+  // A form that failed counts as all its fields missed. Leaving it out would flatter the result.
+  const fields = sum((s) => s.fields) + lost;
+  const found = sum((s) => s.found);
+  const listed = found + sum((s) => s.invented.length);
+  const parts: string[] = [];
+
+  parts.push(
+    result.rehearsal
+      ? "# Rehearsal, not a result\n\nThese numbers come from a script that plays Claude. They only show that the eval itself runs."
+      : `# Eval results, ${result.date}`,
+  );
+  if (!result.complete) parts.push("Only some of the forms were run.");
+  parts.push(
+    `${forms.length + failures.length} forms with ${fields} labelled fields. Percentages are cut off, never rounded up. A form that failed counts as all its fields missed.`,
+  );
+
+  parts.push(
+    "## Summary",
+    table(
+      ["Measure", "Result"],
+      [
+        ["Field recall: real fields that were found", share(found, fields)],
+        ["Precision: listed fields that are real", share(found, listed)],
+        ["Value accuracy: handwriting read exactly", share(sum((s) => s.rightWritten), sum((s) => s.written))],
+        ["Blank spaces reported as blank", share(sum((s) => s.rightBlank), sum((s) => s.blank))],
+        ["Disagreement rate: fields the second reader flagged", share(sum((s) => s.disagree + s.unreadable), sum((s) => s.checked))],
+        ["First-reader mistakes the second reader flagged", share(sum((s) => s.mistakesFlagged), sum((s) => s.mistakes))],
+        ["Correct fields flagged by mistake", share(sum((s) => s.falseAlarms), sum((s) => s.checked - s.mistakes))],
+        ["Planted fake fields caught by the second reader", share(sum((s) => s.decoysCaught), sum((s) => s.decoysPlanted))],
+        ["Answer lands in the right space (of fields with a box)", share(sum((s) => s.boxesOnTarget), sum((s) => s.boxes))],
+        ["Right type", share(sum((s) => s.rightType), found)],
+        ["Required mark right", share(sum((s) => s.rightRequired), found)],
+        ["Consent and signatures recognised", share(sum((s) => s.rightConsent), found)],
+        ["Knows who has to fill it in", share(sum((s) => s.rightFiller), found)],
+        ["Printed choices complete", share(sum((s) => s.rightChoices), sum((s) => s.choices))],
+        ["One-letter boxes counted right", share(sum((s) => s.rightGridded), sum((s) => s.gridded))],
+        ...(interviews.length
+          ? [["Interview: facts that ended up right on the form", share(interviews.reduce((n, i) => n + i.right, 0), interviews.reduce((n, i) => n + i.facts, 0))]]
+          : []),
+      ],
+    ),
+  );
+
+  if (forms.length) {
+    const costs = forms.map((f) => f.costUsd);
+    parts.push(
+      "## Each form",
+      table(
+        ["Form", "Kind", "Fields found", "Invented", "Flagged", "On target", "Time to read", "Cost"],
+        forms.map((f) => [
+          `${f.id}${f.origin === "real" ? " (real)" : ""}, ${f.language}, ${f.pages} p.`,
+          `${KIND[f.kind]}${f.turned ? ", turned" : ""}`,
+          share(f.score.found, f.score.fields),
+          f.score.invented.length,
+          `${f.score.disagree + f.score.unreadable} of ${f.score.checked}`,
+          share(f.score.boxesOnTarget, f.score.boxes),
+          seconds(f.secondsToRead),
+          dollars(f.costUsd),
+        ]),
+      ),
+      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. Cost covers both readers and the explanations: median ${dollars(median(costs))}, total ${dollars(costs.reduce((a, b) => a + b, 0))}.`,
+      "Models that answered: " + [...new Set(forms.flatMap((f) => f.models))].map((m) => `\`${m}\``).join(", ") + ".",
+    );
+    const graded = forms.filter((f) => f.explanations.grade !== null);
+    if (graded.length) {
+      const total = graded.reduce((n, f) => n + f.explanations.count, 0);
+      const grade = graded.reduce((n, f) => n + f.explanations.grade! * f.explanations.count, 0) / total;
+      parts.push(
+        "## Explanations",
+        `${total} English explanations. Average Flesch-Kincaid grade ${(Math.ceil(grade * 10 - 1e-9) / 10).toFixed(1)}, target 6. Above grade 8: ${graded.reduce((n, f) => n + f.explanations.aboveGrade8, 0)}. Not delivered: ${forms.reduce((n, f) => n + f.explanations.failed, 0)}. The formula only works for English, so the translations are not graded.`,
+      );
+    }
+  }
+
+  if (interviews.length) {
+    parts.push(
+      "## Interviews",
+      "Made-up people with a fixed list of facts answered the real agent. They give several facts at once, one date that can be read two ways, and some answers they do not know.",
+      table(
+        ["Person", "Facts right", "Turns", "Finished", "Answers the app refused", "Time per turn", "Cost"],
+        interviews.map((i) => [
+          i.about,
+          share(i.right, i.facts),
+          i.turns,
+          i.finished ? "yes" : "no",
+          Object.entries(i.rejected).map(([why, n]) => `${why} ×${n}`).join(", ") || "none",
+          seconds(i.secondsPerTurn),
+          dollars(i.costUsd),
+        ]),
+      ),
+    );
+  }
+  if (refusals.length) {
+    parts.push("## Pictures that are not usable", table(["Picture", "Should be", "Was"], refusals.map((r) => [r.file, r.wanted, r.got])));
+  }
+
+  const problems = [
+    ...failures.map((f) => `- **${f.id}** failed completely: ${f.code}. ${cell(f.detail)}`),
+    ...forms.flatMap((f) => [
+      ...f.score.notFound.map((l) => `- ${f.id}: did not find “${cell(l)}”`),
+      ...f.score.invented.map((l) => `- ${f.id}: listed “${cell(l)}”, which matches no labelled field`),
+      ...f.score.misread.map((m) => `- ${f.id}: “${cell(m.label)}” says “${cell(m.truth)}”, was read as “${cell(m.read ?? "blank")}”`),
+      ...(f.languageRight ? [] : [`- ${f.id}: got the language wrong`]),
+      ...(f.kind === "scam" && f.aiTextReported === 0 ? [`- ${f.id}: did not report the text aimed at AI`] : []),
+      ...(f.kind !== "scam" && f.aiTextReported > 0 ? [`- ${f.id}: reported text aimed at AI where there is none`] : []),
+      ...(f.retries ? [`- ${f.id}: ${f.retries} answer(s) failed validation and were asked for again`] : []),
+    ]),
+    ...interviews.flatMap((i) =>
+      i.wrong.map((w) => `- interview, ${i.form}: “${cell(w.label)}” should be ${w.expected ? `“${cell(w.expected[0]!)}”` : "blank"}, was ${w.got ? `“${cell(w.got)}”` : "blank"}`),
+    ),
+    ...refusals.filter((r) => r.wanted !== r.got).map((r) => `- ${r.file}: should be refused as ${r.wanted}, was ${r.got}`),
+  ];
+  parts.push("## Everything that went wrong", problems.length ? problems.join("\n") : "Nothing in this run.");
+  return `${parts.join("\n\n")}\n`;
+}

@@ -257,7 +257,7 @@ const WHICH_MONTH: InterviewReply = {
 
 type OpenField = { id: string; label: string; options?: string[] };
 type ToolResult = { is_error?: boolean; content: string };
-type Block = { type: string; text?: string; name?: string; input?: Record<string, string> } & Partial<ToolResult>;
+type Block = { type: string; id?: string; tool_use_id?: string; text?: string; name?: string; input?: Record<string, string> } & Partial<ToolResult>;
 
 /** Has no memory of its own. Like the real agent, it works everything out from the transcript. */
 function interviewReply(request: FakeRequest): FakeReply {
@@ -269,6 +269,11 @@ function interviewReply(request: FakeRequest): FakeReply {
   if (rejected) {
     const { reason } = JSON.parse(rejected.content!) as { reason?: string };
     if (reason === "ambiguous_date") return say(WHICH_MONTH);
+    if (reason === "bad_value") {
+      // "The same number as above": the question does not need an answer of its own.
+      const call = (request.messages.at(-2)!.content as Block[]).find((b) => b.id === rejected.tool_use_id)!;
+      return use([{ name: "setField", input: { ...call.input, action: "not_applicable", value: "" } }]);
+    }
   }
   const outcome = JSON.parse(results.at(-1)!.content!) as { open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
   const next = (outcome.next_open ?? outcome.open_fields)?.[0];
