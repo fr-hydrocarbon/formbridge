@@ -4,29 +4,36 @@ import { LINE_HEIGHT } from "@/lib/pdf/layout";
 const PIXELS_PER_POINT = 4; // About 288 dpi, sharp enough for print.
 const FONTS = '"Noto Sans", "Nirmala UI", "Segoe UI", "Leelawadee UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 
-type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
+/**
+ * `toBlob` and `convertToBlob` wait for a moment when the browser has nothing else to do, up
+ * to a second for every picture, and a sheet in Arabic has thirty of them. This one does not wait.
+ */
+function toPng(canvas: HTMLCanvasElement): Uint8Array {
+  const [head, data] = canvas.toDataURL("image/png").split(",");
+  if (!head!.startsWith("data:image/png") || !data) throw new Error("Could not draw text");
+  return Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+}
 
-/** An ordinary canvas makes its PNG only when the page is idle, which can take a second in a background tab. */
-const newCanvas = (): AnyCanvas =>
-  typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(1, 1);
-
-async function toPng(canvas: AnyCanvas): Promise<Uint8Array> {
-  const blob = await ("convertToBlob" in canvas
-    ? canvas.convertToBlob({ type: "image/png" })
-    : new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png")));
-  if (!blob) throw new Error("Could not draw text");
-  return new Uint8Array(await blob.arrayBuffer());
+/** Decides on which side the full stop goes, and the order of names in another alphabet. */
+function directionFor(text: string, align: "left" | "right"): "ltr" | "rtl" {
+  const isRightToLeft = align === "right" ? /[\p{Script=Arabic}\p{Script=Hebrew}]/u : /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+  return isRightToLeft.test(text) ? "rtl" : "ltr";
 }
 
 /** Draws text with the browser's own fonts and shaping, for scripts the PDF font lacks. */
 export const paintInBrowser: TextPainter = async ({ text, size, bold, color, maxWidth, align }) => {
-  const canvas = newCanvas();
-  const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d")!;
   const font = `${bold ? 700 : 400} ${size}px ${FONTS}`;
   context.font = font;
   const lines = wrap(text, maxWidth, (t) => context.measureText(t).width);
-  const lineHeight = size * LINE_HEIGHT * 1.12; // These scripts reach further up and down.
-  const width = Math.min(maxWidth, Math.ceil(Math.max(1, ...lines.map((l) => context.measureText(l).width)) + 2));
+  // Hindi reaches far up and Urdu far down, so the font says how much room a line needs.
+  const sizes = lines.map((line) => context.measureText(line));
+  const above = Math.max(0, ...sizes.map((m) => m.actualBoundingBoxAscent)) + 0.5;
+  const below = Math.max(0, ...sizes.map((m) => m.actualBoundingBoxDescent)) + 0.5;
+  const lineHeight = Math.max(size * LINE_HEIGHT * 1.12, above + below);
+  const baseline = Math.min(Math.max(lineHeight * 0.74, above), lineHeight - below);
+  const width = Math.min(maxWidth, Math.ceil(Math.max(1, ...sizes.map((m) => m.width)) + 2));
   const height = Math.ceil(lines.length * lineHeight);
 
   canvas.width = width * PIXELS_PER_POINT;
@@ -36,9 +43,12 @@ export const paintInBrowser: TextPainter = async ({ text, size, bold, color, max
   context.fillStyle = color;
   context.textBaseline = "alphabetic";
   context.textAlign = align;
-  lines.forEach((line, i) => context.fillText(line, align === "right" ? width - 1 : 1, lineHeight * i + lineHeight * 0.74));
+  context.direction = directionFor(text, align);
+  lines.forEach((line, i) => context.fillText(line, align === "right" ? width - 1 : 1, lineHeight * i + baseline));
 
-  return { png: await toPng(canvas), width, height };
+  const png = toPng(canvas);
+  canvas.width = canvas.height = 0; // Phones allow only so much memory for canvases.
+  return { png, width, height };
 };
 
 /** Breaks at word boundaries the browser knows about, which matters for Thai and Chinese. */
