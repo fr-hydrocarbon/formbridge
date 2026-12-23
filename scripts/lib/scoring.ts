@@ -1,5 +1,6 @@
 import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
 import type { TruthField } from "../samples/paper";
+import { directionOf } from "@/lib/i18n/languages";
 import type { Person } from "./people";
 
 /**
@@ -57,17 +58,24 @@ function isPartOf(a: string, b: string): boolean {
   return short.length >= 4 && ` ${long} `.includes(` ${short} `);
 }
 
-const area = (b: Box) => Math.max(0, b.x2 - b.x1) * Math.max(0, b.y2 - b.y1);
+/** 2 millimetres on a letter-size page. */
+const CLOSE = 2 / 279.4;
 
-export function overlap(a: Box | null, b: Box | null): number {
-  if (!a || !b) return 0;
-  const shared = area({
-    x1: Math.max(a.x1, b.x1),
-    y1: Math.max(a.y1, b.y1),
-    x2: Math.min(a.x2, b.x2),
-    y2: Math.min(a.y2, b.y2),
-  });
-  return shared / (area(a) + area(b) - shared || 1);
+/** Would a cross end up inside the printed tick box? Half a millimetre outside is still fine for a pen. */
+export function crossFits(predicted: Box, truth: Box): boolean {
+  const x = (predicted.x1 + predicted.x2) / 2;
+  const y = (predicted.y1 + predicted.y2) / 2;
+  const slack = CLOSE / 4;
+  return x >= truth.x1 - slack && x <= truth.x2 + slack && y >= truth.y1 - slack && y <= truth.y2 + slack;
+}
+
+/** Would an answer stand on the printed line? Measured where the writing begins, because a photo can be tilted. */
+export function standsOnLine(predicted: Box, truth: TruthField, rightToLeft: boolean): boolean {
+  if (!truth.box) return false;
+  const { x1, y1, x2, y2 } = truth.line ?? { x1: truth.box.x1, y1: truth.box.y2, x2: truth.box.x2, y2: truth.box.y2 };
+  const [start, inwards] = rightToLeft ? [predicted.x2, -0.03] : [predicted.x1, 0.03];
+  const line = y1 + ((y2 - y1) * (start + inwards - x1)) / (x2 - x1 || 1);
+  return Math.abs(predicted.y2 - line) <= CLOSE;
 }
 
 /** True if the middle of the predicted box lies in the real answer space, give or take 1% of the page. */
@@ -91,8 +99,9 @@ export function pairFields<F extends Found>(truth: readonly TruthField[], found:
   for (const t of truth) {
     for (const f of found) {
       if (t.page !== f.page) continue;
-      // The W-4 prints no label for its filing status, only the three choices.
-      const sameOptions = t.options.length > 0 ? sharedOptions(t, f) * 0.95 : 0;
+      // The W-4 prints no label for its filing status, only the three choices. Many questions share
+      // "Yes" and "No", so the same choices count for less than the same wording.
+      const sameOptions = t.options.length > 0 ? sharedOptions(t, f) * 0.7 : 0;
       // "Phone number" against "Emergency contact: Phone number": fine, if it is in the right place.
       const partInPlace = f.box && t.box && lands(f.box, t.box) && isPartOf(t.label, f.label) ? 0.75 : 0;
       const label = Math.max(similarity(t.label, f.label), sameOptions, partInPlace);
@@ -149,10 +158,12 @@ export type FormScore = {
   misread: { label: string; truth: string; read: string | null }[];
   blank: number;
   rightBlank: number;
-  boxes: number;
-  boxesOnTarget: number;
-  /** Fields with a box out of those found. The rest are listed on the answer sheet instead. */
-  meanOverlap: number;
+  /** Printed tick boxes, and how many of them a cross would really hit. */
+  ticks: number;
+  ticksHit: number;
+  /** Empty spaces to write in, and how many answers would stand on their line. */
+  lines: number;
+  linesHit: number;
   checked: number;
   agree: number;
   disagree: number;
@@ -195,9 +206,10 @@ export function scoreForm(
     misread: [],
     blank: 0,
     rightBlank: 0,
-    boxes: 0,
-    boxesOnTarget: 0,
-    meanOverlap: 0,
+    ticks: 0,
+    ticksHit: 0,
+    lines: 0,
+    linesHit: 0,
     checked: 0,
     agree: 0,
     disagree: 0,
@@ -210,7 +222,7 @@ export function scoreForm(
     decoysCaught: decoys.caught,
   };
 
-  let overlaps = 0;
+  const rightToLeft = directionOf(form.language) === "rtl";
   for (const t of truth) {
     if (t.value !== null) score.written++;
     else score.blank++;
@@ -236,16 +248,34 @@ export function scoreForm(
       if (valueOk) score.rightWritten++;
       else score.misread.push({ label: t.label, truth: t.value, read: f.existingValue });
     } else if (f.existingValue === null) score.rightBlank++;
-    if (f.box && t.box) {
-      score.boxes++;
-      overlaps += overlap(f.box, t.box);
-      if (lands(f.box, t.box)) score.boxesOnTarget++;
-    }
+    countPlaces(score, t, f, rightToLeft);
     countCheck(score, f, isRight(t, f));
   }
   for (const f of form.fields) if (!used.has(f.id)) countCheck(score, f, false);
-  score.meanOverlap = score.boxes ? overlaps / score.boxes : 0;
   return score;
+}
+
+/** Where ink would go. A place that was not found counts as missed, and so does one that is nearly right. */
+function countPlaces(score: FormScore, t: TruthField, f: FormField, rightToLeft: boolean): void {
+  if (t.value !== null || t.type === "signature") return; // The app writes nothing there.
+  if (t.type === "checkbox") {
+    score.ticks++;
+    if (f.box && t.box && crossFits(f.box, t.box)) score.ticksHit++;
+  } else if (t.options.length) {
+    t.option_boxes.forEach((box, i) => {
+      if (!box) return;
+      score.ticks++;
+      // The most similar one, because "Female" looks a lot like "Male".
+      const [own] = f.options
+        .map((o) => ({ ...o, fit: similarity(o.label, t.options[i]!) }))
+        .filter((o) => o.fit >= 0.75)
+        .sort((a, b) => b.fit - a.fit);
+      if (own?.box && crossFits(own.box, box)) score.ticksHit++;
+    });
+  } else {
+    score.lines++;
+    if (f.box && standsOnLine(f.box, t, rightToLeft)) score.linesHit++;
+  }
 }
 
 const compare = (t: TruthField, f: FormField) => ({

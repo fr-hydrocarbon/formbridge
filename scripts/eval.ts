@@ -21,7 +21,8 @@ import { probeImage } from "@/lib/image/probe";
 import type { UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
-import { fileToPages, type NodePage } from "./lib/node-pages";
+import { placeOnPaper } from "@/lib/image/snap";
+import { fileToPages, grayOf, type NodePage } from "./lib/node-pages";
 import { PEOPLE, sayingFor, type Person } from "./lib/people";
 import { plantMistakes, wasCaught } from "./lib/planted";
 import { writeReport, type EvalResult, type FormResult, type InterviewResult } from "./lib/report";
@@ -116,16 +117,19 @@ async function readForm(label: Label): Promise<Reading> {
       }
       if (answer.kind === "turn") throw new AppError("sideways");
       if (answer.retriedBecause) retries++;
-      if (answer.read.fields.length) {
-        const second = await verifyPage(asImage(page, number, pages.length), answer.read.fields, answer.read.language, signal());
+      let { read } = answer;
+      if (read.fields.length) {
+        const second = await verifyPage(asImage(page, number, pages.length), read.fields, read.language, signal());
         mine.push(...second.usage);
         if (second.retriedBecause) retries++;
-        checks.set(number, second.check);
-        planted.push(...(await testSecondReader(asImage(page, number, pages.length), answer.read, truth)));
+        planted.push(...(await testSecondReader(asImage(page, number, pages.length), read, truth)));
+        const placed = placeOnPaper(read, second.check, await grayOf(page));
+        read = placed.read;
+        checks.set(number, placed.check);
       }
       usage.push(...mine);
       waits.push(time(mine)); // Pages run side by side, so a person waits for the slowest.
-      return answer.read;
+      return read;
     }),
   );
 

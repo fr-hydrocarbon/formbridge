@@ -132,7 +132,8 @@ export function writeReport(result: EvalResult): string {
         ["Correct fields flagged by mistake", share(sum((s) => s.falseAlarms), sum((s) => s.checked - s.mistakes))],
         ...(planted.length ? [["Planted mistakes caught by the second reader", share(caught.length, planted.length)]] : []),
         ["Planted fake fields caught by the second reader", share(sum((s) => s.decoysCaught), sum((s) => s.decoysPlanted))],
-        ["Answer lands in the right space (of fields with a box)", share(sum((s) => s.boxesOnTarget), sum((s) => s.boxes))],
+        ["Crosses that land inside the printed tick box", share(sum((s) => s.ticksHit), sum((s) => s.ticks))],
+        ["Answers within 2 mm of their printed line", share(sum((s) => s.linesHit), sum((s) => s.lines))],
         ["Right type", share(sum((s) => s.rightType), found)],
         ["Required mark right", share(sum((s) => s.rightRequired), found)],
         ["Consent and signatures recognised", share(sum((s) => s.rightConsent), found)],
@@ -150,14 +151,14 @@ export function writeReport(result: EvalResult): string {
     parts.push(
       "## Each form",
       table(
-        ["Form", "Kind", "Fields found", "Invented", "Flagged", "On target", "Time to read", "Paid price"],
+        ["Form", "Kind", "Fields found", "Invented", "Flagged", "Crosses and lines hit", "Time to read", "Paid price"],
         forms.map((f) => [
           `${f.id}${f.origin === "real" ? " (real)" : ""}, ${f.language}, ${f.pages} p.`,
           `${KIND[f.kind]}${f.turned ? ", turned" : ""}`,
           share(f.score.found, f.score.fields),
           f.score.invented.length,
           `${f.score.disagree + f.score.unreadable} of ${f.score.checked}`,
-          share(f.score.boxesOnTarget, f.score.boxes),
+          share(f.score.ticksHit + f.score.linesHit, f.score.ticks + f.score.lines),
           seconds(f.secondsToRead),
           dollars(f.paidPriceUsd),
         ]),

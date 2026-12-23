@@ -4,6 +4,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import sharp from "sharp";
 import { fitForModel, fitsModel, renderSizeFor, type Size } from "@/lib/image/fit";
 import { isPdf, probeImage } from "@/lib/image/probe";
+import type { Gray } from "@/lib/image/snap";
 
 /**
  * The same page preparation the browser does, for scripts that run in Node. Sizes come
@@ -42,6 +43,11 @@ export async function pdfToPages(bytes: Uint8Array, only?: readonly number[]): P
   } finally {
     await task.destroy();
   }
+}
+
+export async function grayOf(page: Pick<NodePage, "bytes">): Promise<Gray> {
+  const { data, info } = await sharp(page.bytes).greyscale().raw().toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height, data: new Uint8Array(data) };
 }
 
 export async function fileToPages(bytes: Uint8Array): Promise<NodePage[]> {

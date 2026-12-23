@@ -13,7 +13,7 @@ import type { Box } from "@/lib/form/schema";
 import type { Sample } from "@/lib/samples";
 import { pdfToPages } from "./lib/node-pages";
 import { addressChange, clinicIntake, foodBenefits, prizeScam, rentHelp, schoolArabic, schoolBus } from "./samples/made-forms";
-import { BASE_CSS, type MadeForm, type TruthField } from "./samples/paper";
+import { BASE_CSS, type Line, type MadeForm, type TruthField } from "./samples/paper";
 import { medicareEnglish, medicareSpanish, taxW4, type RealForm } from "./samples/real-forms";
 
 const root = path.resolve(import.meta.dirname, "../samples");
@@ -56,18 +56,34 @@ async function measure(page: Page, fields: TruthField[], frame: string): Promise
       const own = element.closest(".page");
       return own ? [...document.querySelectorAll(".page")].indexOf(own) : 0;
     };
+    // A dot without any size, put into a corner for a moment, shows where that corner is on a tilted page.
+    const corner = (element: HTMLElement, side: "left" | "right") => {
+      const dot = document.createElement("i");
+      dot.style.cssText = `position:absolute;${side}:0;bottom:0;width:0;height:0;margin:0;border:0`;
+      element.append(dot);
+      const { x1, y1 } = at(dot, pageOf(element));
+      dot.remove();
+      return [x1, y1] as const;
+    };
     const boxes: Record<string, Box> = {};
-    for (const e of document.querySelectorAll<HTMLElement>("[data-field]")) boxes[e.dataset.field!] = at(e, pageOf(e));
+    const lines: Record<string, Line> = {};
+    for (const e of document.querySelectorAll<HTMLElement>("[data-field]")) {
+      boxes[e.dataset.field!] = at(e, pageOf(e));
+      if (!e.matches(".space")) continue;
+      const [[x1, y1], [x2, y2]] = [corner(e, "left"), corner(e, "right")];
+      if (Math.abs(y1 - y2) > 0.0005) lines[e.dataset.field!] = { x1, y1, x2, y2 };
+    }
     for (const e of document.querySelectorAll<HTMLElement>("[data-option]")) boxes[e.dataset.option!] = at(e, pageOf(e));
-    return boxes;
+    return { boxes, lines };
   }, frame);
-  const tidy = (box: Box | undefined): Box | null =>
-    box ? (Object.fromEntries(Object.entries(box).map(([k, v]) => [k, Number(v.toFixed(4))])) as Box) : null;
+  const tidy = <T extends Box | Line>(box: T | undefined): T | null =>
+    box ? (Object.fromEntries(Object.entries(box).map(([k, v]) => [k, Number(v.toFixed(4))])) as T) : null;
   return fields.map((f) => {
-    const own = tidy(found[f.id]);
+    const own = tidy(found.boxes[f.id]);
+    const line = tidy(found.lines[f.id]);
     if (!own) throw new Error(`${f.id} is in the truth but not on the page`);
     if (own.y2 > 1 || own.x2 > 1 || own.x1 < 0 || own.y1 < 0) throw new Error(`${f.id} runs off the page`);
-    return { ...f, box: own, option_boxes: f.options.map((_, i) => tidy(found[`${f.id}:${i}`])) };
+    return { ...f, box: own, ...(line ? { line } : {}), option_boxes: f.options.map((_, i) => tidy(found.boxes[`${f.id}:${i}`])) };
   });
 }
 
@@ -123,7 +139,8 @@ async function phonePhoto(browser: Browser, form: MadeForm, look: { css: string;
     png = await sharp(png).rotate(270).toBuffer();
     const turn = (b: Box | null): Box | null =>
       b && { x1: b.y1, y1: Number((1 - b.x2).toFixed(4)), x2: b.y2, y2: Number((1 - b.x1).toFixed(4)) };
-    fields = fields.map((f) => ({ ...f, box: turn(f.box), option_boxes: f.option_boxes.map(turn) }));
+    const turnLine = (l: Line): Line => ({ x1: l.y1, y1: Number((1 - l.x1).toFixed(4)), x2: l.y2, y2: Number((1 - l.x2).toFixed(4)) });
+    fields = fields.map((f) => ({ ...f, box: turn(f.box), ...(f.line ? { line: turnLine(f.line) } : {}), option_boxes: f.option_boxes.map(turn) }));
   }
   const file = `${form.id}-photo.jpg`;
   writeFileSync(path.join(forms, file), await withNoise(png, 13, 80));

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TruthField } from "@/scripts/samples/paper";
-import { loadLabels, turnBox } from "@/scripts/lib/labels";
+import { loadLabels, turnBox, turnFields } from "@/scripts/lib/labels";
 import { PEOPLE } from "@/scripts/lib/people";
 import { plantMistakes, PLANTED_KINDS, wasCaught } from "@/scripts/lib/planted";
 import { percent, writeReport } from "@/scripts/lib/report";
-import { lands, overlap, pairFields, sameWriting, scoreForm, scoreInterview, similarity } from "@/scripts/lib/scoring";
+import { crossFits, lands, pairFields, sameWriting, scoreForm, scoreInterview, similarity, standsOnLine } from "@/scripts/lib/scoring";
 import { field, form } from "./helpers/forms";
 
 const box = (x1: number, y1: number, x2: number, y2: number) => ({ x1, y1, x2, y2 });
@@ -69,6 +69,21 @@ describe("label matching", () => {
     expect(pairFields(real, [field({ id: "only", label: "Date" })]).size).toBe(1);
   });
 
+  it("goes by the wording when several questions have the same choices, even if the places are wrong", () => {
+    const yesNo = { type: "choice_one" as const, options: ["Yes", "No"] };
+    const real = [
+      truth({ id: "morning", label: "Morning bus to school?", ...yesNo, box: box(0.1, 0.3, 0.3, 0.32) }),
+      truth({ id: "seat", label: "Does your child need a special seat?", ...yesNo, box: box(0.1, 0.7, 0.3, 0.72) }),
+    ];
+    const options = yesNo.options.map((label) => ({ label, box: null }));
+    const found = [
+      field({ id: "s", label: "Does your child need a special seat?", type: "choice_one", options, box: box(0.1, 0.3, 0.3, 0.32) }),
+      field({ id: "m", label: "Morning bus to school?", type: "choice_one", options, box: box(0.1, 0.7, 0.3, 0.72) }),
+    ];
+    const pairs = pairFields(real, found);
+    expect([pairs.get("morning")?.id, pairs.get("seat")?.id]).toEqual(["m", "s"]);
+  });
+
   it("pairs a question without a printed label by its choices", () => {
     const options = ["Single or Married filing separately", "Married filing jointly", "Head of household"];
     const real = [truth({ id: "status", label: "(c) Filing status", type: "choice_one", options })];
@@ -78,10 +93,30 @@ describe("label matching", () => {
 });
 
 describe("places on the page", () => {
-  it("measures overlap and whether an answer lands in its space", () => {
-    expect(overlap(box(0, 0, 1, 1), box(0, 0, 1, 1))).toBe(1);
-    expect(overlap(box(0, 0, 0.5, 1), box(0.5, 0, 1, 1))).toBe(0);
-    expect(overlap(null, box(0, 0, 1, 1))).toBe(0);
+  it("counts a cross only if it is inside the printed box", () => {
+    const printed = box(0.1, 0.1, 0.114, 0.111); // 24 pixels on a page of 1700 x 2200
+    expect(crossFits(box(0.099, 0.099, 0.115, 0.112), printed)).toBe(true);
+    expect(crossFits(box(0.1, 0.085, 0.114, 0.096), printed)).toBe(false); // One line too high.
+  });
+
+  it("counts an answer only if it stands on its line, also when the page is tilted", () => {
+    const straight = truth({ id: "a", label: "A", box: box(0.1, 0.1, 0.5, 0.13) });
+    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.127), straight, false)).toBe(true);
+    expect(standsOnLine(box(0.1, 0.08, 0.5, 0.11), straight, false)).toBe(false); // On the label.
+    const tilted = { ...straight, line: { x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.13 } };
+    expect(standsOnLine(box(0.1, 0.08, 0.5, 0.102), tilted, false)).toBe(true);
+    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.128), tilted, false)).toBe(false);
+    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.128), tilted, true)).toBe(true); // Arabic begins at the other end.
+  });
+
+  it("turns the printed lines with the page", () => {
+    const [turned] = turnFields([truth({ id: "a", label: "A", line: { x1: 0.2, y1: 0.9, x2: 0.22, y2: 0.5 } })], 90);
+    expect(turned!.line!.x1).toBeCloseTo(0.1, 10);
+    expect(turned!.line!.y1).toBeCloseTo(0.2, 10);
+    expect(turned!.line!.x2).toBeCloseTo(0.5, 10);
+  });
+
+  it("knows whether something is roughly in the right place", () => {
     expect(lands(box(0.1, 0.1, 0.3, 0.12), box(0.1, 0.1, 0.5, 0.13))).toBe(true);
     expect(lands(box(0.1, 0.2, 0.3, 0.22), box(0.1, 0.1, 0.5, 0.13))).toBe(false);
   });
@@ -102,6 +137,19 @@ describe("places on the page", () => {
 });
 
 describe("form score", () => {
+  it("counts crosses and lines that ink would hit, and leaves out what the app does not write", () => {
+    const [female, male] = [box(0.1, 0.2, 0.114, 0.211), box(0.2, 0.2, 0.214, 0.211)];
+    const real = [
+      truth({ id: "sex", label: "Sex", type: "choice_one", options: ["Female", "Male"], option_boxes: [female, male] }),
+      truth({ id: "name", label: "Name" }),
+      truth({ id: "sign", label: "Signature", type: "signature" }),
+      truth({ id: "zip", label: "ZIP code", value: "97030" }),
+    ];
+    const options = [{ label: "Female", box: female }, { label: "Male", box: box(0.2, 0.185, 0.214, 0.196) }];
+    const read = [field({ id: "sex", label: "Sex", type: "choice_one", options }), field({ id: "name", label: "Name", box: null })];
+    expect(scoreForm(real, form(read), [], { planted: 0, caught: 0 })).toMatchObject({ ticks: 2, ticksHit: 1, lines: 1, linesHit: 0 });
+  });
+
   it("counts a wrong digit as a misreading and says whether it was flagged", () => {
     const real = [
       truth({ id: "no", label: "Member number", type: "id_number", value: "40071836" }),

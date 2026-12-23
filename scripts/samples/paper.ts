@@ -22,8 +22,12 @@ export type TruthField = {
   /** Number of one-character boxes the answer space is split into, or null. */
   cells: number | null;
   box: Box | null;
+  /** The ends of the printed line to write on. Only on tilted pages, where the box cannot tell: elsewhere it is the bottom of the box. */
+  line?: Line | null;
   option_boxes: (Box | null)[];
 };
+/** From (x1, y1) to (x2, y2), in fractions of the page. */
+export type Line = { x1: number; y1: number; x2: number; y2: number };
 
 type Extra = Partial<Pick<TruthField, "type" | "also" | "required" | "consent" | "filled_by">> & {
   value?: string | null;

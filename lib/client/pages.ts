@@ -1,5 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { fitForModel, fitsModel, renderSizeFor, type Size } from "@/lib/image/fit";
+import type { Gray } from "@/lib/image/snap";
 import { isHeic, isPdf, probeImage } from "@/lib/image/probe";
 
 /**
@@ -120,6 +121,20 @@ export async function turnPage(page: PageDraft, degrees: 90 | 180 | 270): Promis
   context.drawImage(picture, -page.width / 2, -page.height / 2);
   picture.close();
   return { ...(await draftFromCanvas(page.name, canvas, page.type === "image/png", null)), sample: page.sample };
+}
+
+/** The page as plain brightness, to look for printed lines and tick boxes. */
+export async function grayOf(page: PageDraft): Promise<Gray> {
+  const picture = await createImageBitmap(new Blob([page.bytes as BlobPart], { type: page.type }));
+  const canvas = newCanvas(page);
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(picture, 0, 0);
+  picture.close();
+  const { width, height } = canvas;
+  const colours = context.getImageData(0, 0, width, height).data;
+  const data = new Uint8Array(width * height);
+  for (let i = 0; i < data.length; i++) data[i] = (colours[i * 4]! * 77 + colours[i * 4 + 1]! * 150 + colours[i * 4 + 2]! * 29) >> 8;
+  return { width, height, data };
 }
 
 function newCanvas({ width, height }: Size): HTMLCanvasElement {

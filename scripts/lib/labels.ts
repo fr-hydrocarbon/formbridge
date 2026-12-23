@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import type { Box } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
-import type { TruthField } from "../samples/paper";
+import type { Line, TruthField } from "../samples/paper";
 import { fileToPages, type NodePage } from "./node-pages";
 
 /** Ground truth for the sample forms, and the exact page pictures the app would send. */
@@ -49,10 +49,17 @@ export function turnBox(box: Box, degrees: Degrees): Box {
   return { x1: y1, y1: 1 - x2, x2: y2, y2: 1 - x1 };
 }
 
+function turnLine({ x1, y1, x2, y2 }: Line, degrees: Degrees): Line {
+  if (degrees === 90) return { x1: 1 - y1, y1: x1, x2: 1 - y2, y2: x2 };
+  if (degrees === 180) return { x1: 1 - x1, y1: 1 - y1, x2: 1 - x2, y2: 1 - y2 };
+  return { x1: y1, y1: 1 - x1, x2: y2, y2: 1 - x2 };
+}
+
 export const turnFields = (fields: readonly TruthField[], degrees: Degrees): TruthField[] =>
   fields.map((f) => ({
     ...f,
     box: f.box && turnBox(f.box, degrees),
+    line: f.line && turnLine(f.line, degrees),
     option_boxes: f.option_boxes.map((b) => b && turnBox(b, degrees)),
   }));
 
