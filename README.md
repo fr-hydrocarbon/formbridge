@@ -40,29 +40,30 @@ These are not requests to a model. They are checks in [`lib/form`](lib/form), an
 
 ## How it works
 
-![Architecture: device, server and Claude API](docs/architecture.svg)
+![Architecture: device, server and Gemini API](docs/architecture.svg)
 
 | Component | Model | What it does | What the code checks |
 | --- | --- | --- | --- |
-| **A. First reader** [`extract.ts`](lib/claude/extract.ts) | Claude Opus 5.6 | Reads the page picture and returns strict JSON: title, issuer, sections, and for each field its label, type, options, required mark, who has to fill it in, existing handwriting and position | A Zod schema, then rules a schema cannot express: unique ids, boxes inside the page, at least two options for a choice. If something is wrong, one retry with the exact list of errors |
-| **B. Second reader** [`verify.ts`](lib/claude/verify.ts) | Claude Opus 5.6 | A separate call with the picture and the list. Says agree, disagree or unreadable for every field, with a reason, and lists fields the first reader missed | It is not told how confident the first reader was. One or two **decoy fields** that are not on the page are hidden in its list. If it approves one, its approvals for that page do not count, and the person is told |
-| **C. Interview agent** [`interview.ts`](lib/claude/interview.ts) | Claude Sonnet 5.6, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app, not the model, decides when the form is finished |
-| **D. Explainer** [`explain.ts`](lib/claude/explain.ts) | Claude Sonnet 5.6 | One or two sentences for each field, in English and the chosen language, in parallel groups of six | Measures the reading grade of the English. Above grade 8, the group goes back once |
+| **A. First reader** [`extract.ts`](lib/ai/extract.ts) | Gemini Helium | Reads the page picture and returns strict JSON: title, issuer, sections, and for each field its label, type, options, required mark, who has to fill it in, existing handwriting and position | A Zod schema, then rules a schema cannot express: unique ids, boxes inside the page, at least two options for a choice. If something is wrong, one retry with the exact list of errors |
+| **B. Second reader** [`verify.ts`](lib/ai/verify.ts) | Gemini 3.8 Flash | A separate call to a **different model**, with the picture and the list. Says agree, disagree or unreadable for every field, with a reason, and lists fields the first reader missed | It is not told how confident the first reader was. One or two **decoy fields** that are not on the page are hidden in its list. If it approves one, its approvals for that page do not count, and the person is told |
+| **C. Interview agent** [`interview.ts`](lib/ai/interview.ts) | Gemini 3.5 Flash-Lite, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app, not the model, decides when the form is finished |
+| **D. Explainer** [`explain.ts`](lib/ai/explain.ts) | Gemini 3.5 Flash-Lite | One or two sentences for each field, in English and the chosen language, in parallel groups of twelve | Measures the reading grade of the English. Above grade 8, the group goes back once |
 
 Some details that matter:
 
-- **Positions that fit.** Claude works on images up to 2,576 px on the long edge *and* 4,784 patches of 28 px. A Letter page reaches the second limit first, at about 1,700 × 2,200 px. The browser resizes each page to exactly that size, so the boxes that come back can be printed on without correction ([`fit.ts`](lib/image/fit.ts)). PDF pages are drawn at that size too, because the built-in PDF path gives dense forms too little detail.
+- **Free, with a stand-by for every job.** All four parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
+- **The rules do not depend on the model.** They are ordinary code between the model and the form. We started with a different AI provider and changed to free models. The three rules above did not need a single change.
+- **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
-- **A second chance when a filter is wrong.** Medical forms can look alarming to a safety filter. If Opus or Sonnet declines a page by mistake, the API lets another Claude model answer in the same call (`fallbacks: "default"`). The usage log names the model that really answered.
 
 ## Results
 
 <!-- eval:start -->
-**TODO: not measured yet.** No call to Claude has been made so far, so there are no numbers to report. `npm run eval -- --yes` fills in this section.
+**TODO: not measured yet.** No real model has read a form so far, so there are no numbers to report. `npm run eval` fills in this section.
 <!-- eval:end -->
 
-What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, and time and cost for each form. Two made-up people with a fixed list of facts also go through a complete interview, one in Spanish and one in Arabic. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, the time for each form, and what it would cost on the paid plan. Three made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic and English. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
 
 The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. TODO: a person checks them against the pages.
 
@@ -72,36 +73,39 @@ You need Node 22 or newer. The commands under *Check it* that open a browser als
 
 ```bash
 npm install
-cp .env.example .env.local   # then put your Claude API key in .env.local
+cp .env.example .env.local   # then put a free Gemini API key in .env.local
 npm run dev                  # http://localhost:3000
 ```
 
-To look around without a key, run `npm run practice`. A script plays Claude, only for the sample forms.
+To look around without a key, run `npm run practice`. A script plays the AI, only for the sample forms.
 
-Get a key at [platform.claude.com](https://platform.claude.com/keys/api-keys). API use is billed. The last screen of the app shows what each form cost.
+Get a free key at [aistudio.google.com/apikeys](https://aistudio.google.com/apikeys). Google asks for an age of at least 18. **Leave billing switched off in that Google project.** Then nothing can be charged: when the free requests of the day are used up, the app says so and stops.
 
-To put it online, import the repository into [Vercel](https://vercel.com/new) and set `ANTHROPIC_API_KEY` there. **Set a [spend limit](https://platform.claude.com/spending/spend-limits) in the Claude Console first.** The app limits calls per day and per visitor, but only in memory, so the Console limit is the one that holds.
+To put it online, import the repository into [Vercel](https://vercel.com/new) and set `GEMINI_API_KEY` there.
+
+**For use with real personal details**, switch on billing in the Google project and set `GEMINI_PAID=1`. Under [Google's terms](https://ai.google.dev/gemini-api/terms) it then no longer uses the content to improve its products. Set a budget at Google first. The last screen of the app shows what each form would cost.
 
 ### Check it
 
 ```bash
-npm test                # unit tests: rules, schemas, PDF filling, API routes. Free
+npm test                # unit tests: rules, schemas, PDF filling, API routes
 npm run build
 npm run check:bundle    # no key, SDK or prompt in the files a browser downloads
-npm run e2e             # whole journeys in Chrome, with a script playing Claude. Free
-npm run eval            # says what the eval would cost, without spending anything
-npm run eval -- --yes   # runs it. Costs money
+npm run e2e             # whole journeys in Chrome, with a script playing the AI
+npm run eval            # measures the real models. Needs a key and uses free requests
 ```
 
 `npm run e2e` proves the plumbing, not the AI: its answers come from a script, and the app shows a *Test mode* label the whole time.
 
 ## Privacy
 
-**Sent to Anthropic:** the page pictures, the list of questions that was read from them, what you type in the interview, and the answers recorded so far. The API may keep this for up to 30 days, which Claude Opus 5.6 requires. By default it is not used to train models.
+**The free demo is not private.** On the free plan, Google may use what is sent to improve its products, and people may read it. Its terms forbid sending personal details. So the app says this before anything is sent, asks people to confirm that their own form holds nothing private, and tells them to use made-up answers.
+
+**Sent to Google:** the page pictures, the list of questions that was read from them, what you type in the interview, and the answers recorded so far. The app tells the API not to keep the conversation for later turns (`store: false`).
 
 **Never sent anywhere:** the original file and the finished PDF. Pages are prepared, and the PDF is made, in your browser.
 
-**Not stored by FormBridge:** your form, your answers, or anything else about you. There is no database and no account. The conversation lives in your browser tab. It travels to the server with each answer, signed so that it cannot be altered, and comes back. Closing the tab deletes it. The server log has the size, time and cost of each call, never any text. The only stored answers are Claude's readings of the sample forms, so that the demo is fast.
+**Not stored by FormBridge:** your form, your answers, or anything else about you. There is no database and no account. The conversation lives in your browser tab. It travels to the server with each answer, signed so that it cannot be altered, and comes back. Closing the tab deletes it. The server log has the size and time of each call, never any text. The only answers that may be stored are those for the sample forms, so that the demo is fast.
 
 ID-like numbers are masked on screen until you ask to see them.
 
@@ -111,11 +115,14 @@ ID-like numbers are masked on screen until you ask to see them.
 - Compare the finished form with your paper before you sign. Two readers can make the same mistake.
 - If you help someone else, let them see the pink list and decide for themselves.
 - Do not use it to fill in forms about people who have not agreed to it.
+- It is for adults. Google does not allow its AI service in apps aimed at people under 18.
 
 ## Limits
 
 - At most 3 pages at a time, and one form at a time.
-- Both readers are the same model. The second one has not seen how the first one worked, but they can share a blind spot. The decoys show whether it is paying attention, not whether it is right.
+- The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
+- The free plan allows a limited number of requests a day. When they are used up, the app stops until the next day.
+- On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
 - The explanations and questions in languages other than English have not been checked by native speakers.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
 - If the place for an answer cannot be found, the answer goes on the answer sheet for you to copy by hand.
@@ -123,6 +130,6 @@ ID-like numbers are masked on screen until you ask to see them.
 
 ## Built with
 
-Next.js, React and TypeScript · Claude Opus 5.6 and Claude Sonnet 5.6 through the official Anthropic SDK · Zod · pdf-lib and pdf.js · Vitest, Playwright and axe for testing · the typefaces [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), made by the Braille Institute for people with low vision, and Noto Sans.
+Next.js, React and TypeScript · Gemini Helium, 3.8 Flash and 3.5 Flash-Lite (stand-bys: Gemini 4 Hydrogen, 3.6 Flash and 3.1 Flash-Lite) through the official Google Gen AI SDK · Zod · pdf-lib and pdf.js · Vitest, Playwright and axe for testing · the typefaces [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), made by the Braille Institute for people with low vision, and Noto Sans.
 
 Everything in this repository was made during the hackathon, with Claude Code as the coding tool. The commit history shows the order. The code is under the [MIT licence](LICENSE). The federal forms in `samples` are in the public domain.

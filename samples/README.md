@@ -27,7 +27,7 @@ The two phone photos are pages drawn in perspective with glare, shadow and noise
 - Real forms: the labels were typed in from the printed page in [`real-forms.ts`](../scripts/samples/real-forms.ts). Positions come from the fillable fields in the official files.
 - `npx tsx scripts/show-labels.ts` draws every label over its page, to check them by eye.
 
-**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before the eval was run for the first time. The app is measured against them, and it uses models from the same family, so a person has to check them too. TODO: name and date of that check.
+**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before the eval was run for the first time. The app is measured against them, so a person has to check them too. TODO: name and date of that check.
 
 Works of the US federal government are in the public domain (17 U.S.C. § 105). FormBridge is not connected to any government office.
 

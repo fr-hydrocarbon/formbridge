@@ -27,16 +27,18 @@ Take a photo of a form and choose your language. FormBridge finds every question
 
 Four AI components, each with its own job, and code that does not take their word for it:
 
-- **First reader, Claude Opus 5.6.** Reads the page picture and returns strict JSON: every field with its type, options, position and existing handwriting. The code validates it and sends it back once with the exact errors if something is wrong.
-- **Second reader, Claude Opus 5.6.** A separate call that checks the first one against the page and says agree, disagree or unreadable. We hide *decoy fields* in its list, questions that are not on the page. If it approves one, its approvals on that page do not count. Disagreements are never fixed silently: the person sees both readings and decides.
-- **Interview agent, Claude Sonnet 5.6 with tool use.** Asks for what is missing in the person's language. It can write on the form only through a tool, and the tool rejects any answer that is not backed by a quote from the person's own messages. It also refuses a date like 3/4/1988 until the person says which month they mean.
-- **Explainer, Claude Sonnet 5.6.** One or two sentences for every question, in English and one of 14 other languages, in parallel calls, with a reading-grade check.
+- **First reader, Gemini Helium.** Reads the page picture and returns strict JSON: every field with its type, options, position and existing handwriting. The code validates it and sends it back once with the exact errors if something is wrong.
+- **Second reader, Gemini 3.8 Flash.** A different model that checks the first one against the page and says agree, disagree or unreadable. We hide *decoy fields* in its list, questions that are not on the page. If it approves one, its approvals on that page do not count. Disagreements are never fixed silently: the person sees both readings and decides.
+- **Interview agent, Gemini 3.5 Flash-Lite with tool use.** Asks for what is missing in the person's language. It can write on the form only through a tool, and the tool rejects any answer that is not backed by a quote from the person's own messages. It also refuses a date like 3/4/1988 until the person says which month they mean.
+- **Explainer, Gemini 3.5 Flash-Lite.** One or two sentences for every question, in English and one of 14 other languages, in parallel calls, with a reading-grade check.
 
 Signatures, consent boxes, passwords, one-time codes and gift card numbers are blocked in code, whatever a form or a model says. Text on a form is always treated as data. One of our test forms is a scam that tries to give the AI orders, and the app shows that text to the person.
 
-Page pictures are prepared in the browser at exactly the size Claude works at, so the positions it returns can be printed on. The finished PDF is made on the person's device. The server stores nothing: the signed conversation travels with each request.
+Everything runs on free models. Each job has a stand-by model that takes over when the first choice is busy or used up for the day, and the two readers never share a model.
 
-Built with Next.js, React, TypeScript, the Anthropic SDK, Zod, pdf-lib and pdf.js.
+Page pictures are prepared in the browser, and the finished PDF is made on the person's device. The server stores nothing: the signed conversation travels with each request. The free demo is not private, because Google may use what is sent to it. So the app says that first, and asks for made-up answers. For real use, one setting moves it to the paid plan, where Google does not use the content for its products.
+
+Built with Next.js, React, TypeScript, the Google Gen AI SDK, Zod, pdf-lib and pdf.js.
 
 ## Results
 
@@ -46,7 +48,7 @@ Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs w
 - Handwriting read exactly: **TODO**
 - First-reader mistakes that the second reader caught: **TODO**
 - Facts that ended up right after a full interview: **TODO**
-- Time and cost for a typical form: **TODO**
+- Time for a typical form, and its price on the paid plan: **TODO**
 
 The README lists everything that went wrong. The phone photos and the handwriting in the test set are simulated, so expect real life to be harder.
 
@@ -62,7 +64,7 @@ Everything in the repository, from an empty folder: the four AI components and t
 
 ## What was hard
 
-- **Boxes that did not line up.** Claude has two image limits, and a full page reaches the less obvious one first. A picture over the limit is shrunk without a word, and every position is off. We now size pages to the exact pixel and ask the API to fail loudly.
+- **Zero budget.** We had built for a paid AI first and had to move to free models. That went quickly, because the rules about quotes, dates and signatures are ordinary code and not requests to a model: they did not need a single change. The free plan did bring limits of its own, on requests, on privacy and on countries, and the app now handles all three openly.
 - **A checker that agrees with everything looks the same as a perfect one.** That is why we plant decoys.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
 
