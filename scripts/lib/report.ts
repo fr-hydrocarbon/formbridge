@@ -144,6 +144,7 @@ export function writeReport(result: EvalResult): string {
         ...(newcomers.length ? [["Of these, with people the agent was never tuned on", factsRight(newcomers)]] : []),
       ],
     ),
+    "The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.",
   );
 
   if (forms.length) {
