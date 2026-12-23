@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ServiceStatus } from "@/app/api/status/route";
 import { explain } from "@/lib/client/api";
 import type { PageDraft } from "@/lib/client/pages";
 import { readForm, type PageProgress } from "@/lib/client/reader";
-import type { UsageRecord } from "@/lib/claude/models";
+import type { UsageRecord } from "@/lib/ai/models";
 import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
@@ -33,7 +34,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
   const [answers, setAnswers] = useState<Answers>({});
   const [usage, setUsage] = useState<UsageRecord[]>([]);
-  const [service, setService] = useState({ live: true, scripted: false });
+  const [service, setService] = useState<ServiceStatus>({ problem: null, free: true, scripted: false });
   const work = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       <Banner language={language} />
       {service.scripted && (
         <p className="test-mode" lang="en" dir="ltr">
-          Test mode: scripted answers, not from Claude
+          Test mode: scripted answers, not from an AI
         </p>
       )}
 
@@ -168,7 +169,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           {...common}
           pages={pages}
           samples={samples}
-          isLive={service.live}
+          problem={service.problem}
+          isFree={service.free}
           onPages={setPages}
           onRead={() => void read(pages)}
         />
@@ -207,6 +209,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           pages={pages}
           answers={answers}
           explanations={explanations}
+          isFree={service.free}
           talk={talk}
           onFinish={() => goTo("finish")}
         />
@@ -219,6 +222,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           answers={answers}
           explanations={explanations}
           usage={usage}
+          isFree={service.free}
           onEdit={talk.edit}
           onBack={() => {
             goTo("interview");

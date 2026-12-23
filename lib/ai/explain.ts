@@ -3,12 +3,13 @@ import { ExplanationBatchSchema, type Explanation, type ExplanationBatch, type F
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
 import { averageGrade } from "@/lib/text/readability";
-import { HELPER_MODEL, type UsageRecord } from "./models";
+import type { UsageRecord } from "./models";
 import { EXPLAIN_SYSTEM } from "./prompts";
 import { runStructured } from "./run";
 
-const FIELDS_PER_CALL = 6;
-const CALLS_AT_ONCE = 5;
+/** Google counts requests, not words, so the groups are not too small. */
+const FIELDS_PER_CALL = 12;
+const CALLS_AT_ONCE = 3;
 /** The target is grade 6. Above this average the model is asked once to simplify. */
 const GRADE_LIMIT = 8;
 
@@ -61,20 +62,20 @@ async function explainGroup(group: readonly FormField[], language: LanguageCode,
       agrees_to_something: f.consent,
     })),
   });
-  const key = cacheKey("explain", HELPER_MODEL, [request]);
+  const key = cacheKey("explain", [request]);
   const cached = await readCache<Stored>(key);
   if (cached) return { ...cached, usage: cached.usage.map((u) => ({ ...u, fromCache: true })) };
 
   const ids = group.map((f) => f.id);
   const { value, usage } = await runStructured({
+    role: "helper",
     component: "explain",
-    model: HELPER_MODEL,
     system: EXPLAIN_SYSTEM,
     content: [{ type: "text", text: request }],
     schema: ExplanationBatchSchema,
     check: (batch) => explanationProblems(batch, ids),
-    effort: "low",
-    maxTokens: 8_000,
+    thinking: "low",
+    maxTokens: 16_000,
     signal,
   });
   await writeCache(key, { value, usage });

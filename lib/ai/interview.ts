@@ -1,43 +1,40 @@
 import "server-only";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { Interactions } from "@google/genai";
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { InterviewReplySchema, type Answer, type FormDoc, type InterviewReply } from "@/lib/form/schema";
 import { describeField, editField, openFields, seedAnswers, setField, validateForm } from "@/lib/form/state";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
-import { countModelCall } from "@/lib/server/limits";
 import type { InterviewSession } from "@/lib/server/session";
-import { getClient, toAppError } from "./client";
-import { HELPER_MODEL, type UsageRecord } from "./models";
+import type { UsageRecord } from "./models";
 import { INTERVIEW_SYSTEM } from "./prompts";
-import { FALLBACK, logUsage, parseAnswer, schemaFormat, usageFrom } from "./run";
+import { ask, parseAnswer, says } from "./run";
 
 /** Component C. The agent talks; these four tools are the only way it can touch the form. */
-const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
+const TOOLS: Interactions.Tool[] = [
   {
+    type: "function",
     name: "listMissing",
     description:
       "Lists the fields that are still open, in the order they appear on the form. Call it at the start, and again whenever you are not sure what is left.",
-    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
-    strict: true,
   },
   {
+    type: "function",
     name: "getField",
     description:
       "Returns everything known about one field: printed label, options, printed help and current value. Call it before you explain a field or ask about one you have not seen in full.",
-    input_schema: {
+    parameters: {
       type: "object",
       properties: { field_id: { type: "string", description: "The id of the field" } },
       required: ["field_id"],
-      additionalProperties: false,
     },
-    strict: true,
   },
   {
+    type: "function",
     name: "setField",
     description:
       "Records one answer. This is the only way to put anything on the form. Call it once for each field the person's words answer. The app rejects an answer whose user_quote is not something the person wrote, a value that does not fit the field, and any signature or agreement. The result lists the next open fields.",
-    input_schema: {
+    parameters: {
       type: "object",
       properties: {
         field_id: { type: "string", description: "The id of the field" },
@@ -58,16 +55,13 @@ const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
         },
       },
       required: ["field_id", "action", "value", "user_quote"],
-      additionalProperties: false,
     },
-    strict: true,
   },
   {
+    type: "function",
     name: "validateForm",
     description:
       "Checks the whole form for contradictions, impossible dates and required fields that are still open. Call it when nothing is left to ask, before you finish.",
-    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
-    strict: true,
   },
 ];
 
@@ -123,40 +117,44 @@ export async function interviewTurn(
   const session: InterviewSession = {
     ...before,
     personMessages: input.says === null ? before.personMessages : [...before.personMessages, input.says],
-    // Earlier entries are never edited: the API checks that the model's thinking still
-    // belongs to exactly this conversation.
-    transcript: [...before.transcript, { role: "user", content: turnText(before, input) }],
+    // Earlier steps are never edited: a model's thoughts have to go back exactly as they came.
+    transcript: [...before.transcript, says(turnText(before, input))],
   };
   const usage: UsageRecord[] = [];
   let discarded = 0;
   let nudged = 0;
 
   for (let step = 0; step < MAX_STEPS; step++) {
-    const message = await callAgent(session, signal, usage);
+    const answer = await ask({
+      role: "helper",
+      component: "interview",
+      system: INTERVIEW_SYSTEM,
+      input: session.transcript,
+      tools: TOOLS,
+      schema: InterviewReplySchema,
+      thinking: "low",
+      maxTokens: 8_000,
+      signal,
+    });
+    usage.push(answer.usage);
 
-    if (message.stop_reason === "refusal") throw new AppError("declined");
-
-    if (message.stop_reason === "tool_use") {
-      session.transcript.push({ role: "assistant", content: message.content });
-      const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
-      for (const block of message.content) {
-        if (block.type === "tool_use") results.push(runTool(session, block, onEvent));
-      }
-      session.transcript.push({ role: "user", content: results });
-      continue;
-    }
-
-    if (message.stop_reason !== "end_turn") {
-      // Cut off or off-schema: throw the answer away and ask again, once.
+    if (answer.cutOff) {
+      // Throw the half answer away and ask again, once.
       if (discarded++ > 0) throw new AppError("malformed_output");
       continue;
     }
 
-    session.transcript.push({ role: "assistant", content: message.content });
-    const parsed = parseAnswer(message, InterviewReplySchema);
+    session.transcript.push(...answer.steps);
+    const calls = answer.steps.filter((s) => s.type === "function_call");
+    if (calls.length) {
+      for (const call of calls) session.transcript.push(runTool(session, call, onEvent));
+      continue;
+    }
+
+    const parsed = parseAnswer(answer.text, InterviewReplySchema);
     const nudge = parsed.ok ? unfinished(session, parsed.value) : { app_event: "invalid_reply", problems: parsed.problems };
     if (nudge && nudged++ === 0) {
-      session.transcript.push({ role: "user", content: JSON.stringify(nudge) });
+      session.transcript.push(says(JSON.stringify(nudge)));
       continue;
     }
     if (!parsed.ok) throw new AppError("malformed_output");
@@ -175,32 +173,6 @@ function turnText(session: InterviewSession, input: TurnInput): string {
   if (lines.length === 0) lines.push({ app_event: "continue" });
   // JSON keeps the person's words visibly apart from the app's own events.
   return lines.map((line) => JSON.stringify(line)).join("\n");
-}
-
-async function callAgent(session: InterviewSession, signal: AbortSignal, usage: UsageRecord[]) {
-  countModelCall();
-  const started = Date.now();
-  try {
-    const message = await getClient().beta.messages.create(
-      {
-        ...FALLBACK,
-        model: HELPER_MODEL,
-        max_tokens: 6_000,
-        system: [{ type: "text", text: INTERVIEW_SYSTEM, cache_control: { type: "ephemeral" } }],
-        tools: TOOLS,
-        messages: session.transcript,
-        output_config: { effort: "low", format: schemaFormat(InterviewReplySchema) },
-        cache_control: { type: "ephemeral" },
-      },
-      { signal },
-    );
-    const records = usageFrom("interview", message, Date.now() - started);
-    logUsage(records);
-    usage.push(...records);
-    return message;
-  } catch (error) {
-    throw toAppError(error);
-  }
 }
 
 /** The app decides when the form is done, not the model. */
@@ -228,13 +200,14 @@ function tidyReply(session: InterviewSession, reply: InterviewReply): InterviewR
 
 function runTool(
   session: InterviewSession,
-  call: Anthropic.Beta.Messages.BetaToolUseBlock,
+  call: Interactions.FunctionCallStep,
   onEvent: (event: InterviewEvent) => void,
-): Anthropic.Beta.Messages.BetaToolResultBlockParam {
-  const answer = (value: object, isError = false): Anthropic.Beta.Messages.BetaToolResultBlockParam => ({
-    type: "tool_result",
-    tool_use_id: call.id,
-    content: JSON.stringify(value),
+): Interactions.FunctionResultStep {
+  const answer = (value: object, isError = false): Interactions.FunctionResultStep => ({
+    type: "function_result",
+    call_id: call.id,
+    name: call.name,
+    result: [{ type: "text", text: JSON.stringify(value) }],
     ...(isError ? { is_error: true } : {}),
   });
 
@@ -250,14 +223,14 @@ function runTool(
       });
     }
     case "getField": {
-      const input = FieldIdInput.safeParse(call.input);
+      const input = FieldIdInput.safeParse(call.arguments);
       const field = input.success ? session.form.fields.find((f) => f.id === input.data.field_id) : undefined;
       return field
         ? answer(describeField(field, session.answers))
         : answer({ problem: "There is no field with that id. Call listMissing to see the ids." }, true);
     }
     case "setField": {
-      const input = SetFieldInputSchema.safeParse(call.input);
+      const input = SetFieldInputSchema.safeParse(call.arguments);
       if (!input.success) return answer({ problem: "The input does not match the tool's schema." }, true);
       const result = setField(session.form, session.answers, session.personMessages, input.data);
       if (!result.ok) {

@@ -19,7 +19,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:bundle
-      # Whole journeys in Chrome. A script plays Claude, so this needs no key and costs nothing.
+      # Whole journeys in Chrome. A script plays the AI, so this needs no key.
       - run: npm run e2e
       - uses: actions/upload-artifact@v4
         if: always()

@@ -20,6 +20,7 @@ export function Interview({
   pages,
   answers,
   explanations,
+  isFree,
   talk,
   onFinish,
 }: ScreenProps & {
@@ -27,6 +28,7 @@ export function Interview({
   pages: PageDraft[];
   answers: Answers;
   explanations: Record<string, Explanation>;
+  isFree: boolean;
   talk: ReturnType<typeof useInterview>;
   onFinish: () => void;
 }) {
@@ -179,6 +181,7 @@ export function Interview({
                   <SendIcon />
                 </button>
               </form>
+              {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
               <div className="row">
                 <button type="button" className="button button--small" onClick={() => send(t("dontKnow"))}>
                   {t("dontKnow")}

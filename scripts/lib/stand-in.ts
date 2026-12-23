@@ -1,17 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/claude/prompts";
-import { toPixelBox } from "@/lib/form/merge";
-import type { ExtractedField, FieldCheck, InterviewReply, PageExtraction, PageVerification } from "@/lib/form/schema";
-import { probeImage } from "@/lib/image/probe";
-import { json, type FakeBlock, type FakeReply, type FakeRequest } from "../../tests/helpers/fake-claude";
+import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
+import type { Box, ExtractedField, FieldCheck, InterviewReply, ModelBox, PageExtraction, PageVerification } from "@/lib/form/schema";
+import { json, wordsOf, type FakeReply, type FakeRequest, type FakeStep, type SentStep } from "../../tests/helpers/fake-gemini";
 import type { TruthField } from "../samples/paper";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, type Label } from "./labels";
 import { PEOPLE } from "./people";
 
 /**
- * Plays the part of Claude so the whole app can run in a browser with no key and no cost.
+* Plays the part of the AI so the whole app can run in a browser with no key and no cost.
  *
  * It is a script, not a model. It knows the sample forms by heart from samples/labels.json
  * and makes a few planned mistakes, so that every screen has something to show. Nothing it
@@ -75,25 +73,22 @@ export async function createStandIn(options: { paceMs?: number } = {}) {
     if (component === "interview") return { ...interviewReply(request), delayMs: paceMs };
     if (component === "explain") return { ...json(explainReply(request)), delayMs: paceMs * 2 };
 
-    const { picture, size, text } = await look(request);
-    if (component === "extract") return { ...json(extractReply(picture, size)), delayMs: paceMs, paceMs: paceMs / 8 };
-    return { ...json(verifyReply(picture, text)), delayMs: paceMs * 4 };
+    const picture = await look(request);
+    if (component === "extract") return { ...json(extractReply(picture)), delayMs: paceMs, paceMs: paceMs / 8 };
+    return { ...json(verifyReply(picture, wordsOf(request.input[0]))), delayMs: paceMs * 4 };
   }
 
-  async function look(request: FakeRequest) {
-    const content = request.messages[0]!.content as { type: string; text?: string; source?: { data: string } }[];
-    const bytes = Buffer.from(content.find((b) => b.type === "image")!.source!.data, "base64");
-    const probe = probeImage(new Uint8Array(bytes))!;
-    const print = await fingerprint(bytes);
-    const picture = [...known].sort((a, b) => distance(a.print, print) - distance(b.print, print))[0]!;
-    return { picture, size: probe, text: content.find((b) => b.type === "text")!.text! };
+  async function look(request: FakeRequest): Promise<KnownPicture> {
+    const image = request.input[0]!.content!.find((c) => c.type === "image")!;
+    const print = await fingerprint(Buffer.from(image.data!, "base64"));
+    return [...known].sort((a, b) => distance(a.print, print) - distance(b.print, print))[0]!;
   }
 
   return { respond, settings, force: (component: string, reply: FakeReply) => forced.push({ component, reply }) };
 }
 
 function componentOf(request: FakeRequest): "extract" | "verify" | "explain" | "interview" {
-  const system = Array.isArray(request.system) ? (request.system[0] as { text: string }).text : request.system;
+  const system = request.system_instruction;
   if (system === EXTRACT_SYSTEM) return "extract";
   if (system === VERIFY_SYSTEM) return "verify";
   if (system === EXPLAIN_SYSTEM) return "explain";
@@ -105,7 +100,11 @@ function componentOf(request: FakeRequest): "extract" | "verify" | "explain" | "
 // First and second reader
 // ---------------------------------------------------------------------------
 
-function extractReply(picture: KnownPicture, size: { width: number; height: number }): PageExtraction {
+/** Fractions of the page as Gemini would write them. */
+const toModelBox = (box: Box | null | undefined): ModelBox | null =>
+  box ? [box.y1, box.x1, box.y2, box.x2].map((n) => Math.round(n * 1000)) : null;
+
+function extractReply(picture: KnownPicture): PageExtraction {
   const empty: PageExtraction = {
     page_kind: "form",
     problem: null,
@@ -137,12 +136,12 @@ function extractReply(picture: KnownPicture, size: { width: number; height: numb
           required: f.required,
           consent: f.consent,
           filled_by: f.filled_by,
-          options: f.options.map((option, i) => ({ label: option, box: toPixelBox(f.option_boxes[i] ?? null, size) })),
+          options: f.options.map((option, i) => ({ label: option, box_2d: toModelBox(f.option_boxes[i]) })),
           help_text: null,
           date_format: pattern ? pattern.toUpperCase().replace(/A/g, "Y") : null,
           cells: f.cells,
           existing_value: MISREAD[key] ?? f.value,
-          box: toPixelBox(f.box, size),
+          box_2d: toModelBox(f.box),
           confidence: UNCLEAR.has(key) ? "low" : DOUBTFUL.has(key) ? "medium" : "high",
         };
       }),
@@ -178,7 +177,7 @@ function verifyReply(picture: KnownPicture, text: string): PageVerification {
   const missed = fields.filter((f) => !listed.has(f.id));
   return {
     checks,
-    missed_fields: missed.map((f) => ({ label: f.label, type: f.type, where: "Next to the street address.", box: null })),
+    missed_fields: missed.map((f) => ({ label: f.label, type: f.type, where: "Next to the street address.", box_2d: null })),
   };
 }
 
@@ -206,8 +205,7 @@ const EXPLAINED: Record<string, [english: string, spanish: string]> = {
 };
 
 function explainReply(request: FakeRequest) {
-  const content = request.messages[0]!.content as { text: string }[];
-  const { fields, language } = JSON.parse(content[0]!.text) as { fields: { id: string; label: string }[]; language: string };
+  const { fields, language } = JSON.parse(wordsOf(request.input[0])) as { fields: { id: string; label: string }[]; language: string };
   const generic = language.includes("Arabic")
     ? (label: string) => `هذا السؤال عن «${label}». (نص تجريبي.)`
     : (label: string) => `Aquí se pide «${label}». (Texto de prueba.)`;
@@ -256,26 +254,26 @@ const WHICH_MONTH: InterviewReply = {
 };
 
 type OpenField = { id: string; label: string; options?: string[] };
-type ToolResult = { is_error?: boolean; content: string };
-type Block = { type: string; id?: string; tool_use_id?: string; text?: string; name?: string; input?: Record<string, string> } & Partial<ToolResult>;
+const outcomeOf = (step: SentStep) => JSON.parse(step.result![0]!.text) as { reason?: string; open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
 
 /** Has no memory of its own. Like the real agent, it works everything out from the transcript. */
 function interviewReply(request: FakeRequest): FakeReply {
-  const last = request.messages.at(-1)!;
-  if (typeof last.content === "string") return afterText(request, last.content);
+  const steps = request.input;
+  const last = steps.at(-1)!;
+  if (last.type === "user_input") return afterText(request, wordsOf(last));
 
-  const results = (last.content as Block[]).filter((b) => b.type === "tool_result");
+  const results = steps.slice(steps.findLastIndex((s) => s.type !== "function_result") + 1);
   const rejected = results.find((r) => r.is_error);
   if (rejected) {
-    const { reason } = JSON.parse(rejected.content!) as { reason?: string };
+    const { reason } = outcomeOf(rejected);
     if (reason === "ambiguous_date") return say(WHICH_MONTH);
     if (reason === "bad_value") {
       // "The same number as above": the question does not need an answer of its own.
-      const call = (request.messages.at(-2)!.content as Block[]).find((b) => b.id === rejected.tool_use_id)!;
-      return callTools([{ name: "setField", input: { ...call.input, action: "not_applicable", value: "" } }]);
+      const call = steps.find((s) => s.type === "function_call" && s.id === rejected.call_id)!;
+      return callTools([{ name: "setField", input: { ...call.arguments, action: "not_applicable", value: "" } }]);
     }
   }
-  const outcome = JSON.parse(results.at(-1)!.content!) as { open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
+  const outcome = outcomeOf(results.at(-1)!);
   const next = (outcome.next_open ?? outcome.open_fields)?.[0];
   const language = languageOf(request);
   if (next) return say(questionAbout(next, language));
@@ -292,7 +290,7 @@ type Spoken = keyof typeof GENERIC;
 
 /** The first message of the conversation says which language to use. */
 function languageOf(request: FakeRequest): Spoken {
-  const first = String(request.messages[0]!.content);
+  const first = wordsOf(request.input[0]);
   return first.includes("Arabic") ? "ar" : first.includes("Spanish") ? "es" : "en";
 }
 
@@ -333,19 +331,15 @@ function afterText(request: FakeRequest, content: string): FakeReply {
 }
 
 /** The apartment field was missed by the first reader, so its id depends on whether a person added it. */
-const aptId = (request: FakeRequest) => /p1_added_apt_?/.exec(JSON.stringify(request.messages))?.[0] ?? "p1_apt";
+const aptId = (request: FakeRequest) => /p1_added_apt_?/.exec(JSON.stringify(request.input))?.[0] ?? "p1_apt";
 const knowsField = (request: FakeRequest, id: string) => {
-  const seen = JSON.stringify(request.messages);
+  const seen = JSON.stringify(request.input);
   return seen.includes(id) || seen.includes("p1_added_apt");
 };
 
 function lastQuestion(request: FakeRequest): string | null {
-  for (const message of [...request.messages].reverse()) {
-    if (message.role !== "assistant" || typeof message.content === "string") continue;
-    const text = (message.content as Block[]).find((b) => b.type === "text")?.text;
-    if (text) return (JSON.parse(text) as InterviewReply).field_id;
-  }
-  return null;
+  const said = wordsOf(request.input.findLast((s) => s.type === "model_output"));
+  return said ? (JSON.parse(said) as InterviewReply).field_id : null;
 }
 
 function questionAbout(field: OpenField, language: Spoken): InterviewReply {
@@ -360,6 +354,6 @@ function questionAbout(field: OpenField, language: Spoken): InterviewReply {
 
 let toolCalls = 0;
 const callTools = (calls: { name: string; input: Record<string, string> }[]): FakeReply => ({
-  content: calls.map((c): FakeBlock => ({ type: "tool_use", id: `toolu_standin_${++toolCalls}`, ...c })),
+  steps: calls.map(({ name, input }): FakeStep => ({ type: "function_call", id: `call_standin_${++toolCalls}`, name, arguments: input })),
 });
 const say = (reply: InterviewReply): FakeReply => json(reply);

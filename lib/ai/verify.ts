@@ -4,8 +4,8 @@ import { mixIn, pickDecoys } from "@/lib/form/decoys";
 import { toPageCheck, verificationProblems, type PageCheck } from "@/lib/form/merge";
 import { PageVerificationSchema, type FormField, type PageVerification } from "@/lib/form/schema";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
-import { imageBlock, imageNote, type PageImage } from "./extract";
-import { READER_MODEL, type UsageRecord } from "./models";
+import { imageNote, imagePart, type PageImage } from "./extract";
+import type { UsageRecord } from "./models";
 import { VERIFY_SYSTEM } from "./prompts";
 import { runStructured } from "./run";
 
@@ -25,8 +25,9 @@ type Stored = { value: PageVerification; usage: UsageRecord[]; retriedBecause: s
 export type VerifyResult = { check: PageCheck; usage: UsageRecord[]; retriedBecause: string | null };
 
 /**
- * Component B. A separate call that has not seen how the first reader worked. It gets the
- * page and the list, without boxes or confidence, because those would hint at the answers.
+ * Component B. A separate call to a different model that has not seen how the first reader
+ * worked. It gets the page and the list, without boxes or confidence, because those would
+ * hint at the answers.
  */
 export async function verifyPage(
   image: PageImage,
@@ -39,28 +40,28 @@ export async function verifyPage(
   const decoys = pickDecoys(seed, language, fields, `p${image.page}_`);
   const list = buildList(seed, fields, decoys);
 
-  const key = cacheKey("verify", READER_MODEL, [image.bytes, JSON.stringify(list)]);
+  const key = cacheKey("verify", [image.bytes, JSON.stringify(list)]);
   const cached = await readCache<Stored>(key);
   const result: Stored = cached
     ? { ...cached, usage: cached.usage.map((u) => ({ ...u, fromCache: true })) }
     : await runStructured({
+        role: "second_reader",
         component: "verify",
-        model: READER_MODEL,
         system: VERIFY_SYSTEM,
         content: [
-          imageBlock(image),
+          imagePart(image),
           { type: "text", text: `${imageNote(image)} Check this list against it:\n${JSON.stringify({ fields: list })}` },
         ],
         schema: PageVerificationSchema,
         check: (value) => verificationProblems(value, list.map((f) => f.id)),
-        effort: "medium",
-        maxTokens: 24_000,
+        thinking: "medium",
+        maxTokens: 32_000,
         signal,
       });
   if (!cached) await writeCache(key, result);
 
   return {
-    check: toPageCheck(result.value, fields, decoys, image.page, image.probe),
+    check: toPageCheck(result.value, fields, decoys, image.page),
     usage: result.usage,
     retriedBecause: result.retriedBecause,
   };

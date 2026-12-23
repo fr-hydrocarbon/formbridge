@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { MAX_PAGES, pagesFromFile, pagesFromSample, turnPage, type PageDraft } from "@/lib/client/pages";
 import { asAppError } from "@/lib/client/reader";
-import { AppError } from "@/lib/errors";
+import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Sample } from "@/lib/samples";
 import { ErrorNote, type ScreenProps } from "./common";
 import { CameraIcon, FileIcon, TrashIcon, TurnIcon } from "./icons";
@@ -22,14 +22,17 @@ export function AddForm({
   language,
   pages,
   samples,
-  isLive,
+  problem,
+  isFree,
   onPages,
   onRead,
 }: ScreenProps & {
   pages: PageDraft[];
   samples: readonly Sample[];
-  /** false when the server has no key, so people hear it before they take a photo. */
-  isLive: boolean;
+  /** Why live reading will not work, so that people hear it before they take a photo. */
+  problem: ErrorCode | null;
+  /** The free AI service must not get real personal details. */
+  isFree: boolean;
   onPages: (change: (pages: PageDraft[]) => PageDraft[]) => void;
   onRead: () => void;
 }) {
@@ -37,6 +40,8 @@ export function AddForm({
   const files = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
+  const [promised, setPromised] = useState(false);
+  const needsPromise = isFree && pages.some((page) => !page.sample);
 
   const work = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -68,7 +73,7 @@ export function AddForm({
       const drafts = images.length
         ? pagesFromSample(sample.file, original!, images)
         : await pagesFromFile(new File([original as BlobPart], sample.file), MAX_PAGES);
-      onPages(() => drafts);
+      onPages(() => drafts.map((draft) => ({ ...draft, sample: true })));
     });
 
   const turn = (page: PageDraft) =>
@@ -86,7 +91,7 @@ export function AddForm({
     <main className="screen add">
       <h1>{t("addTitle")}</h1>
       <p className="lead">{t("addHelp")}</p>
-      {!isLive && <ErrorNote error={new AppError("no_api_key")} language={language} />}
+      {problem && <ErrorNote error={new AppError(problem)} language={language} />}
 
       {inputs.map(({ ref, capture, multiple }, i) => (
         <input
@@ -151,10 +156,23 @@ export function AddForm({
               </li>
             ))}
           </ul>
-          <button type="button" className="button button--main button--wide" disabled={busy} onClick={onRead}>
+          <p className="what-is-sent">
+            {t("whatIsSent")} {isFree && <strong>{t("freeNotice")}</strong>}
+          </p>
+          {needsPromise && (
+            <label className="promise">
+              <input type="checkbox" checked={promised} onChange={(event) => setPromised(event.target.checked)} />
+              {t("freePromise")}
+            </label>
+          )}
+          <button
+            type="button"
+            className="button button--main button--wide"
+            disabled={busy || (needsPromise && !promised)}
+            onClick={onRead}
+          >
             {t("readMyForm")}
           </button>
-          <p className="small-print">{t("whatIsSent")}</p>
         </section>
       )}
 

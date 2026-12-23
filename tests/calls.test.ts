@@ -1,15 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { extractPage, type PageImage } from "@/lib/claude/extract";
-import { explainFields } from "@/lib/claude/explain";
-import { costOf } from "@/lib/claude/models";
-import { verifyPage } from "@/lib/claude/verify";
+import { extractPage, type PageImage } from "@/lib/ai/extract";
+import { explainFields } from "@/lib/ai/explain";
+import { MODELS, PAID_PRICES, paidPriceOf } from "@/lib/ai/models";
+import { toModelSchema } from "@/lib/ai/run";
+import { verifyPage } from "@/lib/ai/verify";
 import { AppError } from "@/lib/errors";
-import type { Explanation } from "@/lib/form/schema";
-import { resetLimits } from "@/lib/server/limits";
-import { json, startFakeClaude, type FakeRequest } from "./helpers/fake-claude";
+import { ExplanationBatchSchema, InterviewReplySchema, PageExtractionSchema, PageVerificationSchema, type Explanation } from "@/lib/form/schema";
+import { forVisitor, resetLimits } from "@/lib/server/limits";
+import { json, startFakeGemini, text, wordsOf, type FakeReply, type FakeRequest } from "./helpers/fake-gemini";
 import { extracted, field, page } from "./helpers/forms";
 
-let fake: Awaited<ReturnType<typeof startFakeClaude>>;
+let fake: Awaited<ReturnType<typeof startFakeGemini>>;
 const signal = () => AbortSignal.timeout(5_000);
 const image: PageImage = {
   bytes: new Uint8Array([1, 2, 3]),
@@ -19,12 +20,15 @@ const image: PageImage = {
 };
 
 beforeAll(async () => {
-  fake = await startFakeClaude(() => json({}));
-  vi.stubEnv("ANTHROPIC_BASE_URL", fake.url);
-  vi.stubEnv("ANTHROPIC_API_KEY", "test-key-not-real");
+  fake = await startFakeGemini(() => json({}));
+  vi.stubEnv("GEMINI_BASE_URL", fake.url);
+  vi.stubEnv("GEMINI_API_KEY", "test-key-not-real");
 });
 afterAll(() => fake.close());
-beforeEach(() => resetLimits());
+beforeEach(() => {
+  resetLimits();
+  vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "1"); // Say "busy" at once. Waiting has a test of its own.
+});
 
 const failure = async (work: Promise<unknown>): Promise<AppError> => {
   const error = await work.then(
@@ -34,12 +38,13 @@ const failure = async (work: Promise<unknown>): Promise<AppError> => {
   expect(error).toBeInstanceOf(AppError);
   return error as AppError;
 };
-const lastUserText = (request: FakeRequest) => JSON.stringify(request.messages.at(-1)!.content);
+const error = (status: number, code: string, message?: string): FakeReply => ({ error: { status, code, message } });
+const asked = (request: FakeRequest) => wordsOf(request.input.at(-1));
+const modelsAsked = () => fake.requests.map((r) => r.model);
+const good = page([extracted({ id: "name", label: "Full name" })]);
 
 describe("extraction call", () => {
-  const good = page([extracted({ id: "name", label: "Full name" })]);
-
-  it("sends the page image to Opus and returns its fields", async () => {
+  it("sends the page picture to the first reader and returns its fields", async () => {
     fake.respondWith(() => json(good));
     const progress: number[] = [];
     const result = await extractPage(image, signal(), (n) => progress.push(n));
@@ -47,22 +52,14 @@ describe("extraction call", () => {
     expect(progress).toEqual([1]);
 
     const [request] = fake.requests;
-    expect(request!.model).toBe("claude-opus-5-6");
-    expect(request!.messages[0]!.content).toMatchObject([
-      { type: "image", source: { media_type: "image/png" }, transformations: { oversized_image: "error" } },
+    expect(request!.model).toBe(MODELS.first_reader[0]);
+    expect(request!.input[0]!.content).toMatchObject([
+      { type: "image", mime_type: "image/png", data: "AQID", resolution: "ultra_high" },
       { type: "text" },
     ]);
-    expect(request!.output_config!.format!.type).toBe("json_schema");
-    // These settings return a 400 on this model.
-    for (const removed of ["temperature", "top_p", "top_k", "tool_choice"]) expect(request).not.toHaveProperty(removed);
-  });
-
-  it("sends a schema that structured outputs accept", async () => {
-    fake.respondWith(() => json(good));
-    await extractPage(image, signal());
-    const schema = JSON.stringify(fake.requests[0]!.output_config!.format!.schema);
-    expect(schema).not.toMatch(/"(nullable|minimum|maximum|minLength|maxLength|oneOf|not)":/);
-    expect(schema).not.toMatch(/"additionalProperties":(true|\{)/);
+    expect(request!.response_format.mime_type).toBe("application/json");
+    // Without this, Google keeps a copy of the conversation for later turns.
+    expect(request!.store).toBe(false);
   });
 
   it("retries once, telling the model what was wrong", async () => {
@@ -70,11 +67,12 @@ describe("extraction call", () => {
     const result = await extractPage(image, signal());
     expect(result).toMatchObject({ kind: "read", retriedBecause: expect.stringContaining("fields.0.label") });
     expect(fake.requests).toHaveLength(2);
-    expect(lastUserText(fake.requests[1]!)).toContain("fields.0.label");
+    expect(asked(fake.requests[1]!)).toContain("fields.0.label");
+    expect(fake.requests[1]!.input[0]!.content![0]!.type).toBe("image");
   });
 
   it("retries on broken JSON and on rules the schema cannot express", async () => {
-    fake.respondWith((_request, n) => (n === 1 ? { content: [{ type: "text", text: '{"page_kind": "for' }] } : json(good)));
+    fake.respondWith((_request, n) => (n === 1 ? text('{"page_kind": "for') : json(good)));
     expect(await extractPage(image, signal())).toMatchObject({ retriedBecause: expect.stringContaining("not valid JSON") });
 
     const twice = page([extracted({ id: "a" }), extracted({ id: "a" })]);
@@ -83,21 +81,17 @@ describe("extraction call", () => {
   });
 
   it("gives up after the second bad answer instead of looping", async () => {
-    fake.respondWith(() => ({ content: [{ type: "text", text: "Sorry, here is your JSON:" }] }));
+    fake.respondWith(() => text("Sorry, here is your JSON:"));
     expect((await failure(extractPage(image, signal()))).code).toBe("malformed_output");
     expect(fake.requests).toHaveLength(2);
   });
 
   it("throws away an answer that was cut off, and asks again with more room", async () => {
-    fake.respondWith((_request, n) => (n === 1 ? { ...json(good), stop_reason: "max_tokens" } : json(good)));
+    fake.respondWith((_request, n) => (n === 1 ? { ...json(good), status: "incomplete" } : json(good)));
     expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
-    expect(fake.requests[1]!.max_tokens).toBe(fake.requests[0]!.max_tokens * 2);
-    expect(fake.requests[1]!.messages).toHaveLength(1);
-  });
-
-  it("handles schema_enforcement_failed the same way", async () => {
-    fake.respondWith((_request, n) => (n === 1 ? { content: [], stop_reason: "schema_enforcement_failed" } : json(good)));
-    expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
+    const [first, second] = fake.requests.map((r) => r.generation_config.max_output_tokens);
+    expect(second).toBeGreaterThan(first!);
+    expect(second).toBeLessThanOrEqual(65_536);
   });
 
   it("gives each kind of bad image its own message", async () => {
@@ -119,41 +113,111 @@ describe("extraction call", () => {
     }
   });
 
-  it("maps API failures to messages a person can act on", async () => {
+  it("measures the call, and what it would have cost on the paid plan", async () => {
+    fake.respondWith(() => ({ ...json(good), usage: { total_input_tokens: 7000, total_cached_tokens: 1000, total_output_tokens: 2000, total_thought_tokens: 1000 } }));
+    const { usage } = await extractPage(image, signal());
+    expect(usage).toHaveLength(1);
+    expect(usage[0]).toMatchObject({ component: "extract", model: "gemini-helium", outputTokens: 3000, fromCache: false });
+    expect(usage[0]!.paidPriceUsd).toBeCloseTo((6000 * 1.5 + 1000 * 0.075 + 3000 * 7.5) / 1e6, 10);
+    expect(paidPriceOf("some-future-model", usage[0]!)).toBeNull();
+  });
+});
+
+describe("what goes to the API", () => {
+  it("is a schema without the parts the API ignores or rejects", () => {
+    for (const schema of [PageExtractionSchema, PageVerificationSchema, InterviewReplySchema, ExplanationBatchSchema]) {
+      const sent = JSON.stringify(toModelSchema(schema));
+      expect(sent).not.toMatch(/"(\$schema|anyOf|oneOf|allOf|minimum|maximum|minItems|maxItems|minLength|maxLength|additionalProperties)":/);
+    }
+    const { properties } = toModelSchema(PageExtractionSchema) as { properties: Record<string, { type?: unknown; items?: { properties: Record<string, object> } }> };
+    expect(properties.problem!.type).toEqual(["string", "null"]);
+    const { box_2d: box, type } = properties.fields!.items!.properties;
+    expect(box).toMatchObject({ type: ["array", "null"], items: { type: "integer" }, description: expect.any(String) });
+    expect(type).toMatchObject({ type: "string", enum: expect.arrayContaining(["signature"]) });
+  });
+
+  it("leaves out settings that these models ignore or refuse", async () => {
+    fake.respondWith(() => json(good));
+    await extractPage(image, signal());
+    expect(Object.keys(fake.requests[0]!.generation_config).sort()).toEqual(["max_output_tokens", "thinking_level"]);
+  });
+});
+
+describe("when a model cannot answer", () => {
+  it("maps every kind of failure to a message a person can act on", async () => {
     const cases = [
-      [401, "authentication_error", "no_api_key"],
-      [402, "billing_error", "daily_limit"],
-      [429, "rate_limit_error", "busy"],
-      [529, "overloaded_error", "busy"],
-      [504, "timeout_error", "model_timeout"],
-      [400, "invalid_request_error", "unexpected"],
+      [401, "authentication", "no_api_key"],
+      [403, "permission_denied", "no_api_key"],
+      [402, "payment_required", "daily_limit"],
+      [429, "quota_exceeded", "daily_limit"],
+      [429, "rate_limit_exceeded", "busy"],
+      [503, "service_unavailable", "busy"],
+      [500, "something_new", "busy"],
+      [404, "model_not_found", "busy"],
+      [504, "deadline_exceeded", "model_timeout"],
+      [400, "safety", "declined"],
+      [400, "spii", "declined"],
+      [400, "invalid_request", "unexpected"],
     ] as const;
-    for (const [status, type, code] of cases) {
-      fake.respondWith(() => ({ error: { status, type } }));
-      expect((await failure(extractPage(image, signal()))).code, `${status}`).toBe(code);
+    for (const [status, apiCode, code] of cases) {
+      resetLimits();
+      fake.respondWith(() => error(status, apiCode));
+      expect((await failure(extractPage(image, signal()))).code, `${status} ${apiCode}`).toBe(code);
     }
+    resetLimits();
+    fake.respondWith(() => error(400, "invalid_request", "API key not valid. Please pass a valid API key."));
+    expect((await failure(extractPage(image, signal()))).code).toBe("no_api_key");
   });
 
-  it("recognises a spending limit and an empty balance, which arrive as ordinary bad requests", async () => {
-    const messages = [
-      "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
-      "You have reached your specified workspace API usage limits.",
-      "Your credit balance is too low to access the Anthropic API.",
-    ];
-    for (const message of messages) {
-      fake.respondWith(() => ({ error: { status: 400, type: "invalid_request_error", message } }));
-      expect((await failure(extractPage(image, signal()))).code).toBe("daily_limit");
-    }
-  });
-
-  it("reports a refusal and a timeout", async () => {
-    fake.respondWith(() => ({ content: [], stop_reason: "refusal" }));
+  it("notices a failure in the middle of a streamed answer", async () => {
+    fake.respondWith(() => ({ ...json(good), breaksWith: "safety" }));
     expect((await failure(extractPage(image, signal()))).code).toBe("declined");
+  });
+
+  it("goes to the stand-by when the first choice is used up, and stays there", async () => {
+    const [first, standBy] = MODELS.first_reader;
+    fake.respondWith((request) => (request.model === first ? error(429, "quota_exceeded") : json(good)));
+    const { usage } = await extractPage(image, signal());
+    expect(usage[0]!.model).toBe(standBy);
+    await extractPage(image, signal());
+    expect(modelsAsked()).toEqual([first, standBy, standBy]);
+  });
+
+  it("gives a refused page to the other model once", async () => {
+    fake.respondWith((_request, n) => (n === 1 ? error(400, "prohibited_content") : json(good)));
+    expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
+    expect(modelsAsked()).toEqual([...MODELS.first_reader]);
+  });
+
+  it("does not ask another model when the question itself or the key is wrong", async () => {
+    for (const [status, code] of [[400, "invalid_request"], [401, "authentication"]] as const) {
+      fake.respondWith(() => error(status, code));
+      await failure(extractPage(image, signal()));
+      expect(fake.requests).toHaveLength(1);
+    }
+  });
+
+  it("waits a moment when every model is busy, as long as Google says", async () => {
+    vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "3000");
+    fake.respondWith((_request, n) => (n <= 2 ? error(429, "rate_limit_exceeded", "Please retry in 0.2s.") : json(good)));
+    const from = Date.now();
+    expect(await extractPage(image, signal())).toMatchObject({ kind: "read" });
+    expect(Date.now() - from).toBeGreaterThanOrEqual(190);
+    expect(fake.requests).toHaveLength(3);
+  });
+
+  it("stops waiting when the person leaves", async () => {
+    vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "60000");
+    fake.respondWith(() => error(429, "rate_limit_exceeded"));
+    expect((await failure(extractPage(image, AbortSignal.timeout(200)))).code).toBe("model_timeout");
+  });
+
+  it("reports a model that takes too long", async () => {
     fake.respondWith(() => ({ ...json(good), delayMs: 2_000 }));
     expect((await failure(extractPage(image, AbortSignal.timeout(150)))).code).toBe("model_timeout");
   });
 
-  it("stops at the daily limit without calling the API", async () => {
+  it("can be given a daily limit of its own", async () => {
     vi.stubEnv("MAX_MODEL_CALLS_PER_DAY", "1");
     fake.respondWith(() => json(good));
     await extractPage(image, signal());
@@ -161,14 +225,38 @@ describe("extraction call", () => {
     expect(fake.requests).toHaveLength(1);
     vi.stubEnv("MAX_MODEL_CALLS_PER_DAY", "");
   });
+});
 
-  it("measures what the call cost", async () => {
-    fake.respondWith(() => ({ ...json(good), usage: { input_tokens: 7000, output_tokens: 3000 } }));
-    const { usage } = await extractPage(image, signal());
-    expect(usage).toHaveLength(1);
-    expect(usage[0]).toMatchObject({ component: "extract", model: "claude-opus-5-6", fromCache: false });
-    expect(usage[0]!.costUsd).toBeCloseTo((7000 * 4 + 3000 * 20) / 1e6, 10);
-    expect(costOf("some-future-model", usage[0]!)).toBeNull();
+describe("the terms of the free service", () => {
+  const from = (country: string) =>
+    forVisitor(new Request("http://x.test", { headers: { "x-vercel-ip-country": country } }), () => extractPage(image, signal()));
+
+  it("does not serve countries where Google does not allow it", async () => {
+    fake.respondWith(() => json(good));
+    for (const country of ["DE", "GB", "CH", "NO", "CN"]) expect((await failure(from(country))).code, country).toBe("region");
+    expect(fake.requests).toHaveLength(0);
+    for (const country of ["US", "BD", "TH", "MX"]) expect(await from(country)).toMatchObject({ kind: "read" });
+  });
+
+  it("opens Europe, but not every country, for a paid key", async () => {
+    vi.stubEnv("GEMINI_PAID", "1");
+    fake.respondWith(() => json(good));
+    expect(await from("DE")).toMatchObject({ kind: "read" });
+    expect((await failure(from("CN"))).code).toBe("region");
+    vi.stubEnv("GEMINI_PAID", "");
+  });
+});
+
+describe("the choice of models", () => {
+  it("never lets a model check its own reading", () => {
+    expect(MODELS.first_reader.filter((m) => MODELS.second_reader.includes(m))).toEqual([]);
+  });
+
+  it("has a stand-by for every job and a price for every model", () => {
+    for (const models of Object.values(MODELS)) {
+      expect(models.length).toBeGreaterThan(1);
+      for (const model of models) expect(PAID_PRICES).toHaveProperty([model]);
+    }
   });
 });
 
@@ -176,8 +264,8 @@ describe("verification call", () => {
   const fields = ["Name", "Phone", "Email", "City"].map((label, i) => field({ id: `p1_f${i}`, label, check: null }));
   type List = { fields: { id: string; label: string }[] };
   const listIn = (request: FakeRequest): List => {
-    const text = (request.messages[0]!.content as { text?: string }[]).find((b) => b.text)!.text!;
-    return JSON.parse(text.slice(text.indexOf("\n") + 1)) as List;
+    const words = wordsOf(request.input[0]).split("\n");
+    return JSON.parse(words[1]!) as List;
   };
   const verdicts = (request: FakeRequest, verdictFor: (label: string) => string) =>
     json({
@@ -193,7 +281,7 @@ describe("verification call", () => {
     });
   const real = new Set(fields.map((f) => f.label));
 
-  it("is a separate call that sees neither boxes nor confidence, plus two hidden decoys", async () => {
+  it("goes to a different model that sees neither boxes nor confidence, plus two hidden decoys", async () => {
     fake.respondWith((request) => verdicts(request, (label) => (real.has(label) ? "agree" : "disagree")));
     const { check } = await verifyPage(image, fields, "en", signal());
     expect(check.decoys).toEqual({ planted: 2, caught: 2 });
@@ -202,7 +290,8 @@ describe("verification call", () => {
     const list = listIn(fake.requests[0]!);
     expect(list.fields).toHaveLength(6);
     expect(JSON.stringify(list)).not.toMatch(/box|confidence|decoy/);
-    expect(fake.requests[0]!.messages).toHaveLength(1);
+    expect(fake.requests[0]!.input).toHaveLength(1);
+    expect(fake.requests[0]!.model).toBe(MODELS.second_reader[0]);
   });
 
   it("distrusts a reader that agrees with everything", async () => {
@@ -213,7 +302,7 @@ describe("verification call", () => {
   });
 
   it("asks again when an id is missing from the report", async () => {
-    fake.respondWith((request, n) =>
+    fake.respondWith((_request, n) =>
       n === 1 ? json({ checks: [], missed_fields: [] }) : verdicts(fake.requests[0]!, () => "disagree"),
     );
     const { retriedBecause } = await verifyPage(image, fields, "en", signal());
@@ -222,11 +311,9 @@ describe("verification call", () => {
 });
 
 describe("explanations", () => {
-  const fields = Array.from({ length: 14 }, (_, i) => field({ id: `p1_f${i}`, label: `Label ${i}` }));
+  const fields = Array.from({ length: 30 }, (_, i) => field({ id: `p1_f${i}`, label: `Label ${i}` }));
   const idsIn = (request: FakeRequest) =>
-    (JSON.parse((request.messages[0]!.content as { text: string }[])[0]!.text) as { fields: { id: string }[] }).fields.map(
-      (f) => f.id,
-    );
+    (JSON.parse(request.input[0]!.content![0]!.text!) as { fields: { id: string }[] }).fields.map((f) => f.id);
   const reply = (ids: string[], english = "Write your name here.") =>
     json({ explanations: ids.map((id) => ({ id, english, translated: "Escriba su nombre aquí." })) });
 
@@ -242,20 +329,18 @@ describe("explanations", () => {
     const got: Record<string, Explanation> = {};
     const { failed } = await explainFields(fields, "es", signal(), (batch) => Object.assign(got, batch));
     expect(failed).toEqual([]);
-    expect(Object.keys(got)).toHaveLength(14);
+    expect(Object.keys(got)).toHaveLength(30);
     expect(fake.requests).toHaveLength(3);
     expect(most).toBe(3);
-    expect(fake.requests[0]!.model).toBe("claude-sonnet-5-6");
+    expect(fake.requests[0]!.model).toBe(MODELS.helper[0]);
   });
 
   it("keeps the good groups when one group fails", async () => {
-    fake.respondWith((request) =>
-      idsIn(request).includes("p1_f0") ? { error: { status: 529, type: "overloaded_error" } } : reply(idsIn(request)),
-    );
+    fake.respondWith((request) => (idsIn(request).includes("p1_f0") ? text("no") : reply(idsIn(request))));
     const got: Record<string, Explanation> = {};
     const { failed } = await explainFields(fields, "es", signal(), (batch) => Object.assign(got, batch));
-    expect(failed).toHaveLength(6);
-    expect(Object.keys(got)).toHaveLength(8);
+    expect(failed).toHaveLength(12);
+    expect(Object.keys(got)).toHaveLength(18);
   });
 
   it("asks for simpler English when the text is too hard to read", async () => {
@@ -264,7 +349,7 @@ describe("explanations", () => {
     const got: Record<string, Explanation> = {};
     await explainFields([fields[0]!], "es", signal(), (batch) => Object.assign(got, batch));
     expect(fake.requests).toHaveLength(2);
-    expect(lastUserText(fake.requests[1]!)).toContain("grade 6");
+    expect(asked(fake.requests[1]!)).toContain("grade 6");
     expect(got.p1_f0!.english).toBe("Write your name here.");
   });
 });

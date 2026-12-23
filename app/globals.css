@@ -215,6 +215,34 @@ button:disabled {
   font-size: 0.86rem;
   color: var(--ink-soft);
 }
+.what-is-sent {
+  max-width: 44rem;
+  margin-bottom: 1.1rem;
+}
+.promise {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.8rem;
+  align-items: center;
+  max-width: 44rem;
+  margin-bottom: 1.1rem;
+  padding: 0.9rem 1rem;
+  border-inline-start: 5px solid var(--look);
+  border-radius: 3px;
+  background: var(--look-wash);
+  font-weight: 600;
+  cursor: pointer;
+}
+.free-answers {
+  margin-top: 0.6rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.promise input {
+  width: 1.6rem;
+  height: 1.6rem;
+  accent-color: var(--look);
+}
 .row {
   display: flex;
   flex-wrap: wrap;

@@ -11,12 +11,16 @@ export { CHOICE_TYPES, FIELD_TYPES, type FieldType } from "./field-types";
  * and an optional property may be skipped even when the page has a value.
  */
 
-/** Pixel box in the image that was sent, origin at the top left. */
-export const BoxSchema = z.object({
-  x1: z.number(),
-  y1: z.number(),
-  x2: z.number(),
-  y2: z.number(),
+/** [ymin, xmin, ymax, xmax] in thousandths of the page: the way Gemini gives positions. */
+const ModelBoxSchema = z.array(z.number().int());
+export type ModelBox = z.infer<typeof ModelBoxSchema>;
+
+/** The same as fractions of the page, origin at the top left. This is what the app keeps. */
+const BoxSchema = z.object({
+  x1: z.number().min(0).max(1),
+  y1: z.number().min(0).max(1),
+  x2: z.number().min(0).max(1),
+  y2: z.number().min(0).max(1),
 });
 export type Box = z.infer<typeof BoxSchema>;
 
@@ -40,7 +44,7 @@ export const ExtractedFieldSchema = z.object({
     .array(
       z.object({
         label: z.string().describe("Option text as printed"),
-        box: BoxSchema.nullable().describe("The small tick box or circle itself"),
+        box_2d: ModelBoxSchema.nullable().describe("The small tick box or circle itself"),
       }),
     )
     .describe("Printed options for choice_one and choice_many. Empty for every other type"),
@@ -54,7 +58,7 @@ export const ExtractedFieldSchema = z.object({
     .string()
     .nullable()
     .describe("What is already written or ticked here, copied exactly. null if blank"),
-  box: BoxSchema.nullable().describe("The blank space where the answer goes. null if you cannot place it reliably"),
+  box_2d: ModelBoxSchema.nullable().describe("The blank space where the answer goes. null if you cannot place it reliably"),
   confidence: z.enum(["high", "medium", "low"]),
 });
 export type ExtractedField = z.infer<typeof ExtractedFieldSchema>;
@@ -112,7 +116,7 @@ export const MissedFieldSchema = z.object({
   label: z.string(),
   type: z.enum(FIELD_TYPES),
   where: z.string().describe("Where it is on the page, in a few words"),
-  box: BoxSchema.nullable(),
+  box_2d: ModelBoxSchema.nullable(),
 });
 export type MissedField = z.infer<typeof MissedFieldSchema>;
 
@@ -154,14 +158,6 @@ export type Explanation = { english: string; translated: string };
 // What the app keeps
 // ---------------------------------------------------------------------------
 
-/** Box as fractions of the page, so it survives resizing. */
-const UnitBoxSchema = z.object({
-  x1: z.number().min(0).max(1),
-  y1: z.number().min(0).max(1),
-  x2: z.number().min(0).max(1),
-  y2: z.number().min(0).max(1),
-});
-
 export const FormFieldSchema = z.object({
   id: z.string().min(1).max(120),
   page: z.number().int().min(1).max(3),
@@ -171,12 +167,12 @@ export const FormFieldSchema = z.object({
   required: z.boolean(),
   consent: z.boolean(),
   filledBy: z.enum(["person", "someone_else"]),
-  options: z.array(z.object({ label: z.string().max(400), box: UnitBoxSchema.nullable() })).max(60),
+  options: z.array(z.object({ label: z.string().max(400), box: BoxSchema.nullable() })).max(60),
   helpText: z.string().max(1200).nullable(),
   dateFormat: z.string().max(60).nullable(),
   cells: z.number().int().min(2).max(60).nullable(),
   existingValue: z.string().max(2000).nullable(),
-  box: UnitBoxSchema.nullable(),
+  box: BoxSchema.nullable(),
   confidence: z.enum(["high", "medium", "low"]),
   /** Who found the field. Fields the second reader spotted are only added when a person says so. */
   source: z.enum(["first_reader", "second_reader"]),

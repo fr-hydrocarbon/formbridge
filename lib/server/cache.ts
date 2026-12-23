@@ -2,16 +2,15 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { Component } from "@/lib/claude/models";
-import { PROMPT_VERSION } from "@/lib/claude/models";
+import { PROMPT_VERSION, type Component } from "@/lib/ai/models";
 
 /**
  * Real model answers, stored by a hash of exactly what was sent.
  *
  * - data/cache ships with the app and holds answers for the sample forms only, so the live
- *   demo does not wait on, or pay for, a slow call.
-  * - .cache/answers is for development and the eval. It is written only when
- *   FORMBRIDGE_DEV_CACHE=1, and it is git-ignored. `npm run eval -- --yes --ship` writes to
+ *   demo does not wait for a slow call and does not use up the free requests of the day.
+ * - .cache/answers is for development and the eval. It is written only when
+ *   FORMBRIDGE_DEV_CACHE=1, and it is git-ignored. `npm run eval -- --ship` writes to
  *   data/cache as well.
  *
  * On a deployed server nothing is ever written. A person's own form is never cached here.
@@ -21,9 +20,10 @@ const LOCAL = path.join(process.cwd(), ".cache", "answers");
 const localCacheOn = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
 const shipping = () => localCacheOn() && process.env.FORMBRIDGE_SHIP_CACHE === "1";
 
-export function cacheKey(component: Component, model: string, parts: readonly (string | Uint8Array)[]): string {
+/** The model is not part of the key: either the first choice or the stand-by may have answered. */
+export function cacheKey(component: Component, parts: readonly (string | Uint8Array)[]): string {
   const hash = createHash("sha256");
-  for (const part of [component, model, PROMPT_VERSION, ...parts]) {
+  for (const part of [component, PROMPT_VERSION, ...parts]) {
     const bytes = typeof part === "string" ? Buffer.from(part, "utf8") : part;
     // The length goes in first, so ["ab","c"] and ["a","bc"] get different keys.
     hash.update(`${bytes.byteLength}:`).update(bytes);

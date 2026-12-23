@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { downloadFilledForm } from "@/lib/client/download";
 import type { PageDraft } from "@/lib/client/pages";
 import { asAppError } from "@/lib/client/reader";
-import { totalCost, type UsageRecord } from "@/lib/claude/models";
+import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import type { Answer, Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
@@ -23,6 +23,7 @@ export function Finish({
   answers,
   explanations,
   usage,
+  isFree,
   onEdit,
   onBack,
 }: ScreenProps & {
@@ -31,6 +32,7 @@ export function Finish({
   answers: Answers;
   explanations: Record<string, Explanation>;
   usage: UsageRecord[];
+  isFree: boolean;
   onEdit: (fieldId: string, value: string | null) => boolean;
   onBack: () => void;
 }) {
@@ -146,7 +148,7 @@ export function Finish({
             </ul>
           </section>
 
-          <Costs t={t} usage={usage} />
+          <Costs t={t} usage={usage} isFree={isFree} />
         </div>
       </div>
     </main>
@@ -332,10 +334,11 @@ function Editor({
   );
 }
 
-function Costs({ t, usage }: { t: ScreenProps["t"]; usage: UsageRecord[] }) {
+function Costs({ t, usage, isFree }: { t: ScreenProps["t"]; usage: UsageRecord[]; isFree: boolean }) {
   if (usage.length === 0) return null;
   const fresh = usage.filter((u) => !u.fromCache);
-  const cost = totalCost(fresh);
+  const sum = totalPaidPrice(fresh);
+  const price = sum === null ? t("costUnknown") : `US$ ${sum.toFixed(3)}`;
   const seconds = fresh.reduce((sum, u) => sum + u.milliseconds, 0) / 1000;
   return (
     <details className="costs">
@@ -349,7 +352,7 @@ function Costs({ t, usage }: { t: ScreenProps["t"]; usage: UsageRecord[] }) {
         <dt>{t("timeWorking")}</dt>
         <dd>{seconds.toFixed(1)} s</dd>
         <dt>{t("costTotal")}</dt>
-        <dd>{cost === null ? t("costUnknown") : `US$ ${cost.toFixed(3)}`}</dd>
+        <dd>{isFree && sum !== null ? t("costFree", { price }) : price}</dd>
       </dl>
     </details>
   );

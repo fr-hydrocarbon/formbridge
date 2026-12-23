@@ -2,12 +2,12 @@
  * Proves that nothing private is in the files a browser downloads: npm run build && npm run check:bundle
  *
  * Reads every file under .next/static and public, plus the finished HTML, and looks for the
- * key, for the Claude SDK and for the prompts. Fails if it finds any of them.
+ * key, for the AI SDK and for the prompts. Fails if it finds any of them.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/claude/prompts";
+import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
 
 const root = path.resolve(import.meta.dirname, "..");
 if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run build first");
@@ -28,16 +28,16 @@ const secrets = new Map<string, string>();
 const env = path.join(root, ".env.local");
 if (existsSync(env)) {
   for (const line of readFileSync(env, "utf8").split(/\r?\n/)) {
-    const [, name, value] = /^\s*(ANTHROPIC_\w+|SESSION_SECRET)\s*=\s*["']?([^"'\s]+)/.exec(line) ?? [];
+    const [, name, value] = /^\s*(GEMINI_API_KEY|SESSION_SECRET)\s*=\s*["']?([^"'\s]+)/.exec(line) ?? [];
     if (name && value && value.length > 7) secrets.set(`the value of ${name}`, value);
   }
 }
 const forbidden = new Map([
   ...secrets,
-  ["the name of the key", "ANTHROPIC_API_KEY"],
-  ["a Claude key", "sk-ant-"],
-  ["the Claude API address", "api.anthropic.com"],
-  ["the Claude SDK", "x-stainless-"],
+  ["the name of the key", "GEMINI_API_KEY"],
+  ["a Google key", "AIza"],
+  ["the Gemini API address", "generativelanguage.googleapis.com"],
+  ["the Gemini SDK", "x-goog-api-key"],
   ...Object.entries({ EXTRACT_SYSTEM, VERIFY_SYSTEM, EXPLAIN_SYSTEM, INTERVIEW_SYSTEM }).map(
     ([name, text]) => [`the prompt ${name}`, text.slice(0, 60)] as [string, string],
   ),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { verifyPage } from "@/lib/claude/verify";
+import { verifyPage } from "@/lib/ai/verify";
 import { AppError } from "@/lib/errors";
 import { FormFieldSchema } from "@/lib/form/schema";
 import { ndjson, readPageImage, refuse } from "@/lib/server/http";

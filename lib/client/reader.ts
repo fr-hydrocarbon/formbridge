@@ -1,4 +1,4 @@
-import type { UsageRecord } from "@/lib/claude/models";
+import type { UsageRecord } from "@/lib/ai/models";
 import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { FormDoc, FormField } from "@/lib/form/schema";

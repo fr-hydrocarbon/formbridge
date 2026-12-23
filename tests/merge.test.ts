@@ -3,10 +3,9 @@ import { mixIn, pickDecoys } from "@/lib/form/decoys";
 import {
   assembleForm,
   extractionProblems,
+  toBox,
   toFormFields,
   toPageCheck,
-  toPixelBox,
-  toUnitBox,
   verificationProblems,
   type PageRead,
 } from "@/lib/form/merge";
@@ -19,8 +18,6 @@ import {
 } from "@/lib/form/schema";
 import { extracted, field, page } from "./helpers/forms";
 
-const size = { width: 1700, height: 2200 };
-
 describe("extraction schema", () => {
   it("accepts a complete page and rejects a page with parts missing", () => {
     const good = page([extracted({ id: "name" })]);
@@ -28,7 +25,7 @@ describe("extraction schema", () => {
     expect(PageExtractionSchema.safeParse({ ...good, fields: undefined }).success).toBe(false);
     const badType = { ...good, fields: [{ ...extracted({ id: "name" }), type: "textbox" }] };
     expect(PageExtractionSchema.safeParse(badType).success).toBe(false);
-    const noBox = { ...good, fields: [{ ...extracted({ id: "name" }), box: undefined }] };
+    const noBox = { ...good, fields: [{ ...extracted({ id: "name" }), box_2d: undefined }] };
     expect(PageExtractionSchema.safeParse(noBox).success).toBe(false);
   });
 
@@ -37,21 +34,21 @@ describe("extraction schema", () => {
       page([
         extracted({ id: "name" }),
         extracted({ id: "name", label: " " }),
-        extracted({ id: "sex", type: "choice_one", options: [{ label: "F", box: null }] }),
-        extracted({ id: "city", options: [{ label: "x", box: null }] }),
-        extracted({ id: "far", box: { x1: 1600, y1: 100, x2: 1900, y2: 140 } }),
-        extracted({ id: "flipped", box: { x1: 500, y1: 100, x2: 100, y2: 140 } }),
+        extracted({ id: "sex", type: "choice_one", options: [{ label: "F", box_2d: null }] }),
+        extracted({ id: "city", options: [{ label: "x", box_2d: null }] }),
+        extracted({ id: "far", box_2d: [100, 900, 140, 1100] }),
+        extracted({ id: "flipped", box_2d: [100, 500, 140, 100] }),
+        extracted({ id: "short", box_2d: [100, 500, 140] }),
       ]),
-      size,
     );
-    expect(problems).toHaveLength(6);
-    expect(problems.join("\n")).toMatch(/used twice[\s\S]*label is empty[\s\S]*at least 2 options[\s\S]*must not have options[\s\S]*outside the image[\s\S]*inside out/);
+    expect(problems).toHaveLength(7);
+    expect(problems.join("\n")).toMatch(/used twice[\s\S]*label is empty[\s\S]*at least 2 options[\s\S]*must not have options[\s\S]*outside the page[\s\S]*inside out[\s\S]*exactly 4 numbers/);
   });
 
   it("treats a form with no fields as a mistake, except when the page is turned", () => {
-    expect(extractionProblems(page([]), size)).toHaveLength(1);
-    expect(extractionProblems(page([], { rotation: "turned_left" }), size)).toEqual([]);
-    expect(extractionProblems(page([], { page_kind: "not_a_form" }), size)).toEqual([]);
+    expect(extractionProblems(page([]))).toHaveLength(1);
+    expect(extractionProblems(page([], { rotation: "turned_left" }))).toEqual([]);
+    expect(extractionProblems(page([], { page_kind: "not_a_form" }))).toEqual([]);
   });
 });
 
@@ -62,12 +59,11 @@ describe("toFormFields", () => {
         extracted({ id: "name" }),
         extracted({ id: "name" }),
         extracted({ id: "", label: "" }),
-        extracted({ id: "x", type: "choice_one", options: [{ label: "only", box: null }] }),
-        extracted({ id: "ssn", type: "id_number", cells: 9.2, box: { x1: -500, y1: 0, x2: 10, y2: 10 } }),
+        extracted({ id: "x", type: "choice_one", options: [{ label: "only", box_2d: null }] }),
+        extracted({ id: "ssn", type: "id_number", cells: 9.2, box_2d: [0, -500, 10, 10] }),
         extracted({ id: "long", label: "a".repeat(5000), help_text: "  " }),
       ]),
       2,
-      size,
     );
     expect(fields.map((f) => f.id)).toEqual(["p2_name", "p2_name_2", "p2_", "p2_x", "p2_ssn", "p2_long"]);
     expect(fields[3]).toMatchObject({ type: "text", options: [] });
@@ -77,11 +73,11 @@ describe("toFormFields", () => {
     expect(FormDocSchema.safeParse(doc).success).toBe(true);
   });
 
-  it("converts boxes to fractions and back", () => {
-    const box = { x1: 170, y1: 220, x2: 850, y2: 440 };
-    expect(toUnitBox(box, size)).toEqual({ x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.2 });
-    expect(toPixelBox(toUnitBox(box, size), size)).toEqual(box);
-    expect(toUnitBox({ x1: -5, y1: 0, x2: 1705, y2: 100 }, size)).toEqual({ x1: 0, y1: 0, x2: 1, y2: 100 / 2200 });
+  it("reads positions as top, left, bottom, right in thousandths of the page", () => {
+    expect(toBox([100, 200, 300, 500])).toEqual({ x1: 0.2, y1: 0.1, x2: 0.5, y2: 0.3 });
+    expect(toBox([0, -5, 50, 1004])).toEqual({ x1: 0, y1: 0, x2: 1, y2: 0.05 });
+    expect(toBox([300, 200, 100, 500])).toBeNull();
+    expect(toBox(null)).toBeNull();
   });
 });
 
@@ -157,7 +153,6 @@ describe("second reader", () => {
       fields,
       decoys,
       1,
-      size,
     );
     expect(result.checks.p1_b).toEqual({
       verdict: "disagree",
@@ -177,7 +172,6 @@ describe("second reader", () => {
       fields,
       decoys,
       1,
-      size,
     );
     expect(result.decoys).toEqual({ planted: 1, caught: 0 });
     expect(result.checks.p1_a!.verdict).toBe("not_checked");
@@ -185,17 +179,17 @@ describe("second reader", () => {
   });
 
   it("never counts silence as agreement", () => {
-    const result = toPageCheck(answer([check("p1_a", "agree"), check("p1_permit_no", "disagree")]), fields, decoys, 1, size);
+    const result = toPageCheck(answer([check("p1_a", "agree"), check("p1_permit_no", "disagree")]), fields, decoys, 1);
     expect(result.checks.p1_b!.verdict).toBe("not_checked");
   });
 
   it("offers fields only it saw, marked as unconfirmed", () => {
     const missed = [
-      { label: "Middle initial", type: "text" as const, where: "Right of first name", box: null },
-      { label: "I agree", type: "checkbox" as const, where: "Bottom", box: null },
-      { label: "Radio call sign", type: "text" as const, where: "", box: null },
+      { label: "Middle initial", type: "text" as const, where: "Right of first name", box_2d: null },
+      { label: "I agree", type: "checkbox" as const, where: "Bottom", box_2d: null },
+      { label: "Radio call sign", type: "text" as const, where: "", box_2d: null },
     ];
-    const result = toPageCheck(answer([check("p1_a", "agree")], missed), fields, decoys, 1, size);
+    const result = toPageCheck(answer([check("p1_a", "agree")], missed), fields, decoys, 1);
     expect(result.missed.map((f) => f.label)).toEqual(["Middle initial", "I agree"]);
     expect(result.missed[0]).toMatchObject({ source: "second_reader", consent: false, confidence: "low" });
     // Nobody has read the words next to this tick box, so the app must not tick it.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { applyEdits, interviewTurn, startSession } from "@/lib/claude/interview";
+import { applyEdits, interviewTurn, startSession } from "@/lib/ai/interview";
 import { AppError } from "@/lib/errors";
 import { FormDocSchema } from "@/lib/form/schema";
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";

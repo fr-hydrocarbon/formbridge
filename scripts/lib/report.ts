@@ -20,7 +20,8 @@ export type FormResult = {
   /** What a person waits for: pages run side by side, the two readers one after the other. */
   secondsToRead: number;
   secondsToExplain: number;
-  costUsd: number;
+  /** What the paid plan would have charged. The free plan charges nothing. */
+  paidPriceUsd: number;
   models: string[];
   calls: number;
   /** Time and cost come from the first time the answer was made. */
@@ -36,7 +37,7 @@ export type InterviewResult = InterviewScore & {
   /** How often the app refused an answer from the agent, by reason. */
   rejected: Record<string, number>;
   secondsPerTurn: number;
-  costUsd: number;
+  paidPriceUsd: number;
   fromCache: boolean;
 };
 
@@ -65,7 +66,7 @@ export function percent(part: number, whole: number): string {
   return `${(Math.floor((part / whole) * 1000 + 1e-9) / 10).toFixed(1)}%`;
 }
 const share = (part: number, whole: number) => `${part}/${whole} (${percent(part, whole)})`;
-/** Costs and waiting times are rounded up, for the same reason. */
+/** Prices and waiting times are rounded up, for the same reason. */
 const dollars = (n: number) => (Number.isFinite(n) ? `$${(Math.ceil(n * 1000 - 1e-9) / 1000).toFixed(3)}` : "unknown");
 const seconds = (n: number) => `${Math.ceil(n - 1e-9)} s`;
 const median = (values: readonly number[]) => {
@@ -90,7 +91,7 @@ export function writeReport(result: EvalResult): string {
 
   parts.push(
     result.rehearsal
-      ? "# Rehearsal, not a result\n\nThese numbers come from a script that plays Claude. They only show that the eval itself runs."
+      ? "# Rehearsal, not a result\n\nThese numbers come from a script that plays the AI. They only show that the eval itself runs."
       : `# Eval results, ${result.date}`,
   );
   if (!result.complete) parts.push("Only some of the forms were run.");
@@ -126,11 +127,11 @@ export function writeReport(result: EvalResult): string {
   );
 
   if (forms.length) {
-    const costs = forms.map((f) => f.costUsd);
+    const prices = forms.map((f) => f.paidPriceUsd);
     parts.push(
       "## Each form",
       table(
-        ["Form", "Kind", "Fields found", "Invented", "Flagged", "On target", "Time to read", "Cost"],
+        ["Form", "Kind", "Fields found", "Invented", "Flagged", "On target", "Time to read", "Paid price"],
         forms.map((f) => [
           `${f.id}${f.origin === "real" ? " (real)" : ""}, ${f.language}, ${f.pages} p.`,
           `${KIND[f.kind]}${f.turned ? ", turned" : ""}`,
@@ -139,10 +140,10 @@ export function writeReport(result: EvalResult): string {
           `${f.score.disagree + f.score.unreadable} of ${f.score.checked}`,
           share(f.score.boxesOnTarget, f.score.boxes),
           seconds(f.secondsToRead),
-          dollars(f.costUsd),
+          dollars(f.paidPriceUsd),
         ]),
       ),
-      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. Cost covers both readers and the explanations: median ${dollars(median(costs))}, total ${dollars(costs.reduce((a, b) => a + b, 0))}.`,
+      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It does not include waiting for a free place when the free plan is busy. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. This run used Google's free plan and cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
       "Models that answered: " + [...new Set(forms.flatMap((f) => f.models))].map((m) => `\`${m}\``).join(", ") + ".",
     );
     const graded = forms.filter((f) => f.explanations.grade !== null);
@@ -161,7 +162,7 @@ export function writeReport(result: EvalResult): string {
       "## Interviews",
       "Made-up people with a fixed list of facts answered the real agent. They give several facts at once, one date that can be read two ways, and some answers they do not know.",
       table(
-        ["Person", "Facts right", "Turns", "Finished", "Answers the app refused", "Time per turn", "Cost"],
+        ["Person", "Facts right", "Turns", "Finished", "Answers the app refused", "Time per turn", "Paid price"],
         interviews.map((i) => [
           i.about,
           share(i.right, i.facts),
@@ -169,7 +170,7 @@ export function writeReport(result: EvalResult): string {
           i.finished ? "yes" : "no",
           Object.entries(i.rejected).map(([why, n]) => `${why} ×${n}`).join(", ") || "none",
           seconds(i.secondsPerTurn),
-          dollars(i.costUsd),
+          dollars(i.paidPriceUsd),
         ]),
       ),
     );

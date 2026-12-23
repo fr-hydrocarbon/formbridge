@@ -1,9 +1,10 @@
 import "server-only";
+import { apiCodeOf, toAppError } from "@/lib/ai/client";
+import type { PageImage } from "@/lib/ai/extract";
 import { AppError, HTTP_STATUS } from "@/lib/errors";
-import { toAppError } from "@/lib/claude/client";
-import type { PageImage } from "@/lib/claude/extract";
 import { fitsModel } from "@/lib/image/fit";
 import { probeImage } from "@/lib/image/probe";
+import { forVisitor } from "./limits";
 
 const HEARTBEAT_MS = 10_000;
 /** Vercel rejects request bodies over 4.5 MB, so the browser sends less than this. */
@@ -33,7 +34,7 @@ export function ndjson(request: Request, deadlineMs: number, run: (send: Send, s
       };
       const heartbeat = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
       try {
-        await run(send, signal);
+        await forVisitor(request, () => run(send, signal));
       } catch (error) {
         const failure = deadline.aborted ? new AppError("model_timeout") : toAppError(error);
         report(failure);
@@ -68,15 +69,9 @@ export function refuse(error: unknown): Response {
 /** Logs what kind of failure it was. Never the form, the answers, or the model's text. */
 function report(failure: AppError): void {
   if (process.env.NODE_ENV === "test") return;
-  const cause = failure.cause as { name?: string; status?: number; type?: string; requestID?: string } | undefined;
+  const cause = failure.cause as { name?: string; status?: number } | undefined;
   console.warn(
-    JSON.stringify({
-      failure: failure.code,
-      cause: cause?.name,
-      status: cause?.status,
-      type: cause?.type,
-      request_id: cause?.requestID,
-    }),
+    JSON.stringify({ failure: failure.code, cause: cause?.name, status: cause?.status, api_code: apiCodeOf(cause) }),
   );
 }
 
@@ -91,7 +86,7 @@ export async function readPageImage(data: FormData): Promise<PageImage> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const probe = probeImage(bytes);
   if (!probe) throw new AppError("unsupported_file");
-  // The browser already turned and resized the page. If it did not, boxes would not line up.
+  // The browser already turned and resized the page. If it did not, this is not our page.
   if (probe.orientation !== 1 || !fitsModel(probe)) throw new AppError("bad_request");
   return { bytes, probe, page, pageCount };
 }

@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { interview, type Edit, type InterviewAnswer } from "@/lib/client/api";
 import { asAppError } from "@/lib/client/reader";
-import type { UsageRecord } from "@/lib/claude/models";
+import type { UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import type { Answers, FormDoc, InterviewReply } from "@/lib/form/schema";
 import { editField } from "@/lib/form/state";

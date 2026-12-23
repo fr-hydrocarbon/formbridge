@@ -1,31 +1,45 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { AppError } from "@/lib/errors";
+import { countryOf, isPaidPlan, mayServe } from "./terms";
 
 /**
- * Keeps a public demo from running up a bill. These counters live in one server instance
- * and reset when it restarts, so they slow abuse down but do not cap it. The hard cap is
- * the spend limit on the Claude Console workspace, which the README tells you to set.
+ * Who may call a model, and how often. These counters live in one server instance and reset
+ * when it restarts. On the free plan that is enough, because Google stops by itself. On the
+ * paid plan they slow abuse down but do not cap the bill: set a budget at Google as well.
  */
 
-const DEFAULT_DAILY_CALLS = 400;
+const PAID_DAILY_CALLS = 400;
 const WINDOW_MS = 10 * 60 * 1000;
 /** One visitor may be a whole library or classroom behind one address, so this is generous. */
 const REQUESTS_PER_WINDOW = 240;
 
+const visitor = new AsyncLocalStorage<{ country: string | null }>();
+/** Everything inside `work` counts as done for this visitor. */
+export const forVisitor = <T>(request: Request, work: () => T): T => visitor.run({ country: countryOf(request) }, work);
+
 let day = "";
 let callsToday = 0;
 
+/** Comes right before every call to a model. Stored answers do not pass through here. */
 export function countModelCall(now = new Date()): void {
+  if (!mayServe(visitor.getStore()?.country ?? null)) throw new AppError("region");
+
   const today = now.toISOString().slice(0, 10);
   if (today !== day) {
     day = today;
     callsToday = 0;
   }
   const configured = Number(process.env.MAX_MODEL_CALLS_PER_DAY);
-  const limit = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_DAILY_CALLS;
+  const limit = configured > 0 ? configured : isPaidPlan() ? PAID_DAILY_CALLS : Infinity;
   if (callsToday >= limit) throw new AppError("daily_limit");
   callsToday += 1;
 }
+
+/** Models that are busy or used up, and until when to leave them alone. */
+const resting = new Map<string, number>();
+export const rest = (model: string, ms: number) => void resting.set(model, Date.now() + ms);
+export const restingFor = (model: string): number => Math.max(0, (resting.get(model) ?? 0) - Date.now());
 
 const visitors = new Map<string, { count: number; resetsAt: number }>();
 
@@ -47,5 +61,6 @@ export function limitVisitor(request: Request, now = Date.now()): void {
 export function resetLimits(): void {
   day = "";
   callsToday = 0;
+  resting.clear();
   visitors.clear();
 }

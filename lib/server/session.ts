@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { Step } from "@/lib/ai/run";
 import { AppError } from "@/lib/errors";
 import type { Answers, FormDoc } from "@/lib/form/schema";
 
@@ -8,9 +8,9 @@ import type { Answers, FormDoc } from "@/lib/form/schema";
  * The interview keeps no data on the server. The whole session travels to the browser and
  * back with every message, signed so that it cannot be altered on the way.
  *
- * The signature matters for two reasons. The transcript has to come back byte for byte, or
- * the API rejects the model's earlier thinking. And without it anyone could post a made-up
- * transcript and use this server as a free chat API.
+ * The signature matters for two reasons. A model's earlier thoughts have to come back exactly
+ * as they were. And without it anyone could post a made-up transcript and use this server as
+ * a free chat API.
  */
 export type InterviewSession = {
   v: 1;
@@ -18,7 +18,7 @@ export type InterviewSession = {
   answers: Answers;
   /** What the person typed or tapped. The only text that counts as evidence. */
   personMessages: string[];
-  transcript: Anthropic.Beta.Messages.BetaMessageParam[];
+  transcript: Step[];
   issuedAt: number;
 };
 
@@ -27,9 +27,9 @@ let processKey: Buffer | null = null;
 
 function signingKey(): Buffer {
   if (process.env.SESSION_SECRET) return createHmac("sha256", process.env.SESSION_SECRET).update("formbridge").digest();
-  if (process.env.ANTHROPIC_API_KEY) {
+  if (process.env.GEMINI_API_KEY) {
     // One-way, so the signature reveals nothing about the key. Same on every instance.
-    return createHmac("sha256", process.env.ANTHROPIC_API_KEY).update("formbridge-session-v1").digest();
+    return createHmac("sha256", process.env.GEMINI_API_KEY).update("formbridge-session-v1").digest();
   }
   processKey ??= randomBytes(32);
   return processKey;

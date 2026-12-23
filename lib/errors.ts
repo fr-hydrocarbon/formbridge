@@ -14,6 +14,7 @@ export const ERROR_CODES = [
   "declined",
   "busy",
   "no_api_key",
+  "region",
   "daily_limit",
   "session_expired",
   "bad_request",
@@ -43,4 +44,5 @@ export const HTTP_STATUS: Partial<Record<ErrorCode, number>> = {
   daily_limit: 429,
   busy: 503,
   no_api_key: 503,
+  region: 451,
 };

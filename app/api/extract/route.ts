@@ -1,4 +1,4 @@
-import { extractPage } from "@/lib/claude/extract";
+import { extractPage } from "@/lib/ai/extract";
 import { ndjson, readPageImage, refuse } from "@/lib/server/http";
 import { limitVisitor } from "@/lib/server/limits";
 

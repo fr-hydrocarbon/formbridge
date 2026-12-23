@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { explainFields } from "@/lib/claude/explain";
+import { explainFields } from "@/lib/ai/explain";
 import { AppError } from "@/lib/errors";
 import { FormFieldSchema } from "@/lib/form/schema";
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";

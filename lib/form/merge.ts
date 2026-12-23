@@ -1,19 +1,19 @@
-import type { Size } from "@/lib/image/fit";
 import type { Decoy } from "./decoys";
 import { CHOICE_TYPES } from "./field-types";
-import type { Box, FormDoc, FormField, MissedField, PageExtraction, PageVerification } from "./schema";
+import type { Box, FormDoc, FormField, MissedField, ModelBox, PageExtraction, PageVerification } from "./schema";
 
 /** Turns what the models return for each page into the one form the app works with. */
 
-const TOLERANCE = 12; // Pixels a box may stick out of the page before it counts as wrong.
+const FULL = 1000;
+const TOLERANCE = 8; // How far a box may stick out of the page before it counts as wrong.
 
-function boxProblem(box: Box, size: Size): string | null {
-  const numbers = [box.x1, box.y1, box.x2, box.y2];
-  if (!numbers.every(Number.isFinite)) return "has a coordinate that is not a number";
-  if (box.x2 <= box.x1 || box.y2 <= box.y1) return "is inside out: x2 must be greater than x1 and y2 greater than y1";
-  const outside =
-    box.x1 < -TOLERANCE || box.y1 < -TOLERANCE || box.x2 > size.width + TOLERANCE || box.y2 > size.height + TOLERANCE;
-  if (outside) return `lies outside the image, which is ${size.width} x ${size.height} pixels`;
+function boxProblem(box: ModelBox): string | null {
+  const [top, left, bottom, right] = box as [number, number, number, number];
+  if (box.length !== 4) return "must have exactly 4 numbers: [ymin, xmin, ymax, xmax]";
+  if (bottom <= top || right <= left) return "is inside out: the order is [ymin, xmin, ymax, xmax]";
+  if (Math.min(...box) < -TOLERANCE || Math.max(...box) > FULL + TOLERANCE) {
+    return "lies outside the page: the numbers go from 0 to 1000";
+  }
   return null;
 }
 
@@ -21,7 +21,7 @@ function boxProblem(box: Box, size: Size): string | null {
  * Rules the JSON schema cannot express. Anything returned here is sent back to the model
  * for its one retry.
  */
-export function extractionProblems(page: PageExtraction, size: Size): string[] {
+export function extractionProblems(page: PageExtraction): string[] {
   const problems: string[] = [];
   if (page.page_kind !== "form") {
     if (page.fields.length) problems.push(`page_kind is ${page.page_kind} but fields is not empty`);
@@ -44,39 +44,21 @@ export function extractionProblems(page: PageExtraction, size: Size): string[] {
     if (!CHOICE_TYPES.has(field.type) && field.options.length > 0) {
       problems.push(`${where}: ${field.type} must not have options`);
     }
-    if (field.box) {
-      const wrong = boxProblem(field.box, size);
-      if (wrong) problems.push(`${where}: box ${wrong}`);
-    }
+    const wrongBox = field.box_2d && boxProblem(field.box_2d);
+    if (wrongBox) problems.push(`${where}: box_2d ${wrongBox}`);
     field.options.forEach((option, j) => {
-      const wrong = option.box ? boxProblem(option.box, size) : null;
-      if (wrong) problems.push(`${where}: options[${j}].box ${wrong}`);
+      const wrong = option.box_2d && boxProblem(option.box_2d);
+      if (wrong) problems.push(`${where}: options[${j}].box_2d ${wrong}`);
     });
   });
   return problems;
 }
 
-/** Pixels to fractions of the page. A box that is still wrong after the retry becomes null. */
-export function toUnitBox(box: Box | null, size: Size): Box | null {
-  if (!box || boxProblem(box, size)) return null;
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
-  const unit = {
-    x1: clamp(box.x1 / size.width),
-    y1: clamp(box.y1 / size.height),
-    x2: clamp(box.x2 / size.width),
-    y2: clamp(box.y2 / size.height),
-  };
-  return unit.x2 > unit.x1 && unit.y2 > unit.y1 ? unit : null;
-}
-
-export function toPixelBox(box: Box | null, size: Size): Box | null {
-  if (!box) return null;
-  return {
-    x1: Math.round(box.x1 * size.width),
-    y1: Math.round(box.y1 * size.height),
-    x2: Math.round(box.x2 * size.width),
-    y2: Math.round(box.y2 * size.height),
-  };
+/** Thousandths to fractions of the page. A box that is still wrong after the retry becomes null. */
+export function toBox(box: ModelBox | null): Box | null {
+  if (!box || boxProblem(box)) return null;
+  const [y1, x1, y2, x2] = box.map((n) => Math.min(1, Math.max(0, n / FULL))) as [number, number, number, number];
+  return x2 > x1 && y2 > y1 ? { x1, y1, x2, y2 } : null;
 }
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -90,7 +72,7 @@ function uniqueId(wanted: string, taken: Set<string>): string {
   return id;
 }
 
-export function toFormFields(page: PageExtraction, pageNumber: number, size: Size): FormField[] {
+export function toFormFields(page: PageExtraction, pageNumber: number): FormField[] {
   const taken = new Set<string>();
   return page.fields.map((field) => {
     const options = CHOICE_TYPES.has(field.type) ? field.options.filter((o) => o.label.trim()) : [];
@@ -106,12 +88,12 @@ export function toFormFields(page: PageExtraction, pageNumber: number, size: Siz
       required: field.required,
       consent: field.consent,
       filledBy: field.filled_by,
-      options: type === "text" ? [] : options.map((o) => ({ label: cut(o.label.trim(), 400), box: toUnitBox(o.box, size) })),
+      options: type === "text" ? [] : options.map((o) => ({ label: cut(o.label.trim(), 400), box: toBox(o.box_2d) })),
       helpText: cutOrNull(field.help_text, 1200),
       dateFormat: type === "date" ? cutOrNull(field.date_format, 60) : null,
       cells: cells !== null && cells >= 2 && cells <= 60 ? cells : null,
       existingValue: cutOrNull(field.existing_value, 2000),
-      box: toUnitBox(field.box, size),
+      box: toBox(field.box_2d),
       confidence: field.confidence,
       source: "first_reader",
       check: null,
@@ -150,7 +132,6 @@ export function toPageCheck(
   fields: readonly FormField[],
   decoys: readonly Decoy[],
   pageNumber: number,
-  size: Size,
 ): PageCheck {
   const byId = new Map(result.checks.map((c) => [c.id, c]));
   const caught = decoys.filter((d) => byId.get(d.id)?.verdict !== "agree").length;
@@ -191,11 +172,11 @@ export function toPageCheck(
   const missed = result.missed_fields
     .filter((m) => m.label.trim() && !decoyLabels.has(m.label))
     .slice(0, 40)
-    .map((m) => fromMissed(m, pageNumber, size, taken));
+    .map((m) => fromMissed(m, pageNumber, taken));
   return { checks, missed, decoys: { planted: decoys.length, caught } };
 }
 
-function fromMissed(missed: MissedField, pageNumber: number, size: Size, taken: Set<string>): FormField {
+function fromMissed(missed: MissedField, pageNumber: number, taken: Set<string>): FormField {
   // The second reader does not list options, so a choice it found is asked as plain text.
   const type = CHOICE_TYPES.has(missed.type) ? "text" : missed.type;
   return {
@@ -213,7 +194,7 @@ function fromMissed(missed: MissedField, pageNumber: number, size: Size, taken: 
     dateFormat: null,
     cells: null,
     existingValue: null,
-    box: toUnitBox(missed.box, size),
+    box: toBox(missed.box_2d),
     confidence: "low",
     source: "second_reader",
     check: {

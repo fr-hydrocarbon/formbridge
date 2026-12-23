@@ -34,9 +34,9 @@ For each field:
 - existing_value: copy handwriting and typing exactly, including mistakes. For a ticked option give the option text. Use null for a blank space. If you can only read part of it, copy that part and set confidence to low.
 - confidence: high if the label and its answer space are both clear, medium if some letters or the matching space are uncertain, low if you are partly guessing.
 
-Boxes are absolute pixel coordinates in this image, with the origin at the top left.
-- box: the empty space where the answer goes, not the label. For a line to write on, cover the space above the line, from its start to its end, tall enough for handwriting.
-- For a tick box, box is the small square or circle itself. For a question with options, box covers the whole group, and each option has the box of its own square or circle.
+Every box_2d is [ymin, xmin, ymax, xmax] in whole numbers from 0 to 1000, measured from the top left corner of the image. 1000 is its full height or width.
+- box_2d of a field: the empty space where the answer goes, not the label. For a line to write on, cover the space above the line, from its start to its end, tall enough for handwriting.
+- For a tick box, it is the small square or circle itself. For a question with options, it covers the whole group, and each option has the box_2d of its own square or circle.
 - Use null when you cannot place it reliably. A missing box is safer than a wrong one.`;
 
 export const VERIFY_SYSTEM = `You are the second reader. Another reader has listed the fields on this page of a paper form. Someone who finds this form hard to read will rely on that list, so find what is wrong with it before they do.
@@ -54,7 +54,7 @@ For existing_value, read the handwriting for yourself, letter by letter and digi
 
 In reason, write one short sentence in plain English for the person who will use the form. Do not mention ids or the other reader's process.
 
-Then list missed_fields: places on the page where the person can write, tick, choose or sign that are not in the list. Leave out spaces meant for staff. If nothing is missing, return an empty list.`;
+Then list missed_fields: places on the page where the person can write, tick, choose or sign that are not in the list. Leave out spaces meant for staff. If nothing is missing, return an empty list. box_2d is the empty answer space as [ymin, xmin, ymax, xmax], in whole numbers from 0 to 1000 measured from the top left corner, or null if you cannot place it.`;
 
 export const EXPLAIN_SYSTEM = `You explain the questions on paper forms to people who find forms hard. Some read slowly. Some are still learning the language of the form.
 

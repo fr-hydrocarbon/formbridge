@@ -19,6 +19,8 @@ export type PageDraft = {
   url: string;
   /** The PDF page it came from, so the print stays sharp. */
   pdf: { bytes: Uint8Array; index: number } | null;
+  /** One of our own sample forms, which hold no real person's details. */
+  sample?: boolean;
 };
 
 export const MAX_PAGES = 3;
@@ -117,7 +119,7 @@ export async function turnPage(page: PageDraft, degrees: 90 | 180 | 270): Promis
   context.rotate((degrees * Math.PI) / 180);
   context.drawImage(picture, -page.width / 2, -page.height / 2);
   picture.close();
-  return draftFromCanvas(page.name, canvas, page.type === "image/png", null);
+  return { ...(await draftFromCanvas(page.name, canvas, page.type === "image/png", null)), sample: page.sample };
 }
 
 function newCanvas({ width, height }: Size): HTMLCanvasElement {

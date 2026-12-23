@@ -1,12 +1,12 @@
-import type { InterviewEvent } from "@/lib/claude/interview";
-import type { UsageRecord } from "@/lib/claude/models";
+import type { InterviewEvent } from "@/lib/ai/interview";
+import type { UsageRecord } from "@/lib/ai/models";
 import { AppError, ERROR_CODES, type ErrorCode } from "@/lib/errors";
 import type { PageCheck, PageRead } from "@/lib/form/merge";
 import type { Answers, Explanation, FormDoc, FormField, InterviewReply } from "@/lib/form/schema";
 import type { LanguageCode } from "@/lib/i18n/languages";
 import type { PageDraft } from "./pages";
 
-/** Talks to this app's own server. The Claude API is never called from the browser. */
+/** Talks to this app's own server. The AI service is never called from the browser. */
 
 type Line = { type: string; [key: string]: unknown };
 

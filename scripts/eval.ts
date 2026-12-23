@@ -1,79 +1,75 @@
 /**
  * Measures the real models against samples/labels.json: npm run eval
  *
- * THIS COSTS MONEY. It needs a key in .env.local and asks for --yes before it spends
- * anything. Answers are kept in .cache, so a second run is free unless a prompt changed.
+ * Needs a key in .env.local. On Google's free plan this costs nothing, but it uses a good
+ * part of the free requests of the day. Answers are kept in .cache, so if the requests run
+ * out, the same command goes on the next day where it stopped.
  *
- *   npm run eval                     Says what would run and what it might cost. Spends nothing.
- *   npm run eval -- --yes            Runs everything and writes docs/eval.json and docs/eval.md.
- *   npm run eval -- --yes rent-help  Only the forms whose name contains one of these words.
- *   npm run eval -- --yes --fresh    Ignores stored answers and pays for new ones.
- *   npm run eval -- --yes --ship     Also stores the answers in data/cache for the live demo.
- *   npm run eval -- --rehearse       Uses the script that plays Claude. Tests this file only.
+ *   npm run eval                 Runs everything and writes docs/eval.json and docs/eval.md.
+ *   npm run eval -- rent-help    Only the forms whose name contains one of these words.
+ *   npm run eval -- --fresh      Ignores stored answers and asks again.
+ *   npm run eval -- --ship       Also stores the answers in data/cache for the live demo.
+ *   npm run eval -- --rehearse   Uses the script that plays the AI. Tests this file only.
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
-import type { Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
-import type { UsageRecord } from "@/lib/claude/models";
+import { PROMPT_VERSION, type UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
 import { fileToPages, type NodePage } from "./lib/node-pages";
 import { PEOPLE, sayingFor, type Person } from "./lib/people";
 import { writeReport, type EvalResult, type FormResult, type InterviewResult } from "./lib/report";
 import { pairFields, scoreForm, scoreInterview } from "./lib/scoring";
-import { startFakeClaude } from "../tests/helpers/fake-claude";
+import { startFakeGemini } from "../tests/helpers/fake-gemini";
 import { createStandIn } from "./lib/stand-in";
 
 const root = path.resolve(import.meta.dirname, "..");
 const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith("--")));
 const words = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const rehearse = flags.has("--rehearse");
-/** A rough guess from token counts, only for the question "is this worth running?". */
-const DOLLARS_PER_PAGE = 0.3;
-const DOLLARS_PER_INTERVIEW = 0.3;
-
 const labels = loadLabels().filter((l) => words.length === 0 || words.some((w) => l.id.includes(w)));
 const people = PEOPLE.filter((p) => labels.some((l) => l.id === p.form));
 const pageCount = labels.reduce((n, l) => n + l.page_count, 0) + 2;
-const guess = pageCount * DOLLARS_PER_PAGE + people.length * DOLLARS_PER_INTERVIEW;
-
 console.log(`${labels.length} forms, ${pageCount} pages, ${people.length} interviews.`);
-if (!rehearse && !flags.has("--yes")) {
-  console.log(`This would call Claude and cost roughly US$ ${Math.floor(guess)} to ${Math.ceil(guess * 1.6)}, a guess from token counts. Nothing was sent.`);
-  console.log("Run it with: npm run eval -- --yes");
-  process.exit(0);
-}
 
 // ---------------------------------------------------------------------------
-// Settings have to be in place before the Claude code is loaded.
+// Settings have to be in place before the model code is loaded.
 // ---------------------------------------------------------------------------
 
-const fake = rehearse ? await startFakeClaude((await createStandIn()).respond) : null;
+const fake = rehearse ? await startFakeGemini((await createStandIn()).respond) : null;
 if (fake) {
-  process.env.ANTHROPIC_BASE_URL = fake.url;
-  process.env.ANTHROPIC_API_KEY = "test-key-not-real";
+  process.env.GEMINI_BASE_URL = fake.url;
+  process.env.GEMINI_API_KEY = "test-key-not-real";
 } else {
   const env = path.join(root, ".env.local");
   if (existsSync(env)) process.loadEnvFile(env);
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Put ANTHROPIC_API_KEY in .env.local first. See .env.example.");
-  delete process.env.ANTHROPIC_BASE_URL; // Never measure the stand-in by accident.
+  if (!process.env.GEMINI_API_KEY) throw new Error("Put GEMINI_API_KEY in .env.local first. See .env.example.");
+  if (process.env.GEMINI_PAID === "1" && !flags.has("--yes")) {
+    console.log("GEMINI_PAID is set, so this would cost money. Nothing was sent. To go ahead: npm run eval -- --yes");
+    process.exit(0);
+  }
+  delete process.env.GEMINI_BASE_URL; // Never measure the stand-in by accident.
   process.env.FORMBRIDGE_DEV_CACHE = "1";
   if (flags.has("--ship")) process.env.FORMBRIDGE_SHIP_CACHE = "1";
-  if (flags.has("--fresh")) rmSync(path.join(root, ".cache", "answers"), { recursive: true, force: true });
+  if (flags.has("--fresh")) {
+    for (const folder of ["answers", "interviews"]) rmSync(path.join(root, ".cache", folder), { recursive: true, force: true });
+  }
 }
 process.env.MAX_MODEL_CALLS_PER_DAY = "2000";
+process.env.FORMBRIDGE_PATIENCE_MS = "600000"; // The free plan allows only a few requests a minute.
 Object.assign(process.env, { NODE_ENV: "test" }); // No log line for every call.
 
-const { extractPage } = await import("@/lib/claude/extract");
-const { verifyPage } = await import("@/lib/claude/verify");
-const { explainFields } = await import("@/lib/claude/explain");
-const { startSession, interviewTurn } = await import("@/lib/claude/interview");
+const { extractPage } = await import("@/lib/ai/extract");
+const { verifyPage } = await import("@/lib/ai/verify");
+const { explainFields } = await import("@/lib/ai/explain");
+const { startSession, interviewTurn } = await import("@/lib/ai/interview");
 
-const FIVE_MINUTES = 300_000;
-const signal = () => AbortSignal.timeout(FIVE_MINUTES);
+const signal = () => AbortSignal.timeout(15 * 60_000);
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -86,7 +82,7 @@ const asImage = (page: NodePage, number: number, count: number) => ({
   pageCount: count,
 });
 const time = (usage: readonly UsageRecord[]) => usage.reduce((ms, u) => ms + u.milliseconds, 0) / 1000;
-const cost = (usage: readonly UsageRecord[]) => usage.reduce((sum, u) => sum + (u.costUsd ?? Number.NaN), 0);
+const paidPrice = (usage: readonly UsageRecord[]) => usage.reduce((sum, u) => sum + (u.paidPriceUsd ?? Number.NaN), 0);
 
 type Reading = { form: FormDoc; missed: FormField[]; decoys: { planted: number; caught: number }; label: Label; result: FormResult };
 
@@ -168,7 +164,7 @@ async function readForm(label: Label): Promise<Reading> {
       },
       secondsToRead: Math.max(...waits),
       secondsToExplain: explaining.length ? Math.max(...explaining.map((u) => u.milliseconds)) / 1000 : 0,
-      costUsd: cost(usage),
+      paidPriceUsd: paidPrice(usage),
       models: [...new Set(usage.map((u) => u.model))].sort(),
       calls: usage.length,
       fromCache: usage.some((u) => u.fromCache),
@@ -181,11 +177,11 @@ async function readForm(label: Label): Promise<Reading> {
 // ---------------------------------------------------------------------------
 
 const MAX_TURNS = 60;
-const DONT_KNOW: Partial<Record<Person["language"], string>> & { en: string } = { en: "I don't know", es: "no lo sÃ©", ar: "Ù„Ø§ Ø£Ø¹Ø±Ù" };
+const DONT_KNOW: Partial<Record<Person["language"], string>> & { en: string } = { en: "I don't know", es: "no lo sé", ar: "لا أعرف" };
+type Talk = { answers: Answers; turns: number; finished: boolean; rejected: Record<string, number>; usage: UsageRecord[] };
 
 /** A made-up person answers the real agent. They only ever say what is in their list of facts. */
-async function interviewPerson(person: Person, reading: Reading): Promise<InterviewResult> {
-  const { form, label } = reading;
+async function talkTo(person: Person, { form, label }: Reading): Promise<Talk> {
   const factFor = new Map([...pairFields(label.fields, form.fields)].map(([truthId, field]) => [field.id, truthId]));
   const usage: UsageRecord[] = [];
   const asked = new Map<string, number>();
@@ -213,17 +209,28 @@ async function interviewPerson(person: Person, reading: Reading): Promise<Interv
     if (times > 4) break; // Going round in circles.
     says = fact ? sayingFor(fact, times) : DONT_KNOW[person.language] ?? DONT_KNOW.en;
   }
+  return { answers: session.answers, turns, finished, rejected, usage };
+}
+
+async function interviewPerson(person: Person, reading: Reading): Promise<InterviewResult> {
+  const key = createHash("sha256").update(JSON.stringify([PROMPT_VERSION, person, reading.form])).digest("hex").slice(0, 40);
+  const file = path.join(root, ".cache", "interviews", `${key}.json`);
+  const fromCache = !rehearse && existsSync(file);
+  const talk = fromCache ? (JSON.parse(readFileSync(file, "utf8")) as Talk) : await talkTo(person, reading);
+  if (!rehearse && !fromCache) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(talk));
+  }
+  const { answers, usage, ...facts } = talk;
   return {
     form: person.form,
     about: person.about,
     language: person.language,
-    turns,
-    finished,
-    rejected,
-    ...scoreInterview(person, label.fields, form, session.answers),
-    secondsPerTurn: time(usage) / turns,
-    costUsd: cost(usage),
-    fromCache: false,
+    ...facts,
+    ...scoreInterview(person, reading.label.fields, reading.form, answers),
+    secondsPerTurn: time(usage) / talk.turns,
+    paidPriceUsd: paidPrice(usage),
+    fromCache,
   };
 }
 
@@ -237,6 +244,7 @@ async function refuse(file: string, wanted: string): Promise<EvalResult["refusal
     await extractPage(asImage(page!, 1, 1), signal());
     return { file, wanted, got: "read as a form" };
   } catch (error) {
+    stopIfUsedUp(error);
     return { file, wanted, got: error instanceof AppError ? error.code : "error" };
   }
 }
@@ -249,17 +257,12 @@ const interviews: InterviewResult[] = [];
 const failures: EvalResult["failures"] = [];
 const queue = [...labels];
 
-/** A new account may only speed up gradually. Answers so far are stored, so nothing is paid for twice. */
-async function patiently<T>(name: string, task: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await task();
-    } catch (error) {
-      if (!(error instanceof AppError) || error.code !== "busy" || attempt === 4) throw error;
-      console.log(`${name}: the service is busy, waiting a minute`);
-      await new Promise((r) => setTimeout(r, 60_000));
-    }
-  }
+/** Half a run would look like a bad result, so it is not reported. Every answer so far is stored. */
+function stopIfUsedUp(error: unknown) {
+  if (!(error instanceof AppError) || error.code !== "daily_limit") return;
+  console.log(`The free requests for today are used up. ${forms.length} of ${labels.length} forms are done and stored.`);
+  console.log("They come back at midnight in California. Run the same command again to go on from here.");
+  process.exit(1);
 }
 
 /** Two forms at a time. A form that fails is reported as a failure, not left out. */
@@ -267,16 +270,17 @@ await Promise.all(
   Array.from({ length: 2 }, async () => {
     for (let label = queue.shift(); label; label = queue.shift()) {
       try {
-        const reading = await patiently(label.id, () => readForm(label));
+        const reading = await readForm(label);
         forms.push(reading.result);
         const { score } = reading.result;
-        console.log(`${label.id}: found ${score.found}/${score.fields}, ${reading.result.secondsToRead.toFixed(0)} s, US$ ${reading.result.costUsd.toFixed(3)}`);
+        console.log(`${label.id}: found ${score.found}/${score.fields}, ${reading.result.secondsToRead.toFixed(0)} s`);
         for (const person of people.filter((p) => p.form === label.id)) {
-          const interview = await patiently(`${label.id} interview`, () => interviewPerson(person, reading));
+          const interview = await interviewPerson(person, reading);
           interviews.push(interview);
           console.log(`  interview: ${interview.right}/${interview.facts} facts right in ${interview.turns} turns`);
         }
       } catch (error) {
+        stopIfUsedUp(error);
         const code = error instanceof AppError ? error.code : "unexpected";
         failures.push({ id: label.id, fields: label.fields.length, code, detail: error instanceof Error ? error.message.slice(0, 300) : String(error) });
         console.log(`${label.id}: FAILED (${code})`);

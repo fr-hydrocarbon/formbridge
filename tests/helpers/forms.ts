@@ -49,7 +49,7 @@ export function extracted(overrides: Partial<ExtractedField> & Pick<ExtractedFie
     date_format: null,
     cells: null,
     existing_value: null,
-    box: { x1: 100, y1: 100, x2: 500, y2: 140 },
+    box_2d: [100, 60, 120, 300],
     confidence: "high",
     ...overrides,
   };

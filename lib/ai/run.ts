@@ -1,0 +1,277 @@
+import "server-only";
+import type { Interactions } from "@google/genai";
+import { z } from "zod";
+import { AppError, type ErrorCode } from "@/lib/errors";
+import { countModelCall, rest, restingFor } from "@/lib/server/limits";
+import { getClient, ModelFailure, retryHint, toAppError } from "./client";
+import { MODELS, paidPriceOf, type Component, type Role, type UsageRecord } from "./models";
+
+/** One step of a conversation: something said, a tool call, a tool result, or a thought. */
+export type Step = Interactions.Step;
+type Content = Interactions.Content;
+
+export const says = (...content: (Content | string)[]): Step => ({
+  type: "user_input",
+  content: content.map((part) => (typeof part === "string" ? { type: "text", text: part } : part)),
+});
+
+export type Question = {
+  role: Role;
+  component: Component;
+  system: string;
+  input: Step[];
+  /** The shape the answer has to have. */
+  schema: z.ZodType;
+  tools?: Interactions.Tool[];
+  thinking: "low" | "medium" | "high";
+  maxTokens: number;
+  signal: AbortSignal;
+  onText?: (textSoFar: string) => void;
+};
+
+export type ModelAnswer = {
+  /** Everything the model returned, untouched. Thoughts have to go back exactly as they came. */
+  steps: Step[];
+  text: string;
+  /** The answer ran out of room, so the end of it is missing. */
+  cutOff: boolean;
+  usage: UsageRecord;
+};
+
+const MINUTE = 60_000;
+/** How long a model is left alone after a failure that has nothing to do with the question. */
+const REST: Partial<Record<ErrorCode, number>> = {
+  daily_limit: 60 * MINUTE,
+  busy: MINUTE / 2,
+  model_timeout: MINUTE / 2,
+};
+/** A filter can be wrong about a harmless form. The other model gets a try before we give up. */
+const WORTH_A_SECOND_TRY = new Set<ErrorCode>(["declined", "malformed_output"]);
+/** How long to wait for a free place before saying that the service is busy. The eval waits longer. */
+const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || 45_000;
+
+/** Asks one question. When the first choice is busy, used up or refuses, the stand-by takes over. */
+export async function ask(question: Question): Promise<ModelAnswer> {
+  const models = MODELS[question.role];
+  const giveUpAt = Date.now() + patience();
+  for (;;) {
+    let failure: AppError | null = null;
+    for (const model of models) {
+      if (restingFor(model) > 0) continue;
+      countModelCall();
+      try {
+        return await askModel(model, question);
+      } catch (error) {
+        failure = toAppError(error);
+        if (question.signal.aborted) throw failure;
+        const pause = REST[failure.code];
+        if (pause) rest(model, failure.code === "daily_limit" ? pause : (retryHint(error) ?? pause));
+        else if (!WORTH_A_SECOND_TRY.has(failure.code)) throw failure;
+      }
+    }
+    if (failure && WORTH_A_SECOND_TRY.has(failure.code)) throw failure;
+
+    const wait = Math.max(0, Math.min(...models.map(restingFor)));
+    if (Date.now() + wait > giveUpAt) throw failure ?? new AppError(wait > MINUTE ? "daily_limit" : "busy");
+    await sleep(wait, question.signal);
+  }
+}
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new AppError("model_timeout"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+
+async function askModel(model: string, question: Question): Promise<ModelAnswer> {
+  const { onText, signal } = question;
+  const started = Date.now();
+  const request = {
+    model,
+    // By default Google would keep the conversation for later turns. It travels with each request instead.
+    store: false,
+    automatic_continuation: false,
+    system_instruction: question.system,
+    input: question.input,
+    ...(question.tools ? { tools: question.tools } : {}),
+    response_format: { type: "text", mime_type: "application/json", schema: toModelSchema(question.schema) },
+    generation_config: { thinking_level: question.thinking, max_output_tokens: question.maxTokens },
+  };
+  // Trying again is decided in ask(), where the other model can step in.
+  const options = { signal, maxRetries: 0 };
+
+  if (!onText) {
+    const answer = await getClient().interactions.create({ ...request, stream: false }, options);
+    return finish(model, question.component, started, answer, answer.steps ?? [], textIn(answer.steps ?? []));
+  }
+
+  const stream = await getClient().interactions.create({ ...request, stream: true }, options);
+  let text = "";
+  for await (const event of stream) {
+    if (event.event_type === "error") throw new ModelFailure(event.error?.code ?? "api_error");
+    if (event.event_type === "step.delta" && event.delta.type === "text") onText((text += event.delta.text));
+    if (event.event_type === "interaction.completed") {
+      return finish(model, question.component, started, event.interaction, [], text);
+    }
+  }
+  throw new ModelFailure("api_error"); // The stream ended without an ending.
+}
+
+const textIn = (steps: readonly Step[]): string =>
+  steps
+    .flatMap((step) => (step.type === "model_output" ? (step.content ?? []) : []))
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("");
+
+type Finished = { status: string; usage?: Interactions.Usage; errors?: { code?: string }[] };
+
+function finish(
+  model: string,
+  component: Component,
+  started: number,
+  answer: Finished,
+  steps: Step[],
+  text: string,
+): ModelAnswer {
+  if (!["completed", "requires_action", "incomplete"].includes(answer.status)) {
+    throw new ModelFailure(answer.errors?.[0]?.code ?? "api_error");
+  }
+  const tokens = {
+    inputTokens: answer.usage?.total_input_tokens ?? 0,
+    cachedTokens: answer.usage?.total_cached_tokens ?? 0,
+    outputTokens: (answer.usage?.total_output_tokens ?? 0) + (answer.usage?.total_thought_tokens ?? 0),
+  };
+  const usage: UsageRecord = {
+    component,
+    model,
+    ...tokens,
+    paidPriceUsd: paidPriceOf(model, tokens),
+    milliseconds: Date.now() - started,
+    fromCache: false,
+  };
+  logUsage(usage);
+  return { steps, text, cutOff: answer.status === "incomplete", usage };
+}
+
+/** One line per call: sizes and time. Never any text from the form or the person. */
+function logUsage(used: UsageRecord): void {
+  if (process.env.NODE_ENV === "test") return;
+  const { component, model, milliseconds, inputTokens, cachedTokens, outputTokens } = used;
+  console.info(JSON.stringify({ call: component, model, ms: milliseconds, in: inputTokens, cached: cachedTokens, out: outputTokens }));
+}
+
+/**
+ * The JSON schema that goes to the API. Limits such as maxLength make its grammar larger and
+ * can get a request rejected, so they are left out here and checked by Zod afterwards.
+ */
+export function toModelSchema(schema: z.ZodType): object {
+  return simplify(z.toJSONSchema(schema) as JsonSchema);
+}
+
+type JsonSchema = { [key: string]: unknown };
+const KEPT = ["title", "description", "type", "enum", "required"];
+
+function simplify(node: JsonSchema): JsonSchema {
+  const branches = node.anyOf as JsonSchema[] | undefined;
+  const real = branches?.filter((b) => b.type !== "null");
+  if (branches && real?.length === 1 && branches.length === 2) {
+    // "A string or nothing" is one type list instead of a choice between two schemas.
+    const inner = simplify(real[0]!);
+    return { ...inner, ...pick(node), type: [inner.type, "null"] };
+  }
+  const kept = pick(node);
+  if (node.properties) {
+    kept.properties = Object.fromEntries(
+      Object.entries(node.properties as Record<string, JsonSchema>).map(([name, child]) => [name, simplify(child)]),
+    );
+  }
+  if (node.items) kept.items = simplify(node.items as JsonSchema);
+  return kept;
+}
+const pick = (node: JsonSchema): JsonSchema =>
+  Object.fromEntries(KEPT.filter((key) => node[key] !== undefined).map((key) => [key, node[key]]));
+
+export type StructuredResult<T> = {
+  value: T;
+  usage: UsageRecord[];
+  /** What was wrong with the first answer, if it needed the retry. */
+  retriedBecause: string | null;
+  /** Problems that survived the retry. The caller has to degrade safely, not ignore them. */
+  unresolved: string[];
+};
+
+const LONGEST_REJECTED = 60_000;
+/** The most the Flash models can write in one answer. */
+const MOST_TOKENS = 65_536;
+
+/**
+ * One question that must be answered with JSON of a given shape.
+ *
+ * The answer is checked twice: against the schema, and against rules the schema cannot
+ * express (`check`). If either fails, the model gets one more try with the exact problems.
+ */
+export async function runStructured<S extends z.ZodType>(
+  options: Omit<Question, "input" | "schema" | "tools"> & {
+    content: Content[];
+    schema: S;
+    check?: (value: z.infer<S>) => string[];
+  },
+): Promise<StructuredResult<z.infer<S>>> {
+  const { content, check, ...question } = options;
+  const usage: UsageRecord[] = [];
+  let input = [says(...content)];
+  let maxTokens = question.maxTokens;
+  let retriedBecause: string | null = null;
+
+  for (let attempt = 1; ; attempt++) {
+    const lastTry = attempt === 2;
+    const answer = await ask({ ...question, input, maxTokens });
+    usage.push(answer.usage);
+
+    // Half an answer is thrown away unread. Everything else has to pass both checks.
+    const parsed: Parsed<z.infer<S>> = answer.cutOff
+      ? { ok: false, problems: ["The answer was cut off because it was too long."] }
+      : parseAnswer(answer.text, options.schema);
+    const problems = parsed.ok ? (check?.(parsed.value) ?? []) : parsed.problems;
+    if (parsed.ok && (problems.length === 0 || lastTry)) {
+      return { value: parsed.value, usage, retriedBecause, unresolved: problems };
+    }
+    if (lastTry) throw new AppError("malformed_output", null, { cause: new Error(problems.slice(0, 3).join("; ")) });
+
+    retriedBecause = problems.slice(0, 20).join("\n");
+    if (answer.cutOff) maxTokens = Math.min(maxTokens * 2, MOST_TOKENS);
+    // A fresh question, so that the stand-by can take it over too.
+    const rejected = answer.cutOff ? "" : `\nThe rejected answer, as a JSON string: ${JSON.stringify(answer.text.slice(0, LONGEST_REJECTED))}\n`;
+    input = [
+      says(
+        ...content,
+        `An earlier answer to this was rejected by a validator:\n${retriedBecause}\n${rejected}\nLook again and return the complete, corrected JSON.`,
+      ),
+    ];
+  }
+}
+
+type Parsed<T> = { ok: true; value: T } | { ok: false; problems: string[] };
+
+export function parseAnswer<S extends z.ZodType>(text: string, schema: S): Parsed<z.infer<S>> {
+  if (!text.trim()) return { ok: false, problems: ["The answer was empty."] };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (error) {
+    return { ok: false, problems: [`The answer is not valid JSON: ${(error as Error).message}`] };
+  }
+  const result = schema.safeParse(json);
+  if (result.success) return { ok: true, value: result.data };
+  return {
+    ok: false,
+    problems: result.error.issues.map((issue) => `${issue.path.join(".") || "(top level)"}: ${issue.message}`),
+  };
+}

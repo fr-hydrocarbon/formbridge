@@ -1,31 +1,25 @@
 import "server-only";
-import type Anthropic from "@anthropic-ai/sdk";
+import type { Interactions } from "@google/genai";
 import { AppError } from "@/lib/errors";
 import { extractionProblems, toFormFields, type PageRead } from "@/lib/form/merge";
 import { PageExtractionSchema, type PageExtraction } from "@/lib/form/schema";
 import type { Probe } from "@/lib/image/probe";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
-import { READER_MODEL, type UsageRecord } from "./models";
+import type { UsageRecord } from "./models";
 import { EXTRACT_SYSTEM } from "./prompts";
 import { runStructured } from "./run";
 
 export type PageImage = { bytes: Uint8Array; probe: Probe; page: number; pageCount: number };
 
-export function imageBlock(image: PageImage): Anthropic.Beta.Messages.BetaImageBlockParam {
-  return {
-    type: "image",
-    source: {
-      type: "base64",
-      media_type: image.probe.type,
-      data: Buffer.from(image.bytes).toString("base64"),
-    },
-    // If a page is ever too big, fail loudly. A silent resize would shift every box.
-    transformations: { oversized_image: "error" },
-  };
-}
+export const imagePart = (image: PageImage): Interactions.ImageContent => ({
+  type: "image",
+  mime_type: image.probe.type,
+  data: Buffer.from(image.bytes).toString("base64"),
+  // Twice the usual detail. Forms are full of small print.
+  resolution: "ultra_high",
+});
 
-export const imageNote = ({ probe, page, pageCount }: PageImage) =>
-  `This is page ${page} of ${pageCount}. The image is ${probe.width} x ${probe.height} pixels.`;
+export const imageNote = ({ page, pageCount }: PageImage) => `This is page ${page} of ${pageCount}.`;
 
 /** Degrees to turn the image clockwise so that the page stands upright. */
 const TURN = { upright: 0, turned_left: 90, upside_down: 180, turned_right: 270 } as const;
@@ -42,7 +36,7 @@ export async function extractPage(
   signal: AbortSignal,
   onFieldCount?: (found: number) => void,
 ): Promise<ExtractResult> {
-  const key = cacheKey("extract", READER_MODEL, [image.bytes, `${image.page}/${image.pageCount}`]);
+  const key = cacheKey("extract", [image.bytes, `${image.page}/${image.pageCount}`]);
   const cached = await readCache<Stored>(key);
 
   let result: Stored;
@@ -51,14 +45,14 @@ export async function extractPage(
   } else {
     let lastCount = 0;
     result = await runStructured({
+      role: "first_reader",
       component: "extract",
-      model: READER_MODEL,
       system: EXTRACT_SYSTEM,
-      content: [imageBlock(image), { type: "text", text: `${imageNote(image)} List its fields.` }],
+      content: [imagePart(image), { type: "text", text: `${imageNote(image)} List its fields.` }],
       schema: PageExtractionSchema,
-      check: (page) => extractionProblems(page, image.probe),
-      effort: "medium",
-      maxTokens: 32_000,
+      check: extractionProblems,
+      thinking: "medium",
+      maxTokens: 40_000,
       signal,
       onText: (soFar) => {
         // Every field starts with its id, so counting ids shows progress before the JSON is complete.
@@ -88,7 +82,7 @@ export async function extractPage(
       issuer: page.issuer?.trim().slice(0, 600) || null,
       language: page.language.trim().slice(0, 40) || "en",
       textAimedAtAi: page.text_aimed_at_ai.map((t) => t.slice(0, 2000)).slice(0, 20),
-      fields: toFormFields(page, image.page, image.probe),
+      fields: toFormFields(page, image.page),
     },
   };
 }

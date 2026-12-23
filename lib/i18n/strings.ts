@@ -32,7 +32,11 @@ const en = {
   uprightQuestion: "Are the words the right way up?",
   readMyForm: "Read my form",
   whatIsSent:
-    "To read your form, FormBridge sends pictures of its pages and your answers to Claude, an AI made by Anthropic, which may keep them for up to 30 days. FormBridge keeps no copy. Your finished form is made on this device.",
+    "To read your form, FormBridge sends pictures of its pages and your answers to Gemini, an AI made by Google. FormBridge keeps no copy. Your finished form is made on this device.",
+  freeNotice:
+    "This free demo is not private. Google may use what you send to improve its products, and people may read it.",
+  freePromise: "This form shows no real personal details, and I will use made-up answers.",
+  freeAnswers: "This free demo is not private. Use made-up answers.",
   orSample: "No form at hand? Try one of ours.",
   sampleNote: "Some are real US government forms. The others are made up for testing.",
 
@@ -128,8 +132,9 @@ const en = {
   callsMade: "AI calls",
   timeWorking: "Time the AI worked",
   costTotal: "Cost",
+  costFree: "Free. On the paid plan it would be about {price}.",
   costUnknown: "Unknown",
-  fromCache: "stored answers, no new cost",
+  fromCache: "stored answers",
 
   sheetTitle: "Your answer sheet",
   sheetForYou: "This page is for you. Do not hand it in.",
@@ -169,7 +174,11 @@ const es: Strings = {
   uprightQuestion: "¿Las palabras están al derecho?",
   readMyForm: "Leer mi formulario",
   whatIsSent:
-    "Para leer su formulario, FormBridge envía fotos de las páginas y sus respuestas a Claude, una IA de Anthropic, que puede guardarlas hasta 30 días. FormBridge no guarda ninguna copia. Su formulario terminado se crea en este dispositivo.",
+    "Para leer su formulario, FormBridge envía fotos de las páginas y sus respuestas a Gemini, una IA de Google. FormBridge no guarda ninguna copia. Su formulario terminado se crea en este dispositivo.",
+  freeNotice:
+    "Esta demostración gratuita no es privada. Google puede usar lo que usted envíe para mejorar sus productos, y puede haber personas que lo lean.",
+  freePromise: "Este formulario no muestra datos personales reales, y voy a usar respuestas inventadas.",
+  freeAnswers: "Esta demostración gratuita no es privada. Use respuestas inventadas.",
   orSample: "¿No tiene un formulario a mano? Pruebe uno de los nuestros.",
   sampleNote: "Algunos son formularios reales del gobierno de EE. UU. Los demás son inventados para hacer pruebas.",
 
@@ -268,8 +277,9 @@ const es: Strings = {
   callsMade: "Llamadas a la IA",
   timeWorking: "Tiempo que trabajó la IA",
   costTotal: "Costo",
+  costFree: "Gratis. En el plan de pago sería alrededor de {price}.",
   costUnknown: "Desconocido",
-  fromCache: "respuestas guardadas, sin costo nuevo",
+  fromCache: "respuestas guardadas",
 
   sheetTitle: "Su hoja de respuestas",
   sheetForYou: "Esta hoja es para usted. No la entregue.",
@@ -320,11 +330,15 @@ const errorsEn: Record<ErrorCode, ErrorText> = {
   busy: { title: "The AI service is busy", help: "Wait a minute, then try again. Your form is still here." },
   no_api_key: {
     title: "The AI is not connected",
-    help: "Whoever runs this site needs to add a working Claude API key.",
+    help: "Whoever runs this site needs to add a working Gemini API key.",
+  },
+  region: {
+    title: "This demo can't run in your country",
+    help: "It uses a free AI service, and the rules of that service do not allow it there.",
   },
   daily_limit: {
     title: "This site has reached its limit for today",
-    help: "Come back tomorrow. Your form was not sent anywhere.",
+    help: "It uses an AI service with a daily limit. Try again tomorrow.",
   },
   session_expired: {
     title: "This conversation can't be continued",
@@ -381,11 +395,15 @@ const errorsEs: Record<ErrorCode, ErrorText> = {
   },
   no_api_key: {
     title: "La IA no está conectada",
-    help: "La persona que administra este sitio debe agregar una clave válida de la API de Claude.",
+    help: "La persona que administra este sitio debe agregar una clave válida de la API de Gemini.",
+  },
+  region: {
+    title: "Esta demostración no puede funcionar en su país",
+    help: "Usa un servicio gratuito de IA, y las reglas de ese servicio no lo permiten allí.",
   },
   daily_limit: {
     title: "Este sitio llegó a su límite de hoy",
-    help: "Vuelva mañana. Su formulario no se envió a ninguna parte.",
+    help: "Usa un servicio de IA con un límite diario. Intente de nuevo mañana.",
   },
   session_expired: {
     title: "No se puede continuar esta conversación",

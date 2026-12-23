@@ -7,18 +7,19 @@ import { POST as interview } from "@/app/api/interview/route";
 import { GET as status } from "@/app/api/status/route";
 import { POST as verify } from "@/app/api/verify/route";
 import { resetLimits } from "@/lib/server/limits";
-import { json, startFakeClaude, type FakeRequest } from "./helpers/fake-claude";
+import { json, startFakeGemini, wordsOf, type FakeRequest } from "./helpers/fake-gemini";
 import { extracted, field, form, page } from "./helpers/forms";
 
-const KEY = "sk-ant-secret-not-real";
+const KEY = "AIza-secret-not-real";
 const photo = readFileSync(path.join(process.cwd(), "samples/forms/clinic-intake.jpg"));
 const site = "http://formbridge.test";
 
-let fake: Awaited<ReturnType<typeof startFakeClaude>>;
+let fake: Awaited<ReturnType<typeof startFakeGemini>>;
 beforeAll(async () => {
-  fake = await startFakeClaude(() => json({}));
-  vi.stubEnv("ANTHROPIC_BASE_URL", fake.url);
-  vi.stubEnv("ANTHROPIC_API_KEY", KEY);
+  fake = await startFakeGemini(() => json({}));
+  vi.stubEnv("GEMINI_BASE_URL", fake.url);
+  vi.stubEnv("GEMINI_API_KEY", KEY);
+  vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "1");
 });
 afterAll(() => fake.close());
 beforeEach(() => resetLimits());
@@ -58,7 +59,7 @@ describe("POST /api/extract", () => {
     ["a page after the last one", { page: "2" }, 400, "bad_request"],
     ["a file that only claims to be an image", { image: new Blob(["hello"], { type: "image/png" }) }, 415, "unsupported_file"],
     ["an image over the limit", { image: new Blob([new Uint8Array(4_300_000)]) }, 413, "file_too_big"],
-  ])("refuses %s before calling Claude", async (_, change, code, reason) => {
+  ])("refuses %s before calling a model", async (_, change, code, reason) => {
     fake.respondWith(() => json(readPage));
     const answer = await read(await extract(pageRequest(change as Record<string, string | Blob>)));
     expect(answer).toMatchObject({ status: code, lines: [{ type: "error", code: reason }] });
@@ -72,9 +73,16 @@ describe("POST /api/extract", () => {
   });
 
   it("never passes on what the API said about an error", async () => {
-    fake.respondWith(() => ({ error: { status: 401, type: "authentication_error", message: `invalid x-api-key ${KEY}` } }));
+    fake.respondWith(() => ({ error: { status: 401, code: "authentication", message: `API key not valid: ${KEY}` } }));
     const { lines } = await read(await extract(pageRequest()));
     expect(lines).toEqual([{ type: "error", code: "no_api_key", detail: null }]);
+  });
+
+  it("does not serve a visitor from a country where the free service may not be used", async () => {
+    fake.respondWith(() => json(readPage));
+    const { lines } = await read(await extract(pageRequest({}, { "x-vercel-ip-country": "FR" })));
+    expect(lines).toEqual([{ type: "error", code: "region", detail: null }]);
+    expect(fake.requests).toHaveLength(0);
   });
 
   it("slows down one visitor without stopping the others", async () => {
@@ -135,7 +143,7 @@ describe("POST /api/interview", () => {
 
     const turn = { kind: "turn", session, says: "Ana", language: "es", edits: [] };
     expect((await read(await interview(jsonRequest(turn)))).lines.at(-1)).toMatchObject({ type: "result" });
-    expect(JSON.stringify(fake.requests.at(-1)!.messages)).toContain("Ana");
+    expect(JSON.stringify(fake.requests.at(-1)!.input)).toContain("Ana");
   });
 
   it("refuses a session that was changed on the way", async () => {
@@ -157,13 +165,20 @@ describe("POST /api/interview", () => {
 });
 
 describe("GET /api/status", () => {
-  it("says whether a key is set and whether a script is answering, and nothing else", async () => {
-    expect((await read(status())).lines).toEqual([{ live: true, scripted: true }]);
-    vi.stubEnv("ANTHROPIC_BASE_URL", "");
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    expect((await read(status())).lines).toEqual([{ live: false, scripted: false }]);
-    vi.stubEnv("ANTHROPIC_BASE_URL", fake.url);
-    vi.stubEnv("ANTHROPIC_API_KEY", KEY);
+  const from = (country?: string) =>
+    status(new Request(site, { headers: country ? { "x-vercel-ip-country": country } : {} }));
+
+  it("says what will not work, whether the free plan is used and whether a script is answering", async () => {
+    expect((await read(from("US"))).lines).toEqual([{ problem: null, free: true, scripted: true }]);
+    expect((await read(from("DE"))).lines).toMatchObject([{ problem: "region" }]);
+    vi.stubEnv("GEMINI_PAID", "1");
+    expect((await read(from("DE"))).lines).toMatchObject([{ problem: null, free: false }]);
+    vi.stubEnv("GEMINI_PAID", "");
+    vi.stubEnv("GEMINI_BASE_URL", "");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    expect((await read(from())).lines).toEqual([{ problem: "no_api_key", free: true, scripted: false }]);
+    vi.stubEnv("GEMINI_BASE_URL", fake.url);
+    vi.stubEnv("GEMINI_API_KEY", KEY);
   });
 });
 
@@ -176,6 +191,6 @@ const verdict = (id: string) => ({
   differs_in: id === "p1_name" ? "nothing" : "not_on_page",
 });
 function idsIn(request: FakeRequest): string[] {
-  const text = (request.messages[0]!.content as { text?: string }[]).find((b) => b.text)!.text!;
+  const text = wordsOf(request.input[0]);
   return (JSON.parse(text.slice(text.indexOf("{"))) as { fields: { id: string }[] }).fields.map((f) => f.id);
 }

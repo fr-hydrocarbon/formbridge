@@ -1,8 +1,9 @@
 /**
  * Runs the whole app in a real browser, from choosing a language to the downloaded PDF.
  *
- *   npm run build && npm run e2e            Claude is played by a script. Free. Proves the plumbing.
- *   npm run build && npm run e2e -- --real  Uses the key in .env.local. COSTS MONEY (about US$ 3).
+ *   npm run build && npm run e2e            The AI is played by a script. Proves the plumbing.
+ *   npm run build && npm run e2e -- --real  Uses the key in .env.local, and part of the free
+ *                                           requests of the day.
  *
  * Needs Google Chrome. Pictures and PDFs go to .cache. With --real, the four screenshots for
  * the submission are also copied to docs/screenshots.
@@ -16,7 +17,7 @@ import type { Box } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { errorText, translator } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
-import { startFakeClaude, type FakeReply } from "../tests/helpers/fake-claude";
+import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
 import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
 import { MARIA, ROSA, sayingFor, YOUSSEF, type Person } from "./lib/people";
 import { similarity } from "./lib/scoring";
@@ -46,18 +47,20 @@ function keep(picture: string, name: string) {
 if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run build first");
 
 // ---------------------------------------------------------------------------
-// The site, and whoever plays Claude
+// The site, and whoever plays the AI
 // ---------------------------------------------------------------------------
 
 const standIn = await createStandIn({ paceMs: 20 });
-const claude = real ? null : await startFakeClaude(standIn.respond);
+const ai = real ? null : await startFakeGemini(standIn.respond);
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
   cwd: root,
   stdio: ["ignore", "pipe", "pipe"],
   env: {
     ...process.env,
     MAX_MODEL_CALLS_PER_DAY: "5000",
-    ...(claude ? { ANTHROPIC_BASE_URL: claude.url, ANTHROPIC_API_KEY: "test-key-not-real" } : { FORMBRIDGE_DEV_CACHE: "1" }),
+    ...(ai
+      ? { GEMINI_BASE_URL: ai.url, GEMINI_API_KEY: "test-key-not-real", GEMINI_PAID: "", FORMBRIDGE_PATIENCE_MS: "1" }
+      : { GEMINI_BASE_URL: "", FORMBRIDGE_DEV_CACHE: "1" }),
   },
 });
 const serverLog: string[] = [];
@@ -92,7 +95,7 @@ class Visit {
     readonly language: LanguageCode,
   ) {}
 
-  static async start(browser: Browser, name: string, language: LanguageCode, phone = false): Promise<Visit> {
+  static async start(browser: Browser, name: string, language: LanguageCode, { phone = false, country = "US" } = {}): Promise<Visit> {
     const context = await browser.newContext({
       viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
       deviceScaleFactor: phone ? 3 : 1.5,
@@ -100,7 +103,7 @@ class Visit {
       isMobile: phone,
       acceptDownloads: true,
       // Each visitor gets an address of their own, as real ones would.
-      extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${++visitor}` },
+      extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${++visitor}`, "x-vercel-ip-country": country },
     });
     const page = await context.newPage();
     open.set(name, page);
@@ -157,8 +160,16 @@ class Visit {
     await this.page.locator(".drafts li").first().waitFor();
   }
 
-  async read() {
+  /** For a file of their own, people have to say that it holds nothing private. */
+  async send() {
+    const promise = this.page.locator(".promise input");
+    this.check(await this.button("readMyForm").isDisabled(), "a file could be sent without the promise");
+    await promise.check();
     await this.button("readMyForm").click();
+  }
+
+  async read() {
+    await this.send();
     await this.page.locator(".review, .reading .error-note").first().waitFor();
     const error = this.page.locator(".reading .error-note");
     if (await error.isVisible()) throw new Error(`Reading failed: ${await error.innerText()}`);
@@ -266,7 +277,7 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
   name: `full: ${person.form}, ${person.language}${phone ? ", phone" : ""}`,
   async go(browser) {
     const label = labels.get(person.form)!;
-    const visit = await Visit.start(browser, this.name, person.language, phone);
+    const visit = await Visit.start(browser, this.name, person.language, { phone });
     const shot = async (name: string, full = false) => pictures && (await visit.shot(`${pictures}-${name}`, full));
     await shot("1-welcome");
     await visit.accessible("welcome");
@@ -333,6 +344,10 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
     await visit.chooseLanguage();
     await visit.upload(path.join(SAMPLES_DIR, "forms", label.file));
     await visit.page.locator(".drafts li").nth(label.page_count - 1).waitFor();
+    if (id === "rent-help") {
+      await visit.shot(`${id}-add`, true);
+      await visit.accessible("add, own file");
+    }
     await visit.read();
     await visit.shot(`${id}-review`);
     await extra(visit, label);
@@ -349,10 +364,10 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
 });
 
 /** Each failure has to show its own sentence, and leave a way forward. */
-const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>): Run => ({
+const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>, country?: string): Run => ({
   name: `error: ${code}`,
   async go(browser) {
-    const visit = await Visit.start(browser, this.name, "es");
+    const visit = await Visit.start(browser, this.name, "es", { country });
     await visit.chooseLanguage();
     await prepare(visit);
     const note = visit.page.locator(".error-note");
@@ -365,13 +380,18 @@ const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>): Run
 });
 const uploadAndRead = (file: string) => async (visit: Visit) => {
   await visit.upload(path.join(SAMPLES_DIR, file));
-  await visit.button("readMyForm").click();
+  await visit.send();
 };
 const forced = (component: string, ...replies: FakeReply[]) => async (visit: Visit) => {
   for (const reply of replies) standIn.force(component, reply);
   await uploadAndRead("forms/clinic-intake.jpg")(visit);
 };
-const nonsense: FakeReply = { content: [{ type: "text", text: '{"page_kind": "form", "fields": [' }] };
+const nonsense = saying('{"page_kind": "form", "fields": [');
+/** Both models have to fail, or the stand-by saves the day. The hint lets them recover before the next run. */
+const bothFail = (status: number, code: string) => {
+  const reply: FakeReply = { error: { status, code, message: "Please retry in 0.1s." } };
+  return forced("extract", reply, reply);
+};
 
 const inParallel: Run[] = [
   quickRun("food-benefits", "en"),
@@ -398,16 +418,19 @@ const inParallel: Run[] = [
   failRun("broken_file", (visit) =>
     visit.upload({ name: "half.jpg", mimeType: "image/jpeg", buffer: readFileSync(path.join(SAMPLES_DIR, "forms/clinic-intake.jpg")).subarray(0, 400) }),
   ),
+  failRun("region", async () => {}, "DE"),
   failRun("too_many_pages", async (visit) => {
     const page = path.join(SAMPLES_DIR, "forms/clinic-intake.jpg");
     await visit.upload(page, page, page, page);
   }),
 ];
 const oneByOne: Run[] = [
-  failRun("model_timeout", forced("extract", { error: { status: 504, type: "timeout_error" } })),
+  failRun("model_timeout", bothFail(504, "deadline_exceeded")),
   failRun("malformed_output", forced("extract", nonsense, nonsense)),
-  failRun("declined", forced("extract", { content: [], stop_reason: "refusal" })),
-  failRun("busy", forced("extract", { error: { status: 529, type: "overloaded_error" } })),
+  failRun("declined", bothFail(400, "safety")),
+  failRun("busy", bothFail(503, "service_unavailable")),
+  // Comes last: a model that is used up is left alone for an hour.
+  failRun("daily_limit", bothFail(429, "quota_exceeded")),
 ];
 /** Three complete runs, one after the other. This is the bar for adding anything new. */
 const threeInARow: Run[] = [
@@ -454,13 +477,13 @@ try {
 } finally {
   await browser.close();
   server.kill();
-  await claude?.close();
+  await ai?.close();
 }
 
 for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.seconds.toFixed(1).padStart(5)} s  ${r.name}`);
 for (const f of failures) console.log(`  ✗ ${f.run}: ${f.what}`);
 const problems = [...accessibility].flatMap(([screen, found]) => [...found].map((f) => `${screen}: ${f}`));
 console.log(problems.length ? `Accessibility problems:\n  ${problems.join("\n  ")}` : "Accessibility: no WCAG A or AA problems found by axe");
-console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with Claude" : "with a script playing Claude"}`);
+console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with the real models" : "with a script playing the AI"}`);
 writeFileSync(path.join(out, "server.log"), serverLog.join(""));
 if (failures.length || problems.length) process.exitCode = 1;
