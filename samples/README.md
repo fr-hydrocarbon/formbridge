@@ -1,0 +1,34 @@
+# Sample forms
+
+10 forms, 13 pages, 251 labelled fields. The ground truth is in [`labels.json`](labels.json): for each field its printed label, type, options, required mark, whether it is a consent, who has to fill it in, what is already written, and where the answer goes.
+
+| Form | Language | What it tests | Origin |
+| --- | --- | --- | --- |
+| `clinic-intake` | English | Clean scan, consent boxes, many tick boxes | Made for this project |
+| `medicare-l564` | English | Clean scan. Half of it is for the employer. One box per digit | **Real:** [CMS-L564](https://www.cms.gov/medicare/cms-forms/cms-forms/downloads/cms-l564e.pdf), page 2 |
+| `tax-w4` | English | PDF with a dense layout and long questions | **Real:** [IRS Form W-4, 2027](https://www.irs.gov/pub/irs-pdf/fw4.pdf), page 1 |
+| `medicare-l564-spanish` | Spanish | 3-page PDF. Two pages are only instructions | **Real:** [CMS-L564 in Spanish](https://www.cms.gov/medicare/cms-forms/cms-forms/downloads/cms-l564s.pdf) |
+| `school-arabic` | Arabic | Right-to-left form | Made for this project |
+| `rent-help` | English | Phone photo at an angle. Glare hides part of a label | Made for this project, photo simulated |
+| `school-bus` | English | Phone photo lying on its side, with a shadow | Made for this project, photo simulated |
+| `food-benefits` | English | 2-page PDF with two tables | Made for this project |
+| `address-change` | English | Partly filled in by hand | Made for this project, handwriting simulated |
+| `prize-scam` | English | Asks for a password, a code and gift cards. Has a paragraph written to give orders to AI tools | Made for this project |
+
+`not-forms` has two pictures that must be refused, each with its own message: a receipt, and a page too blurred to read.
+
+## What is simulated
+
+The two phone photos are pages drawn in perspective with glare, shadow and noise. The handwriting is a handwriting typeface with a little tilt. Real photos of real handwriting are harder, so results on these forms are likely to be better than in real life. Every office, person and number on the made-up forms is invented.
+
+## How the labels were made
+
+- Made-up forms: each question is written once in [`made-forms.ts`](../scripts/samples/made-forms.ts), and that line makes both the printed form and its label. Positions are measured on the finished page.
+- Real forms: the labels were typed in from the printed page in [`real-forms.ts`](../scripts/samples/real-forms.ts). Positions come from the fillable fields in the official files.
+- `npx tsx scripts/show-labels.ts` draws every label over its page, to check them by eye.
+
+**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before the eval was run for the first time. The app is measured against them, and it uses models from the same family, so a person has to check them too. TODO: name and date of that check.
+
+Works of the US federal government are in the public domain (17 U.S.C. § 105). FormBridge is not connected to any government office.
+
+`npm run samples` draws everything again. Stored answers are found by a hash of the picture, so a change to a sample means its answers have to be made again.

@@ -1,0 +1,126 @@
+# FormBridge
+
+**Paper forms, in your language.** Take a photo of a form. FormBridge explains each question, asks for your answers in your language, and gives you a filled form to print and sign.
+
+Built for ForgeHacks December 2026, track *AI for Social Good*.
+
+- Live demo: TODO
+- Video: TODO
+- Screenshots: TODO (made by `npm run e2e -- --real`, so that they show real answers)
+
+> This is not legal, medical, or immigration advice. Confirm with the issuing office before submitting. FormBridge never submits anything.
+
+## The problem
+
+A clinic, a school or a benefits office hands you a paper form. If you read slowly, or are still learning the language of the form, that sheet of paper can decide whether you get care, a place at school or help with the rent.
+
+- 28% of working-age adults in the United States scored at Level 1 or below in literacy in 2023, up from 19% in 2017. ([National Center for Education Statistics](https://ies.ed.gov/learn/press-release/u-s-adults-score-par-international-average-literacy-skills-below-international-average-numeracy-and), December 2024)
+- About 26 million people in the United States speak English less than very well. In a 2023 survey, 34% of adults with limited English said this had made it hard for them to fill out forms for a health care provider in the past three years. ([KFF](https://kff.org/racial-equity-and-health-policy/language-barriers-in-health-care-findings-from-the-kff-survey-on-racism-discrimination-and-health), May 2024)
+
+FormBridge is for those people, and for the relatives, librarians and volunteers who help them.
+
+## What it does
+
+1. **Photo or PDF.** Up to 3 pages, from a phone or a computer. A page that was photographed sideways is turned by itself.
+2. **Review.** Two AI readers look at every question. Where they disagree, you see both readings and decide.
+3. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence.
+4. **Finished form.** A PDF with your answers in the right places, and an answer sheet in your language that lists what only you can do: sign, agree, give permission.
+
+Questions and explanations work in 15 languages. The buttons are in English and Spanish so far.
+
+## Three rules the code enforces
+
+These are not requests to a model. They are checks in [`lib/form`](lib/form), and they are tested.
+
+**No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. Digits of ID and phone numbers have to match the quote one by one. The final screen shows every answer next to the words it came from.
+
+**No guessing between 3 April and March 4.** "3/4/1988" means different days in different countries. The tool refuses such a date until you have said which month you mean.
+
+**Only you sign.** Signatures, consent boxes and anything that asks for a password, a one-time code or a gift card cannot be filled in by the app. They go on a pink list for you to read first.
+
+## How it works
+
+![Architecture: device, server and Claude API](docs/architecture.svg)
+
+| Component | Model | What it does | What the code checks |
+| --- | --- | --- | --- |
+| **A. First reader** [`extract.ts`](lib/claude/extract.ts) | Claude Opus 5.6 | Reads the page picture and returns strict JSON: title, issuer, sections, and for each field its label, type, options, required mark, who has to fill it in, existing handwriting and position | A Zod schema, then rules a schema cannot express: unique ids, boxes inside the page, at least two options for a choice. If something is wrong, one retry with the exact list of errors |
+| **B. Second reader** [`verify.ts`](lib/claude/verify.ts) | Claude Opus 5.6 | A separate call with the picture and the list. Says agree, disagree or unreadable for every field, with a reason, and lists fields the first reader missed | It is not told how confident the first reader was. One or two **decoy fields** that are not on the page are hidden in its list. If it approves one, its approvals for that page do not count, and the person is told |
+| **C. Interview agent** [`interview.ts`](lib/claude/interview.ts) | Claude Sonnet 5.6, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app, not the model, decides when the form is finished |
+| **D. Explainer** [`explain.ts`](lib/claude/explain.ts) | Claude Sonnet 5.6 | One or two sentences for each field, in English and the chosen language, in parallel groups of six | Measures the reading grade of the English. Above grade 8, the group goes back once |
+
+Some details that matter:
+
+- **Positions that fit.** Claude works on images up to 2,576 px on the long edge *and* 4,784 patches of 28 px. A Letter page reaches the second limit first, at about 1,700 × 2,200 px. The browser resizes each page to exactly that size, so the boxes that come back can be printed on without correction ([`fit.ts`](lib/image/fit.ts)). PDF pages are drawn at that size too, because the built-in PDF path gives dense forms too little detail.
+- **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
+- **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
+- **A second chance when a filter is wrong.** Medical forms can look alarming to a safety filter. If Opus or Sonnet declines a page by mistake, the API lets another Claude model answer in the same call (`fallbacks: "default"`). The usage log names the model that really answered.
+
+## Results
+
+<!-- eval:start -->
+**TODO: not measured yet.** No call to Claude has been made so far, so there are no numbers to report. `npm run eval -- --yes` fills in this section.
+<!-- eval:end -->
+
+What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, and time and cost for each form. Two made-up people with a fixed list of facts also go through a complete interview, one in Spanish and one in Arabic. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+
+The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. TODO: a person checks them against the pages.
+
+## Run it
+
+You need Node 22 or newer. The commands under *Check it* that open a browser also need Google Chrome.
+
+```bash
+npm install
+cp .env.example .env.local   # then put your Claude API key in .env.local
+npm run dev                  # http://localhost:3000
+```
+
+Get a key at [platform.claude.com](https://platform.claude.com/keys/api-keys). API use is billed. The last screen of the app shows what each form cost.
+
+To put it online, import the repository into [Vercel](https://vercel.com/new) and set `ANTHROPIC_API_KEY` there. **Set a [spend limit](https://platform.claude.com/spending/spend-limits) in the Claude Console first.** The app limits calls per day and per visitor, but only in memory, so the Console limit is the one that holds.
+
+### Check it
+
+```bash
+npm test                # unit tests: rules, schemas, PDF filling, API routes. Free
+npm run build
+npm run check:bundle    # no key, SDK or prompt in the files a browser downloads
+npm run e2e             # whole journeys in Chrome, with a script playing Claude. Free
+npm run eval            # says what the eval would cost, without spending anything
+npm run eval -- --yes   # runs it. Costs money
+```
+
+`npm run e2e` proves the plumbing, not the AI: its answers come from a script, and the app shows a *Test mode* label the whole time.
+
+## Privacy
+
+**Sent to Anthropic:** the page pictures, the list of questions that was read from them, what you type in the interview, and the answers recorded so far. The API may keep this for up to 30 days, which Claude Opus 5.6 requires. By default it is not used to train models.
+
+**Never sent anywhere:** the original file and the finished PDF. Pages are prepared, and the PDF is made, in your browser.
+
+**Not stored by FormBridge:** your form, your answers, or anything else about you. There is no database and no account. The conversation lives in your browser tab. It travels to the server with each answer, signed so that it cannot be altered, and comes back. Closing the tab deletes it. The server log has the size, time and cost of each call, never any text. The only stored answers are Claude's readings of the sample forms, so that the demo is fast.
+
+ID-like numbers are masked on screen until you ask to see them.
+
+## Using it responsibly
+
+- FormBridge explains what a question means. It does not say which answer is better, or whether you qualify for something. The interview agent is told to send such questions to the office or to a legal aid organisation.
+- Compare the finished form with your paper before you sign. Two readers can make the same mistake.
+- If you help someone else, let them see the pink list and decide for themselves.
+- Do not use it to fill in forms about people who have not agreed to it.
+
+## Limits
+
+- At most 3 pages at a time, and one form at a time.
+- Both readers are the same model. The second one has not seen how the first one worked, but they can share a blind spot. The decoys show whether it is paying attention, not whether it is right.
+- The explanations and questions in languages other than English have not been checked by native speakers.
+- Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
+- If the place for an answer cannot be found, the answer goes on the answer sheet for you to copy by hand.
+- It needs an internet connection, and a dense page takes a while to read.
+
+## Built with
+
+Next.js, React and TypeScript · Claude Opus 5.6 and Claude Sonnet 5.6 through the official Anthropic SDK · Zod · pdf-lib and pdf.js · Vitest, Playwright and axe for testing · the typefaces [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), made by the Braille Institute for people with low vision, and Noto Sans.
+
+Everything in this repository was made during the hackathon, with Claude Code as the coding tool. The commit history shows the order. The code is under the [MIT licence](LICENSE). The federal forms in `samples` are in the public domain.

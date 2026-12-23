@@ -300,6 +300,16 @@ const result: EvalResult = {
 const folder = rehearse ? path.join(root, ".cache", "rehearsal") : path.join(root, "docs");
 mkdirSync(folder, { recursive: true });
 writeFileSync(path.join(folder, "eval.json"), `${JSON.stringify(result, null, 1)}\n`);
-writeFileSync(path.join(folder, "eval.md"), writeReport(result));
+const report = writeReport(result);
+writeFileSync(path.join(folder, "eval.md"), report);
+if (!rehearse && result.complete) {
+  // The README shows the summary word for word, so the two cannot drift apart.
+  const readme = path.join(root, "README.md");
+  const summary = report.slice(report.indexOf("## Summary") + "## Summary".length, report.indexOf("\n## Each form")).trim();
+  const block = `Run on ${result.date}. [Full report](docs/eval.md), with every mistake.\n\n${summary}`;
+  const text = readFileSync(readme, "utf8");
+  const updated = text.replace(/(<!-- eval:start -->\n)[\s\S]*?(\n<!-- eval:end -->)/, (_, start: string, end: string) => start + block + end);
+  if (updated !== text) writeFileSync(readme, updated);
+}
 console.log(`${((Date.now() - started) / 1000).toFixed(0)} s. Report: ${path.relative(root, path.join(folder, "eval.md"))}`);
 if (failures.length) process.exitCode = 1;
