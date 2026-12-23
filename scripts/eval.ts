@@ -3,7 +3,8 @@
  *
  * Needs a key in .env.local. On Google's free plan this costs nothing, but it uses a good
  * part of the free requests of the day. Answers are kept in .cache, so if the requests run
- * out, the same command goes on the next day where it stopped.
+ * out, the same command goes on the next day where it stopped. Leave out --fresh then, or it
+ * starts from zero. The first reader gets 20 free requests a day, and one full run takes at least 16.
  *
  *   npm run eval                 Runs everything and writes docs/eval.json and docs/eval.md.
  *   npm run eval -- rent-help    Only the forms whose name contains one of these words.
@@ -290,7 +291,7 @@ const queue = [...labels];
 function stopIfUsedUp(error: unknown) {
   if (!(error instanceof AppError) || error.code !== "daily_limit") return;
   console.log(`The free requests for today are used up. ${forms.length} of ${labels.length} forms are done and stored.`);
-  console.log("They come back at midnight in California. Run the same command again to go on from here.");
+  console.log("They come back at midnight in California. Then run the same command, but without --fresh, to go on from here.");
   process.exit(1);
 }
 
