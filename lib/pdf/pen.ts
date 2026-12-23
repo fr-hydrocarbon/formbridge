@@ -1,5 +1,5 @@
 import { degrees, rgb, type Color, type PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
-import { seenSize, toPdfPoint, wrapText, LINE_HEIGHT, type Frame, type Measure } from "./layout";
+import { seenSize, toPdfPoint, wrapText, LINE_HEIGHT, type Frame, type Measure, type Point } from "./layout";
 
 /**
  * Draws text that the embedded font cannot. Arabic, Bengali, Hindi and Thai need real text
@@ -31,6 +31,8 @@ export function toColor(hex: string): Color {
 export class Pen {
   readonly width: number;
   readonly height: number;
+  /** Everything is turned around this point while `along` is at work. */
+  private slant: { angle: number; left: number; top: number } | null = null;
   private readonly glyphs: ReadonlySet<number>;
 
   constructor(
@@ -45,6 +47,31 @@ export class Pen {
     this.glyphs = glyphs ?? new Set(fonts.regular.getCharacterSet());
   }
 
+  /**
+   * Writes along a line that is not level, as in a photo of a form. `fall` is how far the line
+   * sinks for each step to the right, and it goes through the given point.
+   */
+  async along<T>(fall: number, left: number, top: number, write: () => Promise<T>): Promise<T> {
+    this.slant = { angle: Math.atan(fall), left, top };
+    try {
+      return await write();
+    } finally {
+      this.slant = null;
+    }
+  }
+
+  private at(left: number, top: number): Point {
+    if (!this.slant) return toPdfPoint(this.frame, left, top);
+    const [cos, sin] = [Math.cos(this.slant.angle), Math.sin(this.slant.angle)];
+    const [right, down] = [left - this.slant.left, top - this.slant.top];
+    return toPdfPoint(this.frame, this.slant.left + right * cos - down * sin, this.slant.top + right * sin + down * cos);
+  }
+
+  /** PDF turns counterclockwise. A line that sinks to the right is turned clockwise. */
+  private get turn() {
+    return degrees(this.frame.rotation - ((this.slant?.angle ?? 0) * 180) / Math.PI);
+  }
+
   canType(text: string): boolean {
     return SHAPED_BY_FONT.test(text) && [...text].every((c) => c === "\n" || this.glyphs.has(c.codePointAt(0)!));
   }
@@ -57,27 +84,27 @@ export class Pen {
   /** One line of text with its baseline at `top`. */
   type(text: string, left: number, top: number, size: number, options: { bold?: boolean; color?: string } = {}): void {
     if (!text) return;
-    const { x, y } = toPdfPoint(this.frame, left, top);
+    const { x, y } = this.at(left, top);
     this.page.drawText(text, {
       x,
       y,
       size,
       font: options.bold ? this.fonts.bold : this.fonts.regular,
       color: toColor(options.color ?? BLACK),
-      rotate: degrees(this.frame.rotation),
+      rotate: this.turn,
     });
   }
 
   async picture(png: Uint8Array, left: number, top: number, width: number, height: number): Promise<void> {
     const image = await this.doc.embedPng(png);
-    const { x, y } = toPdfPoint(this.frame, left, top + height);
-    this.page.drawImage(image, { x, y, width, height, rotate: degrees(this.frame.rotation) });
+    const { x, y } = this.at(left, top + height);
+    this.page.drawImage(image, { x, y, width, height, rotate: this.turn });
   }
 
   line(x1: number, y1: number, x2: number, y2: number, thickness: number, color = BLACK): void {
     this.page.drawLine({
-      start: toPdfPoint(this.frame, x1, y1),
-      end: toPdfPoint(this.frame, x2, y2),
+      start: this.at(x1, y1),
+      end: this.at(x2, y2),
       thickness,
       color: toColor(color),
     });

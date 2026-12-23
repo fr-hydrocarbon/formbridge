@@ -99,14 +99,16 @@ describe("places on the page", () => {
     expect(crossFits(box(0.1, 0.085, 0.114, 0.096), printed)).toBe(false); // One line too high.
   });
 
-  it("counts an answer only if it stands on its line, also when the page is tilted", () => {
+  it("counts an answer only if it stands on its line from end to end, also when the page is tilted", () => {
     const straight = truth({ id: "a", label: "A", box: box(0.1, 0.1, 0.5, 0.13) });
-    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.127), straight, false)).toBe(true);
-    expect(standsOnLine(box(0.1, 0.08, 0.5, 0.11), straight, false)).toBe(false); // On the label.
+    expect(standsOnLine({ box: box(0.1, 0.1, 0.5, 0.127) }, straight)).toBe(true);
+    expect(standsOnLine({ box: box(0.1, 0.08, 0.5, 0.11) }, straight)).toBe(false); // On the label.
+    expect(standsOnLine({ box: null }, straight)).toBe(false);
     const tilted = { ...straight, line: { x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.13 } };
-    expect(standsOnLine(box(0.1, 0.08, 0.5, 0.102), tilted, false)).toBe(true);
-    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.128), tilted, false)).toBe(false);
-    expect(standsOnLine(box(0.1, 0.1, 0.5, 0.128), tilted, true)).toBe(true); // Arabic begins at the other end.
+    expect(standsOnLine({ box: box(0.1, 0.08, 0.5, 0.102) }, tilted)).toBe(false); // Begins well, then hangs above it.
+    expect(standsOnLine({ box: box(0.1, 0.09, 0.5, 0.115) }, tilted)).toBe(false); // Only right in the middle.
+    expect(standsOnLine({ box: box(0.1, 0.09, 0.5, 0.115), tilt: 0.075 }, tilted)).toBe(true);
+    expect(standsOnLine({ box: box(0.1, 0.09, 0.5, 0.115), tilt: -0.075 }, tilted)).toBe(false);
   });
 
   it("turns the printed lines with the page", () => {

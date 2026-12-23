@@ -56,8 +56,12 @@ async function placeAnswer(pen: Pen, form: FormDoc, field: FormField, answer: An
   if (!field.box) return "no_position";
   const area = toArea(field.box, pen);
   const text = textForPaper(field, answer.value, form.language).normalize("NFC");
-  if (field.cells && placeInCells(pen, area, text, field.cells)) return null;
-  return placeText(pen, area, text, directionOf(form.language) === "rtl");
+  const write = async () => {
+    if (field.cells && placeInCells(pen, area, text, field.cells)) return null;
+    return placeText(pen, area, text, directionOf(form.language) === "rtl");
+  };
+  if (!field.tilt) return write();
+  return pen.along((field.tilt * pen.height) / pen.width, area.left + area.width / 2, area.top + area.height, write);
 }
 
 /** An X, the mark that every form accepts. */

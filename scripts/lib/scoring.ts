@@ -1,6 +1,5 @@
 import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
 import type { TruthField } from "../samples/paper";
-import { directionOf } from "@/lib/i18n/languages";
 import type { Person } from "./people";
 
 /**
@@ -69,13 +68,19 @@ export function crossFits(predicted: Box, truth: Box): boolean {
   return x >= truth.x1 - slack && x <= truth.x2 + slack && y >= truth.y1 - slack && y <= truth.y2 + slack;
 }
 
-/** Would an answer stand on the printed line? Measured where the writing begins, because a photo can be tilted. */
-export function standsOnLine(predicted: Box, truth: TruthField, rightToLeft: boolean): boolean {
-  if (!truth.box) return false;
+/**
+ * Would an answer stand on the printed line? Measured near both ends of its space: on a tilted
+ * photo an answer can begin on the line and then run into it.
+ */
+export function standsOnLine({ box, tilt = 0 }: Pick<FormField, "box" | "tilt">, truth: Pick<TruthField, "box" | "line">): boolean {
+  if (!box || !truth.box) return false;
   const { x1, y1, x2, y2 } = truth.line ?? { x1: truth.box.x1, y1: truth.box.y2, x2: truth.box.x2, y2: truth.box.y2 };
-  const [start, inwards] = rightToLeft ? [predicted.x2, -0.03] : [predicted.x1, 0.03];
-  const line = y1 + ((y2 - y1) * (start + inwards - x1)) / (x2 - x1 || 1);
-  return Math.abs(predicted.y2 - line) <= CLOSE;
+  const middle = (box.x1 + box.x2) / 2;
+  const edge = (box.x2 - box.x1) * 0.05;
+  return [box.x1 + edge, box.x2 - edge].every((x) => {
+    const line = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1 || 1);
+    return Math.abs(box.y2 + tilt * (x - middle) - line) <= CLOSE;
+  });
 }
 
 /** True if the middle of the predicted box lies in the real answer space, give or take 1% of the page. */
@@ -223,7 +228,6 @@ export function scoreForm(
     decoysCaught: decoys.caught,
   };
 
-  const rightToLeft = directionOf(form.language) === "rtl";
   for (const t of truth) {
     if (t.value !== null) score.written++;
     else score.blank++;
@@ -249,7 +253,7 @@ export function scoreForm(
       if (valueOk) score.rightWritten++;
       else score.misread.push({ label: t.label, truth: t.value, read: f.existingValue });
     } else if (f.existingValue === null) score.rightBlank++;
-    countPlaces(score, t, f, rightToLeft);
+    countPlaces(score, t, f);
     countCheck(score, f, isRight(t, f));
   }
   for (const f of form.fields) if (!used.has(f.id)) countCheck(score, f, false);
@@ -257,7 +261,7 @@ export function scoreForm(
 }
 
 /** Where ink would go. A place that was not found counts as missed, and so does one that is nearly right. */
-function countPlaces(score: FormScore, t: TruthField, f: FormField, rightToLeft: boolean): void {
+function countPlaces(score: FormScore, t: TruthField, f: FormField): void {
   if (t.value !== null || t.type === "signature") return; // The app writes nothing there.
   if (t.type === "checkbox") {
     score.ticks++;
@@ -275,7 +279,7 @@ function countPlaces(score: FormScore, t: TruthField, f: FormField, rightToLeft:
     });
   } else {
     score.lines++;
-    if (f.box && standsOnLine(f.box, t, rightToLeft)) score.linesHit++;
+    if (standsOnLine(f, t)) score.linesHit++;
   }
 }
 

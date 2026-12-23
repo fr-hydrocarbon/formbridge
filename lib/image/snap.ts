@@ -1,6 +1,5 @@
 import type { PageCheck, PageRead } from "@/lib/form/merge";
 import type { Box, FormField } from "@/lib/form/schema";
-import { directionOf } from "@/lib/i18n/languages";
 
 /**
  * A model knows roughly where an answer goes. That is not good enough for ink: the stand-by
@@ -15,7 +14,7 @@ export type Gray = { width: number; height: number; data: Uint8Array | Uint8Clam
 /** Both readers in one go, so that no two fields end up on the same line. */
 export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, check: C, picture: Gray): { read: PageRead; check: C } {
   const missed = check?.missed ?? [];
-  const placed = snapToPaper([...read.fields, ...missed], picture, directionOf(read.language) === "rtl");
+  const placed = snapToPaper([...read.fields, ...missed], picture);
   return {
     read: { ...read, fields: placed.slice(0, read.fields.length) },
     check: check && { ...check, missed: placed.slice(read.fields.length) },
@@ -23,13 +22,14 @@ export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, ch
 }
 
 /** Moves every field to the line or tick box it belongs to. What cannot be found stays where the model put it. */
-export function snapToPaper(fields: readonly FormField[], picture: Gray, rightToLeft = false): FormField[] {
+export function snapToPaper(fields: readonly FormField[], picture: Gray): FormField[] {
   const ink = inkOf(picture);
   const ticks = snapTicks(fields, findTickBoxes(ink), ink);
-  const spaces = snapSpaces(fields, findRules(ink), ink, rightToLeft);
+  const spaces = snapSpaces(fields, findRules(ink), ink);
   return fields.map((field) => ({
     ...field,
-    box: spaces.get(field.id) ?? ticks.get(field.id) ?? field.box,
+    box: ticks.get(field.id) ?? field.box,
+    ...spaces.get(field.id),
     options: field.options.map((option, i) => ({ ...option, box: ticks.get(`${field.id}/${i}`) ?? option.box })),
   }));
 }
@@ -247,12 +247,13 @@ function snapTicks(fields: readonly FormField[], boxes: readonly Rect[], { width
 // Lines to write on
 // ---------------------------------------------------------------------------
 
-/** A printed line. In a photo it can be a little tilted. `parts` is set if it is made of several short ones. */
-type Rule = { left: number; right: number; yAt: (x: number) => number; thickness: number; parts?: readonly Rule[] };
+/** A printed line. In a photo it can be a little tilted. `isGrid` is set for the bottom of a row of letter boxes. */
+type Rule = { left: number; right: number; slope: number; yAt: (x: number) => number; thickness: number; isGrid?: boolean };
 
 function findRules(ink: Ink): Rule[] {
-  const rules: Rule[] = [];
-  for (const runs of shapesOf(ink, Math.round(ink.width * 0.008))) {
+  const thin = withoutBlocks(ink);
+  const rules = dashedRules(thin);
+  for (const runs of shapesOf(thin, Math.round(ink.width * 0.008))) {
     let [left, right, pixels, sumX, sumY] = [Infinity, -Infinity, 0, 0, 0];
     for (const { from, to, y } of runs) {
       const n = to - from + 1;
@@ -276,9 +277,69 @@ function findRules(ink: Ink): Rule[] {
     const slope = together / spread;
     const tall = runs.at(-1)!.y - runs[0]!.y;
     if (Math.abs(slope) > 0.12 || tall > Math.abs(slope) * length + thickness * 2 + 4) continue;
-    rules.push({ left, right, thickness, yAt: (x) => meanY + slope * (x - meanX) });
+    rules.push({ left, right, slope, thickness, yAt: (x) => meanY + slope * (x - meanX) });
   }
   return rules;
+}
+
+/** "- - - - -" and "........" are lines to write on, too. The dots that lead to an amount are farther apart. */
+function dashedRules(ink: Ink): Rule[] {
+  const dashes = shapesOf(ink, 2).flatMap((runs): Rule[] => {
+    const left = Math.min(...runs.map((r) => r.from));
+    const right = Math.max(...runs.map((r) => r.to)) + 1;
+    const thickness = runs.at(-1)!.y - runs[0]!.y + 1;
+    if (right - left > ink.width * 0.016 || thickness > ink.height * 0.0025) return [];
+    const y = (runs[0]!.y + runs.at(-1)!.y) / 2;
+    return [{ left, right, slope: 0, thickness, yAt: () => y }];
+  });
+  dashes.sort((a, b) => a.left - b.left);
+  const rows: Rule[][] = [];
+  const open = new Map<number, Rule[]>(); // The row that ended last at each height.
+  for (const dash of dashes) {
+    const y = Math.round(dash.yAt(0));
+    const row = [0, -1, 1, -2, 2].map((d) => open.get(y + d)).find((r) => {
+      const last = r?.at(-1);
+      return last && dash.left > last.right && dash.left - last.right < ink.width * 0.008 && Math.abs(dash.right - dash.left - last.right + last.left) < 5;
+    });
+    if (row) row.push(dash);
+    else rows.push([dash]);
+    open.set(y, row ?? rows.at(-1)!);
+  }
+  return rows
+    .filter((row) => row.length >= 8)
+    .map((row) => ({ ...through(row), left: row[0]!.left, right: row.at(-1)!.right }))
+    .filter((r) => Math.abs(r.slope) <= 0.12);
+}
+
+/** The ink without solid areas such as a black heading bar. A line that touches one would otherwise be taken for a part of it. */
+function withoutBlocks({ width, height, at }: Ink): Ink {
+  const most = height * 0.005;
+  const thin = at.slice();
+  const since = new Int32Array(width).fill(-1); // For each column, the row where the ink began.
+  for (let y = 0; y <= height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (y < height && at[y * width + x]) {
+        if (since[x]! < 0) since[x] = y;
+      } else if (since[x]! >= 0) {
+        if (y - since[x]! > most) for (let up = since[x]!; up < y; up++) thin[up * width + x] = 0;
+        since[x] = -1;
+      }
+    }
+  }
+  // An upright stroke that only crosses a line leaves a small gap in it, which is closed again.
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    let last = -Infinity;
+    for (let x = 0; x < width; x++) {
+      if (!thin[row + x]) {
+        if (!at[row + x]) last = -Infinity;
+        continue;
+      }
+      if (x - last > 1 && x - last <= 9) thin.fill(1, row + last + 1, row + x);
+      last = x;
+    }
+  }
+  return { width, height, at: thin };
 }
 
 /** How much empty paper there is above a line, between two columns. The very ends are left out, because a table has borders there. */
@@ -303,17 +364,16 @@ function emptyAbove(ink: Ink, rule: Rule, from: number, to: number): number {
 }
 
 type Candidate = { field: FormField; rule: Rule; from: number; to: number; empty: number; cost: number };
+type Space = Pick<FormField, "box" | "tilt">;
 
-function snapSpaces(fields: readonly FormField[], rules: readonly Rule[], ink: Ink, rightToLeft: boolean): Map<string, Box> {
-  const wanted = fields.flatMap((field) => {
-    // Nothing gets printed where something is already written.
-    if (!field.box || field.type === "checkbox" || field.options.length || field.existingValue !== null) return [];
-    const candidates = linesFor(field, field.box, rules, ink);
-    return candidates.length ? [candidates] : [];
-  });
-  const placed = new Map<string, Box>();
-  for (const { field, rule, empty } of assign(wanted, ink.height * 0.045)) placed.set(field.id, boxAbove(field, rule, empty, ink, rightToLeft));
-  return placed;
+function snapSpaces(fields: readonly FormField[], rules: readonly Rule[], ink: Ink): Map<string, Space> {
+  // Nothing gets printed where something is already written.
+  const blank = fields.filter((f) => f.box && f.type !== "checkbox" && f.options.length === 0 && f.existingValue === null);
+  const wanted = blank.map((field) => linesFor(field, field.box!, rules, ink)).filter((candidates) => candidates.length > 0);
+  const found = new Map(assign(wanted, ink.height * 0.045).map(({ field, rule, empty }) => [field.id, spaceAbove(field, rule, empty, ink)]));
+  const spaces = [...found.values()];
+  for (const field of blank) if (!found.has(field.id)) found.set(field.id, tiltedLike(spaces, field.box!));
+  return found;
 }
 
 /** The printed lines that could belong to a field, the likeliest first. */
@@ -321,16 +381,15 @@ function linesFor(field: FormField, box: Box, rules: readonly Rule[], ink: Ink):
   const { width, height } = ink;
   const [left, right, bottom] = [box.x1 * width, box.x2 * width, box.y2 * height];
   const wide = right - left;
-  const middle = (left + right) / 2;
   const candidates: Candidate[] = [];
-  const grid = field.cells ? gridLines(rules, left, right, middle, ink) : [];
-  for (const rule of grid.length ? grid : rules) {
+  // Letter boxes only go to letter boxes. If none are found, the field stays where it is.
+  for (const rule of field.cells ? gridLines(field, field.cells, rules, left, right, ink) : rules) {
     const [from, to] = [Math.max(left, rule.left), Math.min(right, rule.right)];
     if (to - from < Math.min(wide, rule.right - rule.left) * 0.6 || to - from < wide * 0.4) continue;
     const off = rule.yAt((from + to) / 2) - bottom;
     if (off < -height * 0.03 || off > height * 0.037) continue;
-    const empty = rule.parts ? 0 : emptyAbove(ink, rule, from, to);
-    if (!rule.parts && empty < height * 0.0075) continue; // A line under a heading, not a line to write on.
+    const empty = rule.isGrid ? 0 : emptyAbove(ink, rule, from, to);
+    if (!rule.isGrid && empty < height * 0.0075) continue; // A line under a heading, not a line to write on.
     // A line that begins and ends where the field does is very likely the right one.
     const ends = Math.min(Math.abs(rule.left - left), width * 0.05) + Math.min(Math.abs(rule.right - right), width * 0.05);
     const cost = ends < width * 0.025 ? Math.abs(off) * 0.4 : Math.abs(off) + ends * 0.15;
@@ -340,29 +399,51 @@ function linesFor(field: FormField, box: Box, rules: readonly Rule[], ink: Ink):
 }
 
 /**
- * The bottom of "SSN |_|_|_| - |_|_| - |_|_|_|_|". It can be several short lines, which count as
- * one. The upright strokes that rise from it tell it from the top of the boxes.
+ * The bottom of "SSN |_|_|_| - |_|_| - |_|_|_|_|". It can be one line, several short ones, or part
+ * of a line across the whole page. What tells it from all others are the strokes that rise from it.
  */
-function gridLines(rules: readonly Rule[], left: number, right: number, middle: number, ink: Ink): Rule[] {
-  const slack = (right - left) * 0.06;
-  const inside = rules.filter((r) => r.left > left - slack && r.right < right + slack);
-  return inside.flatMap((first): Rule[] => {
-    const parts = inside.filter((p) => Math.abs(p.yAt(middle) - first.yAt(middle)) < 4);
+function gridLines(field: FormField, cells: number, rules: readonly Rule[], left: number, right: number, ink: Ink): Rule[] {
+  const middle = (left + right) / 2;
+  const slack = (right - left) / cells / 2;
+  const tall = (field.box!.y2 - field.box!.y1) * ink.height;
+  const near = rules.filter((r) => r.right > left - slack && r.left < right + slack);
+  return near.flatMap((first): Rule[] => {
+    const parts = near.filter((p) => Math.abs(p.yAt(middle) - first.yAt(middle)) < 4);
     if (parts[0] !== first) return []; // Each row of lines once.
-    const strokes = parts.reduce((n, part) => n + strokesOn(part, ink), 0);
-    if (strokes < 2) return [];
-    return [{ ...first, left: Math.min(...parts.map((p) => p.left)), right: Math.max(...parts.map((p) => p.right)), parts }];
+    const line = {
+      ...through(parts),
+      left: Math.max(left - slack, Math.min(...parts.map((p) => p.left))),
+      right: Math.min(right + slack, Math.max(...parts.map((p) => p.right))),
+      isGrid: true,
+    };
+    return strokesOn(line, tall, ink) >= Math.max(2, cells * 0.6) ? [line] : [];
   });
 }
 
-/** Upright strokes that stand on a line, not counting its two ends. */
-function strokesOn(rule: Rule, ink: Ink): number {
+/** One line through several short ones at the same height. A single box is too short to show the slope of its row. */
+function through(parts: readonly Rule[]): Rule {
+  const ends = parts.flatMap((p) => [p.left, p.right].map((x) => ({ x, y: p.yAt(x), weight: p.right - p.left })));
+  const all = ends.reduce((sum, e) => sum + e.weight, 0);
+  const mean = (value: (e: (typeof ends)[number]) => number) => ends.reduce((sum, e) => sum + value(e) * e.weight, 0) / all;
+  const [meanX, meanY] = [mean((e) => e.x), mean((e) => e.y)];
+  const slope = mean((e) => (e.x - meanX) * (e.y - meanY)) / (mean((e) => (e.x - meanX) ** 2) || 1);
+  return { ...parts[0]!, slope, yAt: (x) => meanY + slope * (x - meanX) };
+}
+
+/** Upright strokes that rise from a line to at least half the height of its letter boxes. */
+function strokesOn(line: Rule, tall: number, ink: Ink): number {
   let count = 0;
-  let wasInk = true;
-  for (let x = rule.left + 4; x <= rule.right - 4; x++) {
-    const now = isInk(ink, x, Math.round(rule.yAt(x) - rule.thickness / 2 - 5));
-    if (now && !wasInk) count++;
-    wasInk = now;
+  let last = -Infinity;
+  for (let x = Math.round(line.left) - 2; x <= line.right + 2; x++) {
+    const foot = line.yAt(x) - line.thickness / 2;
+    let rises = true;
+    for (let up = 5; rises && up <= Math.max(5, tall / 2); up += 4) {
+      const y = Math.round(foot - up);
+      rises = isInk(ink, x, y) || isInk(ink, x - 1, y) || isInk(ink, x + 1, y);
+    }
+    if (!rises) continue;
+    if (x - last > 4) count++;
+    last = x;
   }
   return count;
 }
@@ -372,14 +453,14 @@ function strokesOn(rule: Rule, ink: Ink): number {
  */
 function assign(wanted: readonly Candidate[][], unplaced: number): Candidate[] {
   if (wanted.length === 0) return [];
-  // A long line under several columns has a slot for each of them.
+  // A long line under several columns has a slot for each of them. The narrowest fields make the slots,
+  // because a field as wide as the page would turn the whole line into a single one.
   const slots: Candidate[] = [];
   const slotOf = (c: Candidate): number => {
-    const same = slots.findIndex(
-      (s) => Math.abs(s.rule.yAt(c.from) - c.rule.yAt(c.from)) < 2 && Math.min(s.to, c.to) - Math.max(s.from, c.from) > Math.min(s.to - s.from, c.to - c.from) * 0.3,
-    );
-    return same >= 0 ? same : slots.push(c) - 1;
+    const shared = (s: Candidate) => (Math.min(s.to, c.to) - Math.max(s.from, c.from)) / Math.min(s.to - s.from, c.to - c.from);
+    return slots.findIndex((s) => Math.abs(s.rule.yAt(c.from) - c.rule.yAt(c.from)) < 2 && shared(s) > 0.3);
   };
+  for (const c of wanted.flat().sort((a, b) => a.to - a.from - (b.to - b.from))) if (slotOf(c) < 0) slots.push(c);
   const choices = wanted.map((candidates) => {
     const best = new Map<number, Candidate>();
     for (const c of candidates) {
@@ -434,18 +515,35 @@ function cheapest(cost: readonly (readonly number[])[]): number[] {
   for (let c = 1; c <= columns; c++) if (rowOf[c]) result[rowOf[c]! - 1] = c - 1;
   return result;
 }
-function boxAbove(field: FormField, rule: Rule, empty: number, { width, height }: Ink, rightToLeft: boolean): Box {
+
+/**
+ * No line was found, for example under a bright reflection. The lines around it still show how
+ * the page is tilted there. The model drew its upright box around the whole tilted space, so the
+ * middle of the line is higher than the bottom of the box.
+ */
+function tiltedLike(spaces: readonly Space[], box: Box): Space {
+  const near = spaces
+    .map((s) => ({ tilt: s.tilt ?? 0, away: Math.abs(s.box!.y2 - box.y2) }))
+    .sort((a, b) => a.away - b.away)
+    .slice(0, 5)
+    .sort((a, b) => a.tilt - b.tilt);
+  const tilt = near[near.length >> 1]?.tilt ?? 0;
+  const drop = Math.abs(tilt) * (box.x2 - box.x1);
+  return tilt && box.y2 - box.y1 > drop ? { box: { ...box, y2: box.y2 - drop / 2 }, tilt } : { box };
+}
+
+function spaceAbove(field: FormField, rule: Rule, empty: number, { width, height }: Ink): Space {
   const { x1, x2, y1, y2 } = field.box!;
   const near = width * 0.03;
   const [left, right] = [x1 * width, x2 * width];
   // Letter boxes are divided evenly, so their width has to stay as it was read.
   const from = field.cells ? left : Math.abs(rule.left - left) < near ? rule.left : Math.max(left, rule.left);
   const to = field.cells ? right : Math.abs(rule.right - right) < near ? rule.right : Math.min(right, rule.right);
-  // On a tilted line, what counts is the end where the writing begins.
-  const start = Math.min(to - from, width * 0.12) / 2;
-  const bottom = rule.yAt(rightToLeft ? to - start : from + start) - rule.thickness / 2 - 1;
+  const bottom = rule.yAt((from + to) / 2) - rule.thickness / 2 - 1;
   const read = (y2 - y1) * height;
   const oneLine = height * 0.024;
   const tall = field.cells ? read : Math.min(empty, ["long_text", "address"].includes(field.type) ? Math.max(read, oneLine) : oneLine);
-  return { x1: from / width, x2: to / width, y1: Math.max(0, bottom - tall) / height, y2: bottom / height };
+  const box = { x1: from / width, x2: to / width, y1: Math.max(0, bottom - tall) / height, y2: bottom / height };
+  // A tenth of a degree is nothing that anybody could see.
+  return Math.abs(rule.slope) < 0.002 ? { box } : { box, tilt: (rule.slope * width) / height };
 }

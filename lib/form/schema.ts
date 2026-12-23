@@ -181,6 +181,11 @@ export const FormFieldSchema = z.object({
   cells: z.number().int().min(2).max(60).nullable(),
   existingValue: z.string().max(2000).nullable(),
   box: BoxSchema.nullable(),
+  /**
+   * On a tilted photo: how far the printed line sinks from the left edge of the page to the right
+   * one, as a fraction of the page height. The box then touches the line in its middle.
+   */
+  tilt: z.number().min(-0.2).max(0.2).optional(),
   confidence: z.enum(["high", "medium", "low"]),
   /** Who found the field. Fields the second reader spotted are only added when a person says so. */
   source: z.enum(["first_reader", "second_reader"]),

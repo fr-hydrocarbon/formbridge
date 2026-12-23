@@ -24,7 +24,8 @@
     "prepractice": "npm run assets",
     "practice": "tsx scripts/practice.ts",
     "e2e": "tsx scripts/e2e.ts",
-    "check:bundle": "tsx scripts/check-client-bundle.ts"
+    "check:bundle": "tsx scripts/check-client-bundle.ts",
+    "check:places": "tsx scripts/check-places.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

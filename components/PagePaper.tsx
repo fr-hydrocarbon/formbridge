@@ -10,11 +10,13 @@ import { directionOf } from "@/lib/i18n/languages";
 
 export type Marker = { id: string; number: number; tone: "agree" | "look" | "you" };
 
-const place = (box: Box): CSSProperties => ({
+/** `sinks` is how steep the printed line is on a tilted photo, as height for each step to the right. */
+const place = (box: Box, sinks = 0): CSSProperties => ({
   left: `${box.x1 * 100}%`,
   top: `${box.y1 * 100}%`,
   width: `${(box.x2 - box.x1) * 100}%`,
   height: `${(box.y2 - box.y1) * 100}%`,
+  ...(sinks ? { transform: `rotate(${Math.atan(sinks)}rad)`, transformOrigin: "50% 100%" } : {}),
 });
 
 /**
@@ -56,6 +58,7 @@ export function PagePaper({
   const pageHeight = size.width * (page.height / page.width);
   const view = follow ? zoomOn(focus?.box ?? null, size, pageHeight) : { scale: 1, x: 0, y: 0 };
   const fields = form.fields.filter((f) => f.page === number);
+  const steepness = (field: FormField) => ((field.tilt ?? 0) * page.height) / page.width;
 
   return (
     <div ref={frame} className={`paper-frame ${follow ? "paper-frame--follow" : ""}`} role="group" aria-label={label}>
@@ -69,12 +72,13 @@ export function PagePaper({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, there is nothing to optimise */}
         <img src={page.url} alt="" draggable={false} />
-        {focus?.box && <span className="paper-focus" style={place(focus.box)} />}
+        {focus?.box && <span className="paper-focus" style={place(focus.box, steepness(focus))} />}
         {fields.map((field) => (
-          <Ink key={field.id} field={field} form={form} answers={answers} pageHeight={pageHeight} />
+          <Ink key={field.id} field={field} form={form} answers={answers} pageHeight={pageHeight} sinks={steepness(field)} />
         ))}
         {markers.map((marker) => {
-          const box = fields.find((f) => f.id === marker.id)?.box;
+          const field = fields.find((f) => f.id === marker.id);
+          const box = field?.box;
           if (!box) return null;
           return (
             <button
@@ -89,7 +93,7 @@ export function PagePaper({
               ]
                 .filter(Boolean)
                 .join(" ")}
-              style={place(box)}
+              style={place(box, steepness(field))}
               onClick={() => onPick?.(marker.id)}
               aria-label={String(marker.number)}
             >
@@ -126,11 +130,13 @@ function Ink({
   form,
   answers,
   pageHeight,
+  sinks,
 }: {
   field: FormField;
   form: FormDoc;
   answers: Answers;
   pageHeight: number;
+  sinks: number;
 }) {
   const answer = answers[field.id];
   if (!answer || answer.status !== "answered" || answer.via === "on_form" || handsOff(field)) return null;
@@ -152,7 +158,7 @@ function Ink({
   const characters = [...text.replace(/[\s\-/.()]/g, "")];
   if (field.cells && characters.length <= field.cells) {
     return (
-      <span className="ink ink--cells" style={{ ...place(field.box), fontSize }}>
+      <span className="ink ink--cells" style={{ ...place(field.box, sinks), fontSize }}>
         {Array.from({ length: field.cells }, (_, i) => (
           <span key={i}>{characters[i] ?? ""}</span>
         ))}
@@ -160,7 +166,7 @@ function Ink({
     );
   }
   return (
-    <span className="ink" dir={directionOf(form.language)} style={{ ...place(field.box), fontSize }}>
+    <span className="ink" dir={directionOf(form.language)} style={{ ...place(field.box, sinks), fontSize }}>
       {text}
     </span>
   );

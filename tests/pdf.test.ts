@@ -73,6 +73,18 @@ async function read(bytes: Uint8Array, pageNumber = 1) {
     });
 }
 
+/** Where a text begins and ends, in points from the top left of the page as seen. */
+async function endsOf(bytes: Uint8Array, wanted: string) {
+  const doc = await getDocument({ data: bytes.slice(), standardFontDataUrl: "node_modules/pdfjs-dist/standard_fonts/", verbosity: 0 }).promise;
+  const page = await doc.getPage(1);
+  const viewport = page.getViewport({ scale: 1 });
+  const item = (await page.getTextContent()).items.find((i) => "str" in i && i.str === wanted) as { transform: number[]; width: number };
+  const [a, b, , , x, y] = item.transform as [number, number, number, number, number, number];
+  const step = item.width / Math.hypot(a, b);
+  const seen = (px: number, py: number) => viewport.convertToViewportPoint(px, py) as [number, number];
+  return { start: seen(x, y), end: seen(x + a * step, y + b * step), width: viewport.width, height: viewport.height };
+}
+
 /** Share of dark pixels in a region of the rendered page, to see marks that are not text. */
 async function inkIn(bytes: Uint8Array, box: { x1: number; y1: number; x2: number; y2: number }) {
   const doc = await getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
@@ -136,6 +148,29 @@ describe("filled PDF", () => {
     expect(name.y).toBeLessThan(0.225);
     expect(text.find((t) => t.text === "05/03/1988")!.x).toBeGreaterThan(0.65);
     expect(notPlaced.size).toBe(0);
+  });
+
+  it("writes along the line on a tilted photo, also if the PDF stores its page sideways", async () => {
+    const long = "2210 Cedar Street, Salem, Oregon 97301";
+    const box = { x1: 0.1, y1: 0.2, x2: 0.7, y2: 0.224 };
+    for (const angle of [null, 0, 90, 180, 270]) {
+      const source = await PDFDocument.create();
+      source.addPage(angle === 90 || angle === 270 ? [792, 612] : [612, 792]).setRotation(degrees(angle ?? 0));
+      const page = angle === null ? blankImage() : { ...blankImage(), pdf: { bytes: await source.save(), index: 0 } };
+      for (const tilt of [0.05, -0.05]) {
+        const { bytes } = await build([field({ id: "n", box, tilt })], { n: answered(long) }, [page]);
+        const { start, end, width, height } = await endsOf(bytes, long);
+        const name = `turned by ${angle}, tilt ${tilt}`;
+        // How far each end is above the printed line, which goes through the middle of the bottom of the box.
+        const above = ([x, y]: [number, number]) => (box.y2 + tilt * (x / width - 0.4)) * height - y;
+        expect(above(start), name).toBeGreaterThan(1);
+        expect(above(start), name).toBeLessThan(9);
+        expect(above(end), name).toBeCloseTo(above(start), 1);
+        expect(start[0] / width, name).toBeGreaterThan(0.095);
+        expect(start[0] / width, name).toBeLessThan(0.11);
+        expect(end[0], name).toBeGreaterThan(start[0] + 150);
+      }
+    }
   });
 
   it("ticks the chosen option and no other", async () => {

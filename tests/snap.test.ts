@@ -97,6 +97,14 @@ describe("lines to write on", () => {
     expect(pixels(snapToPaper([text("first", 700, 262, 1100, 298)], page)[0]).bottom).toBeGreaterThan(365);
   });
 
+  it("finds a line that touches a black heading bar, and one that is crossed by a table border", () => {
+    const page = new Drawing().line(200, 1500, 500).fill(200, 500, 300, 536).line(200, 1500, 570).fill(900, 430, 903, 500);
+    page.line(200, 1500, 800).fill(700, 700, 704, 900);
+    const [right, crossed] = snapToPaper([text("province", 910, 460, 1490, 508), text("column", 712, 760, 1490, 790)], page);
+    expect(Math.abs(pixels(right).bottom - 499)).toBeLessThanOrEqual(2);
+    expect(Math.abs(pixels(crossed).bottom - 799)).toBeLessThanOrEqual(2);
+  });
+
   it("gives every field a line of its own", () => {
     const page = new Drawing();
     for (const y of [372, 452, 532]) page.words(200, 330, y - 70).line(200, 900, y);
@@ -104,11 +112,43 @@ describe("lines to write on", () => {
     expect(snapToPaper(fields, page).map((f) => Math.round((pixels(f).bottom - 370) / 80))).toEqual([0, 1, 2]);
   });
 
-  it("follows a tilted line to where the writing begins", () => {
-    const page = new Drawing().line(200, 1200, 400, 40);
+  it("gives three small fields their part of one long line, even if a wide field above could use it too", () => {
+    const page = new Drawing().line(100, 1600, 470).line(100, 1600, 537).line(100, 1600, 570);
+    const row = [text("country", 100, 498, 900, 536), text("province", 902, 498, 1402, 536), text("postcode", 1404, 498, 1600, 536)];
+    const placed = snapToPaper([text("address", 100, 430, 1600, 468), ...row], page);
+    expect(placed.map((f) => pixels(f).bottom)).toEqual([469, 536, 536, 536]);
+  });
+
+  it("writes on dashed and dotted lines, but not on the dots that lead to an amount", () => {
+    const page = new Drawing().line(200, 1500, 700);
+    for (let x = 400; x < 1200; x += 13) page.fill(x, 500, x + 9, 502); // - - - -
+    for (let x = 400; x < 1200; x += 8) page.fill(x, 900, x + 3, 903); // ........
+    for (let x = 400; x < 1200; x += 30) page.fill(x, 1300, x + 4, 1304); // .   .   .   .
+    page.line(1250, 1500, 1330);
+    const place = (y: number) => pixels(snapToPaper([text("f", 400, y - 40, 1200, y)], page)[0]).bottom;
+    expect(Math.abs(place(490) - 499)).toBeLessThanOrEqual(2);
+    expect(Math.abs(place(915) - 899)).toBeLessThanOrEqual(2);
+    expect(place(1310)).toBe(1310); // Stays where it was.
+  });
+
+  it("follows a tilted line, and says how steep it is", () => {
     const guess = [text("home", 200, 380, 1200, 430)];
-    expect(pixels(snapToPaper(guess, page)[0]).bottom).toBeLessThan(406);
-    expect(pixels(snapToPaper(guess, page, true)[0]).bottom).toBeGreaterThan(432); // Arabic begins at the right.
+    for (const drop of [40, -40]) {
+      const [home] = snapToPaper(guess, new Drawing().line(200, 1200, 400, drop));
+      expect(Math.abs(pixels(home).bottom - (400 + drop / 2))).toBeLessThanOrEqual(2); // The middle of the line.
+      expect((home!.tilt! * H) / W).toBeCloseTo(drop / 1000, 3);
+    }
+    expect(snapToPaper(guess, new Drawing().line(200, 1200, 400))[0]!.tilt).toBeUndefined();
+  });
+
+  it("takes the slope from the lines around it where a reflection hides the line", () => {
+    const page = new Drawing();
+    for (const y of [400, 480, 640, 720]) page.line(200, 1200, y, 50);
+    const around = (y: number) => [200, y - 40, 1200, y + 50] as const; // An upright box around a tilted space.
+    const fields = [400, 480, 560, 640, 720].map((y) => text(`y${y}`, ...around(y)));
+    const hidden = snapToPaper(fields, page).find((f) => f.id === "y560")!;
+    expect((hidden.tilt! * H) / W).toBeCloseTo(0.05, 3);
+    expect(Math.abs(pixels(hidden).bottom - 585)).toBeLessThanOrEqual(2);
   });
 
   it("finds a row of letter boxes with a slash in between, and keeps its width", () => {
