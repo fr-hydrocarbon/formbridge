@@ -76,6 +76,8 @@ cp .env.example .env.local   # then put your Claude API key in .env.local
 npm run dev                  # http://localhost:3000
 ```
 
+To look around without a key, run `npm run practice`. A script plays Claude, only for the sample forms.
+
 Get a key at [platform.claude.com](https://platform.claude.com/keys/api-keys). API use is billed. The last screen of the app shows what each form cost.
 
 To put it online, import the repository into [Vercel](https://vercel.com/new) and set `ANTHROPIC_API_KEY` there. **Set a [spend limit](https://platform.claude.com/spending/spend-limits) in the Claude Console first.** The app limits calls per day and per visitor, but only in memory, so the Console limit is the one that holds.

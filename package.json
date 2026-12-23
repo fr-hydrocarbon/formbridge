@@ -21,7 +21,8 @@
     "test:watch": "vitest",
     "eval": "tsx --conditions=react-server scripts/eval.ts",
     "samples": "tsx scripts/build-samples.ts",
-    "fake-claude": "tsx scripts/fake-claude.ts",
+    "prepractice": "npm run assets",
+    "practice": "tsx scripts/practice.ts",
     "e2e": "tsx scripts/e2e.ts",
     "check:bundle": "tsx scripts/check-client-bundle.ts"
   },
