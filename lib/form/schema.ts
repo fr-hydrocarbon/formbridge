@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { FIELD_TYPES } from "./field-types";
+
+export { CHOICE_TYPES, FIELD_TYPES, type FieldType } from "./field-types";
 
 /**
  * The shapes that cross a boundary: what the models return, and what the app keeps.
@@ -7,25 +10,6 @@ import { z } from "zod";
  * nothing here". A model that must fill a property it has no value for will make one up,
  * and an optional property may be skipped even when the page has a value.
  */
-
-export const FIELD_TYPES = [
-  "text",
-  "long_text",
-  "number",
-  "money",
-  "date",
-  "phone",
-  "email",
-  "address",
-  "id_number",
-  "checkbox",
-  "choice_one",
-  "choice_many",
-  "signature",
-] as const;
-export type FieldType = (typeof FIELD_TYPES)[number];
-
-export const CHOICE_TYPES: ReadonlySet<FieldType> = new Set(["choice_one", "choice_many"]);
 
 /** Pixel box in the image that was sent, origin at the top left. */
 export const BoxSchema = z.object({

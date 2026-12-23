@@ -1,14 +1,7 @@
 import type { Size } from "@/lib/image/fit";
-import {
-  CHOICE_TYPES,
-  type Box,
-  type FormDoc,
-  type FormField,
-  type MissedField,
-  type PageExtraction,
-  type PageVerification,
-} from "./schema";
 import type { Decoy } from "./decoys";
+import { CHOICE_TYPES } from "./field-types";
+import type { Box, FormDoc, FormField, MissedField, PageExtraction, PageVerification } from "./schema";
 
 /** Turns what the models return for each page into the one form the app works with. */
 
