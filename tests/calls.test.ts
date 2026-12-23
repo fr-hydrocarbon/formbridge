@@ -248,25 +248,26 @@ describe("when a model cannot answer", () => {
   });
 
   it("gives a question that is stuck in a queue to the next model as well, and takes the first answer", async () => {
-    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    // Pauses in these tests are generous, because a busy computer adds some of its own.
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "400");
     const [first, standBy] = MODELS.first_reader;
-    fake.respondWith((request) => (request.model === first ? { ...json(good), delayMs: 3_000 } : json(good)));
+    fake.respondWith((request) => (request.model === first ? { ...json(good), delayMs: 4_500 } : json(good)));
     const from = Date.now();
     const { usage } = await extractPage(image, signal());
     expect(usage.map((u) => u.model)).toEqual([standBy]);
-    expect(Date.now() - from).toBeLessThan(1_500);
+    expect(Date.now() - from).toBeLessThan(3_000);
     expect(modelsAsked()).toEqual([first, standBy]);
     // Being slow once is no reason to leave the model alone.
     expect(restingFor(first!)).toBe(0);
   });
 
   it("does not disturb a model that has begun to write", async () => {
-    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "400");
     const long = page(Array.from({ length: 12 }, (_, i) => extracted({ id: `f${i}`, label: `Label ${i}` })));
-    fake.respondWith(() => ({ ...json(long), paceMs: 40 }));
+    fake.respondWith(() => ({ ...json(long), paceMs: 90 }));
     const { usage } = await extractPage(image, signal());
     expect(usage[0]!.model).toBe(MODELS.first_reader[0]);
-    expect(usage[0]!.milliseconds).toBeGreaterThan(120);
+    expect(usage[0]!.milliseconds).toBeGreaterThan(500); // Longer than the head start, or this would prove nothing.
     expect(fake.requests).toHaveLength(1);
   });
 
@@ -276,11 +277,11 @@ describe("when a model cannot answer", () => {
       ask({ role: "interviewer", component: "interview", system: "s", input: [says("hi")], schema: z.object({ a: z.string() }), thinking: "low", maxTokens: 100, signal: signal(), keepSteps: true });
 
     it("goes round again when both models are stuck, because a fresh question often goes straight through", async () => {
-      vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
-      fake.respondWith((_request, n) => (n <= 2 ? { ...json({ a: "late" }), delayMs: 3_000 } : json({ a: "now" })));
+      vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "400");
+      fake.respondWith((_request, n) => (n <= 2 ? { ...json({ a: "late" }), delayMs: 4_500 } : json({ a: "now" })));
       const answer = await askNow();
       expect(answer.text).toContain("now");
-      expect(answer.usage.milliseconds).toBeLessThan(1_500);
+      expect(answer.usage.milliseconds).toBeLessThan(3_500);
       expect(modelsAsked()).toEqual([first, standBy, first]);
     });
 
@@ -292,10 +293,10 @@ describe("when a model cannot answer", () => {
   });
 
   it("lets a model that was taking a break join later", async () => {
-    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "80");
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "150");
     const [first, second, third] = MODELS.first_reader;
-    rest(first!, () => 100);
-    fake.respondWith((request) => (request.model === first ? json(good) : { ...json(good), delayMs: 3_000 }));
+    rest(first!, () => 900);
+    fake.respondWith((request) => (request.model === first ? json(good) : { ...json(good), delayMs: 4_500 }));
     expect((await extractPage(image, signal())).usage[0]!.model).toBe(first);
     expect(modelsAsked()).toEqual([second, third, first]);
   });
