@@ -1,0 +1,47 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { Component } from "@/lib/claude/models";
+import { PROMPT_VERSION } from "@/lib/claude/models";
+
+/**
+ * Real model answers, stored by a hash of exactly what was sent.
+ *
+ * - data/cache ships with the app and holds answers for the sample forms only, so the live
+ *   demo does not wait on, or pay for, a slow call.
+ * - .cache is for development and the eval. It is written only when FORMBRIDGE_DEV_CACHE=1,
+ *   and it is git-ignored.
+ *
+ * On a deployed server nothing is ever written. A person's own form is never cached here.
+ */
+const SHIPPED = path.join(process.cwd(), "data", "cache");
+const LOCAL = path.join(process.cwd(), ".cache");
+const useLocal = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
+
+export function cacheKey(component: Component, model: string, parts: readonly (string | Uint8Array)[]): string {
+  const hash = createHash("sha256");
+  for (const part of [component, model, PROMPT_VERSION, ...parts]) {
+    const bytes = typeof part === "string" ? Buffer.from(part, "utf8") : part;
+    // The length goes in first, so ["ab","c"] and ["a","bc"] get different keys.
+    hash.update(`${bytes.byteLength}:`).update(bytes);
+  }
+  return `${component}-${hash.digest("hex").slice(0, 40)}`;
+}
+
+export async function readCache<T>(key: string): Promise<T | null> {
+  for (const folder of useLocal() ? [SHIPPED, LOCAL] : [SHIPPED]) {
+    try {
+      return JSON.parse(await readFile(path.join(folder, `${key}.json`), "utf8")) as T;
+    } catch {
+      // Not in this folder.
+    }
+  }
+  return null;
+}
+
+export async function writeCache(key: string, value: unknown): Promise<void> {
+  if (!useLocal()) return;
+  await mkdir(LOCAL, { recursive: true });
+  await writeFile(path.join(LOCAL, `${key}.json`), JSON.stringify(value));
+}

@@ -1,0 +1,100 @@
+import "server-only";
+import { ExplanationBatchSchema, type Explanation, type ExplanationBatch, type FormField } from "@/lib/form/schema";
+import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
+import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
+import { averageGrade } from "@/lib/text/readability";
+import { HELPER_MODEL, type UsageRecord } from "./models";
+import { EXPLAIN_SYSTEM } from "./prompts";
+import { runStructured } from "./run";
+
+const FIELDS_PER_CALL = 6;
+const CALLS_AT_ONCE = 5;
+/** The target is grade 6. Above this average the model is asked once to simplify. */
+const GRADE_LIMIT = 8;
+
+type Stored = { value: ExplanationBatch; usage: UsageRecord[] };
+
+/**
+ * Component D. Fields are split into small groups that run side by side, and each group is
+ * handed over as soon as it is ready. One failed group does not lose the others.
+ */
+export async function explainFields(
+  fields: readonly FormField[],
+  language: LanguageCode,
+  signal: AbortSignal,
+  onBatch: (explanations: Record<string, Explanation>, usage: UsageRecord[]) => void,
+): Promise<{ failed: string[]; firstError: unknown }> {
+  const groups: FormField[][] = [];
+  for (let i = 0; i < fields.length; i += FIELDS_PER_CALL) groups.push(fields.slice(i, i + FIELDS_PER_CALL));
+
+  const failed: string[] = [];
+  let firstError: unknown = null;
+  let next = 0;
+  const worker = async () => {
+    while (next < groups.length) {
+      const group = groups[next++]!;
+      try {
+        const { value, usage } = await explainGroup(group, language, signal);
+        const byId: Record<string, Explanation> = {};
+        for (const e of value.explanations) byId[e.id] = { english: e.english.trim(), translated: e.translated.trim() };
+        onBatch(byId, usage);
+      } catch (error) {
+        firstError ??= error;
+        failed.push(...group.map((f) => f.id));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CALLS_AT_ONCE, groups.length) }, worker));
+  return { failed, firstError };
+}
+
+async function explainGroup(group: readonly FormField[], language: LanguageCode, signal: AbortSignal): Promise<Stored> {
+  const request = JSON.stringify({
+    language: LANGUAGES[language].prompt,
+    fields: group.map((f) => ({
+      id: f.id,
+      section: f.section,
+      label: f.label,
+      type: f.type,
+      options: f.options.map((o) => o.label),
+      printed_help: f.helpText,
+      agrees_to_something: f.consent,
+    })),
+  });
+  const key = cacheKey("explain", HELPER_MODEL, [request]);
+  const cached = await readCache<Stored>(key);
+  if (cached) return { ...cached, usage: cached.usage.map((u) => ({ ...u, fromCache: true })) };
+
+  const ids = group.map((f) => f.id);
+  const { value, usage } = await runStructured({
+    component: "explain",
+    model: HELPER_MODEL,
+    system: EXPLAIN_SYSTEM,
+    content: [{ type: "text", text: request }],
+    schema: ExplanationBatchSchema,
+    check: (batch) => explanationProblems(batch, ids),
+    effort: "low",
+    maxTokens: 8_000,
+    signal,
+  });
+  await writeCache(key, { value, usage });
+  return { value, usage };
+}
+
+export function explanationProblems(batch: ExplanationBatch, ids: readonly string[]): string[] {
+  const got = new Set(batch.explanations.map((e) => e.id));
+  const problems: string[] = [];
+  const missing = ids.filter((id) => !got.has(id));
+  if (missing.length) problems.push(`explanations is missing these ids: ${missing.join(", ")}`);
+  const unknown = [...got].filter((id) => !ids.includes(id));
+  if (unknown.length) problems.push(`explanations has ids that were not asked for: ${unknown.join(", ")}`);
+  const empty = batch.explanations.filter((e) => !e.english.trim() || !e.translated.trim()).map((e) => e.id);
+  if (empty.length) problems.push(`these explanations are empty: ${empty.join(", ")}`);
+  const grade = averageGrade(batch.explanations.map((e) => e.english));
+  if (grade > GRADE_LIMIT) {
+    problems.push(
+      `The English reads at about grade ${grade.toFixed(1)}. The target is grade 6. Use shorter sentences and shorter words.`,
+    );
+  }
+  return problems;
+}
