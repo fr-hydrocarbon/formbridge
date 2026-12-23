@@ -9,16 +9,28 @@ export type Role = "first_reader" | "second_reader" | "interviewer" | "explainer
  * The two readers never share a model. A reader that checks its own work also shares its
  * own blind spots.
  *
- * The second reader is a small model on purpose. Asked to read for itself, it catches planted
- * mistakes as well as we could wish (see docs/eval.md), and it answers when the larger free
- * models turn everybody away.
+ * The second reader is a small model on purpose. Asked to read for itself, it catches most
+ * planted mistakes (docs/eval.md has the numbers), and it answers when the larger free models
+ * turn everybody away.
+ *
+ * An interview takes about forty requests, and the small models get 500 a day each. So the
+ * interview starts with the model that the second reader does not need.
  */
 export const MODELS: Readonly<Record<Role, readonly string[]>> = {
   first_reader: ["gemini-helium", "gemini-4-hydrogen", "gemini-3.1-flash-lite"],
   second_reader: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"],
-  interviewer: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+  interviewer: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
   explainer: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
 };
+
+/** "gemini-3.1-flash-lite" as Google writes it: Gemini 3.1 Flash-Lite. */
+export const modelName = (model: string): string =>
+  model
+    .replace("flash-lite", "flash_Lite")
+    .split("-")
+    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .join(" ")
+    .replace("_", "-");
 
 type Price = { input: number; cached: number; output: number };
 

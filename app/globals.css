@@ -1088,9 +1088,15 @@ button:disabled {
   gap: 0.6rem;
 }
 .quick .button {
+  flex-direction: column;
+  gap: 0;
   border-color: var(--pen);
   color: var(--pen-dark);
   font-size: 1.08rem;
+}
+.quick small {
+  color: var(--ink-soft);
+  font-weight: 400;
 }
 .answer {
   display: grid;

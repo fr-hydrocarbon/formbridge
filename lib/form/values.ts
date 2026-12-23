@@ -140,7 +140,8 @@ function matchOptions(field: FormField, text: string): ValueResult {
     if (!result.ok) return result;
     if (!chosen.includes(result.value)) chosen.push(result.value);
   }
-  return chosen.length ? ok(chosen.join(MANY)) : bad("Choose at least one printed option.");
+  const inPrintedOrder = field.options.map((o) => o.label).filter((label) => chosen.includes(label));
+  return chosen.length ? ok(inPrintedOrder.join(MANY)) : bad("Choose at least one printed option.");
 }
 
 /** The options an answer ticks. */

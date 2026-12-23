@@ -58,14 +58,21 @@ const REST: Partial<Record<ErrorCode, (failures: number) => number>> = {
 };
 /** A filter can be wrong about a harmless form. The other model gets a try before we give up. */
 const WORTH_A_SECOND_TRY = new Set<ErrorCode>(["declined", "malformed_output"]);
-/** How long to wait for a free place before saying that the service is busy. The eval waits longer. */
-const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || MINUTE;
+/**
+ * How long to wait for a free place before saying that the service is busy. A little more than a
+ * minute, because the usual limit is one of requests per minute. The eval waits longer.
+ */
+const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || 70_000;
 
 /**
- * On the free plan a question can sit in a queue for two minutes before the model begins.
- * After this long without a sign of life, the next model gets the same question.
+ * On the free plan a question can sit in a queue for more than a minute, while the same question
+ * asked again goes straight through. After this long without a sign of life, the next in line is
+ * asked as well. Pages wait longest, because the best readers have few free requests a day.
  */
-const headStart = () => Number(process.env.FORMBRIDGE_HEAD_START_MS) || MINUTE / 3;
+const HEAD_START: Record<Role, number> = { first_reader: 20_000, second_reader: 20_000, explainer: 8_000, interviewer: 5_000 };
+const headStart = (role: Role) => Number(process.env.FORMBRIDGE_HEAD_START_MS) || HEAD_START[role];
+/** The interview keeps a person waiting, and its questions are small, so it goes round twice. */
+const lineFor = (role: Role): string[] => (role === "interviewer" ? [...MODELS[role], ...MODELS[role]] : [...MODELS[role]]);
 
 /** Asks one question. When the first choice is busy, stuck, used up or refuses, a stand-by takes over. */
 export async function ask(question: Question): Promise<ModelAnswer> {
@@ -73,7 +80,7 @@ export async function ask(question: Question): Promise<ModelAnswer> {
   const asked = Date.now();
   const giveUpAt = asked + patience();
   for (;;) {
-    const { answer, failure } = await race(models, question);
+    const { answer, failure } = await race(question);
     if (answer) {
       answer.usage.milliseconds = Date.now() - asked;
       return answer;
@@ -88,44 +95,56 @@ export async function ask(question: Question): Promise<ModelAnswer> {
 }
 
 type Outcome = { answer?: ModelAnswer; failure?: AppError };
+type Run = { hasBegun: boolean; outcome: Promise<Outcome> };
 
 /**
  * The models start one after the other: the next one joins when one fails, or when nobody has
  * begun to answer in time. The first complete answer counts and the others are called off.
  */
-async function race(models: readonly string[], question: Question): Promise<Outcome> {
+async function race(question: Question): Promise<Outcome> {
   const calledOff = new AbortController();
   const signal = AbortSignal.any([question.signal, calledOff.signal]);
-  const waiting = models.filter((model) => restingFor(model) === 0);
-  const running = new Set<Promise<Outcome>>();
-  let hasBegun = false;
+  const running = new Set<Run>();
+  let line = lineFor(question.role);
   let last: Outcome = {};
+
+  const start = (model: string) => {
+    countModelCall();
+    const run: Run = {
+      hasBegun: false,
+      outcome: attempt(model, { ...question, signal }, () => (run.hasBegun = true)).then((outcome) => {
+        running.delete(run);
+        // This model has read the question and will not answer it, so asking it again is no use.
+        if (outcome.failure && !REST[outcome.failure.code]) line = line.filter((m) => m !== model);
+        return outcome;
+      }),
+    };
+    running.add(run);
+  };
 
   /** Asking a second model at the same time costs nothing on the free plan. On the paid plan it would. */
   const silence = () =>
     new Promise<null>((resolve) => {
       if (isPaidPlan()) return;
-      const timer = setTimeout(() => !hasBegun && resolve(null), headStart());
+      const timer = setTimeout(() => ![...running].some((r) => r.hasBegun) && resolve(null), headStart(question.role));
       signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
     });
 
   try {
     for (;;) {
-      const model = waiting.shift();
-      if (model) {
-        countModelCall();
-        const run: Promise<Outcome> = attempt(model, { ...question, signal }, () => (hasBegun = true)).finally(() => running.delete(run));
-        running.add(run);
-      }
+      // Whoever is taking a break keeps their place in the line.
+      const next = line.findIndex((model) => restingFor(model) === 0);
+      if (next >= 0) start(line.splice(next, 1)[0]!);
       if (running.size === 0) return last;
 
-      const outcome = await Promise.race(waiting.length ? [...running, silence()] : running);
+      const outcomes = [...running].map((run) => run.outcome);
+      const outcome = await Promise.race(line.length ? [...outcomes, silence()] : outcomes);
       if (outcome?.answer) return outcome;
       if (!outcome?.failure) continue;
       last = outcome;
       const { code } = outcome.failure;
       // If the question itself or the key is wrong, asking somebody else does not help.
-      if (question.signal.aborted || (!REST[code] && !WORTH_A_SECOND_TRY.has(code))) waiting.length = 0;
+      if (question.signal.aborted || (!REST[code] && !WORTH_A_SECOND_TRY.has(code))) line = [];
     }
   } finally {
     calledOff.abort();

@@ -250,7 +250,7 @@ const WHICH_MONTH: InterviewReply = {
   message: "¿Quiere decir el 3 de abril o el 4 de marzo de 1988?",
   field_id: "p1_dob",
   also_asks: [],
-  quick_replies: ["3 de abril de 1988", "4 de marzo de 1988"],
+  quick_replies: ["3 de abril de 1988", "4 de marzo de 1988"].map((text) => ({ text, printed: null })),
   stage: "asking",
 };
 
@@ -348,7 +348,7 @@ function questionAbout(field: OpenField, language: Spoken): InterviewReply {
     message: known?.ask ?? GENERIC[language].ask(field.label),
     field_id: field.id,
     also_asks: [],
-    quick_replies: known?.quick ?? field.options ?? [],
+    quick_replies: (known?.quick ?? field.options ?? []).map((text, i) => ({ text, printed: field.options?.[i] ?? null })),
     stage: "asking",
   };
 }

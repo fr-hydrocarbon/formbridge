@@ -154,9 +154,14 @@ export function Interview({
             <>
               {reply.quick_replies.length > 0 && (
                 <div className="quick" lang={language} dir={LANGUAGES[language].dir}>
-                  {reply.quick_replies.map((quick) => (
-                    <button key={quick} type="button" className="button" onClick={() => send(quick)}>
-                      {quick}
+                  {reply.quick_replies.map(({ text: answer, printed }) => (
+                    <button key={answer} type="button" className="button" onClick={() => send(answer)}>
+                      {answer}
+                      {printed && printed !== answer && (
+                        <small lang={form.language} dir="auto">
+                          {printed}
+                        </small>
+                      )}
                     </button>
                   ))}
                 </div>

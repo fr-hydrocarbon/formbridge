@@ -16,8 +16,8 @@ import { clinicForm, field, form } from "./helpers/forms";
 
 const said = ["Me llamo María López", "soy soltera", "03/04/1988", "3 de abril de 1988", "mi tel es 555-010-4477", "no sé"];
 /** By default the agent has asked about everything. */
-const set = (input: Partial<SetFieldInput>, answers: Answers = {}, f = clinicForm(), asked = f.fields.map((x) => x.id)) =>
-  setField(f, answers, { personMessages: said, asked }, { field_id: "full_name", action: "answer", value: "x", user_quote: "x", ...input });
+const set = (input: Partial<SetFieldInput>, answers: Answers = {}, f = clinicForm(), asked = f.fields.map((x) => x.id), used: string[] = []) =>
+  setField(f, answers, { personMessages: said, language: "es", asked, used }, { field_id: "full_name", action: "answer", value: "x", user_quote: "x", ...input });
 
 describe("setField", () => {
   it("records an answer together with the words it came from", () => {
@@ -47,6 +47,12 @@ describe("setField", () => {
       code: "no_evidence",
     });
     expect(set({ field_id: "phone", value: "555-010-4477", user_quote: "555-010-4477" }).ok).toBe(true);
+  });
+
+  it("takes 'the same number' only together with the words that contain it", () => {
+    const same = (user_quote: string) => set({ field_id: "phone", value: "555-010-4477", user_quote });
+    expect(same("soy soltera")).toMatchObject({ ok: false, code: "no_evidence", problem: expect.stringContaining("same as another number") });
+    expect(same("mi tel es 555-010-4477").ok).toBe(true);
   });
 
   it("will not guess between day/month and month/day", () => {
@@ -90,6 +96,45 @@ describe("setField", () => {
     expect(set(skip, {}, clinicForm(), ["full_name", "phone"]).ok).toBe(true);
   });
 
+  it("does not take the answer to one question for a refusal to answer another", () => {
+    const skip = (user_quote: string) => set({ field_id: "phone", action: "skip", value: "", user_quote }, {}, clinicForm(), undefined, ["Me llamo María López"]);
+    expect(skip("Me llamo María López")).toMatchObject({ ok: false, code: "not_asked" });
+    expect(skip("María López")).toMatchObject({ ok: false, code: "not_asked" });
+    expect(skip("no sé").ok).toBe(true);
+  });
+
+  it("does not take a date that can be read two ways for a refusal", () => {
+    expect(set({ field_id: "dob", action: "skip", value: "", user_quote: "03/04/1988" })).toMatchObject({ ok: false, code: "ambiguous_date" });
+  });
+
+  it("notices ordinary words that were not translated, and leaves names alone", () => {
+    const paper = form([field({ id: "relation" }), field({ id: "company" })]);
+    const say = (value: string, language = "es", f = paper) => {
+      const talk = { personMessages: [value], language, asked: ["relation"], used: [] };
+      return setField(f, {}, talk, { field_id: "relation", action: "answer", value, user_quote: value });
+    };
+    for (const words of ["mi hermana", "penicilina", "losartán de 50 mg, una vez al día"]) {
+      expect(say(words), words).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
+    }
+    for (const name of ["Ana López", "Harbor Bakery", "742 Alder Road", "OR"]) expect(say(name), name).toMatchObject({ lookAgain: false, note: null });
+    expect(say("penicilina", "es", { ...paper, language: "es-MX" })).toMatchObject({ lookAgain: false });
+    expect(say("penicillin", "en")).toMatchObject({ lookAgain: false });
+  });
+
+  it("doubts a whole sentence once, and then believes the agent", () => {
+    const paper = form([field({ id: "others", label: "Others who moved with you", type: "long_text" })]);
+    const sentence = "My sister Elif moved in with me";
+    const talk = { personMessages: [sentence, "18 Pier Street, Astoria, Oregon 97103", "two cats"], language: "en", asked: ["others"], used: [] };
+    const say = (value: string, user_quote = value, answers: Answers = {}) =>
+      setField(paper, answers, talk, { field_id: "others", action: "answer", value, user_quote });
+    const first = say(sentence);
+    expect(first).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("only the part") });
+    expect(say(sentence, sentence, first.ok ? first.answers : {})).toMatchObject({ ok: true, lookAgain: false, note: null });
+    expect(say("Elif", sentence)).toMatchObject({ lookAgain: false });
+    expect(say("two cats")).toMatchObject({ lookAgain: false });
+    expect(say("18 Pier Street, Astoria, Oregon 97103")).toMatchObject({ lookAgain: false });
+  });
+
   it("lets 'I have no insurance' answer for the rest of that part, and for nothing else", () => {
     const paper = form([
       field({ id: "insurer", section: "Insurance" }),
@@ -119,7 +164,7 @@ describe("setField", () => {
   it("tells the agent when an answer is still in letters the office cannot read", () => {
     const english = form([field({ id: "name", label: "Full name" })]);
     const input = { field_id: "name", action: "answer", value: "يوسف حداد", user_quote: "يوسف حداد" } as const;
-    const talk = { personMessages: ["يوسف حداد"], asked: ["name"] };
+    const talk = { personMessages: ["يوسف حداد"], language: "ar", asked: ["name"], used: [] };
     const kept = setField(english, {}, talk, input);
     expect(kept.ok && kept.note).toMatch(/alphabet/);
     const arabic = { ...english, language: "ar" };
@@ -127,7 +172,7 @@ describe("setField", () => {
   });
 
   it("flags a name moved into another alphabet", () => {
-    const result = setField(clinicForm(), {}, { personMessages: ["রহিমা বেগম"], asked: ["full_name"] }, {
+    const result = setField(clinicForm(), {}, { personMessages: ["রহিমা বেগম"], language: "bn", asked: ["full_name"], used: [] }, {
       field_id: "full_name",
       action: "answer",
       value: "Rahima Begum",

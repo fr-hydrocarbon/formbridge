@@ -2,6 +2,7 @@ import "server-only";
 import type { Interactions } from "@google/genai";
 import { z } from "zod";
 import { AppError } from "@/lib/errors";
+import { findOption } from "@/lib/form/compare";
 import { InterviewReplySchema, type Answer, type FormDoc, type InterviewReply } from "@/lib/form/schema";
 import { askable, describeField, editField, handsOff, openFields, seedAnswers, setField, validateForm } from "@/lib/form/state";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
@@ -149,6 +150,7 @@ export async function interviewTurn(
   let nudged = 0;
   let corrections = 0;
   let next = toolsAfterMessage(session);
+  const said = { language: input.language, used: [] as string[] };
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const answer = await ask({
@@ -176,11 +178,11 @@ export async function interviewTurn(
     session.transcript.push(...answer.steps);
     const calls = answer.steps.filter((s) => s.type === "function_call");
     if (calls.length) {
-      const results = calls.map((call) => runTool(session, call, onEvent));
+      const results = calls.map((call) => runTool(session, said, call, onEvent));
       session.transcript.push(...results.map((r) => r.step));
-      const hasToCorrect = results.some((r) => r.correct) && corrections++ < MAX_CORRECTIONS;
       const isComplete = openFields(session.form, session.answers).length === 0;
-      if (hasToCorrect) next = only("validated", "setField");
+      const has = (followUp: FollowUp) => results.some((r) => r.followUp === followUp);
+      if ((has("again") || has("correct")) && corrections++ < MAX_CORRECTIONS) next = only(has("again") ? "any" : "validated", "setField");
       else if (isComplete && !calls.some((c) => c.name === "validateForm")) next = only("any", "validateForm");
       else next = "none";
       continue;
@@ -241,27 +243,32 @@ function objection(session: InterviewSession, reply: InterviewReply): object | n
 
 function tidyReply(session: InterviewSession, reply: InterviewReply): InterviewReply {
   const askableIds = new Set(askable(session.form).map((f) => f.id));
+  const options = session.form.fields.find((f) => f.id === reply.field_id)?.options.map((o) => o.label) ?? [];
   const stillOpen = openFields(session.form, session.answers).length > 0;
   return {
     message: reply.message.trim(),
     field_id: reply.field_id !== null && askableIds.has(reply.field_id) ? reply.field_id : null,
     also_asks: reply.also_asks.filter((id) => id !== reply.field_id && askableIds.has(id)),
     quick_replies: reply.quick_replies
-      .map((q) => q.trim().slice(0, 120))
-      .filter(Boolean)
+      .map(({ text, printed }) => ({ text: text.trim().slice(0, 120), printed: options[findOption(options, printed ?? "")] ?? null }))
+      .filter((q) => q.text)
       .slice(0, 6),
     stage: reply.stage === "done" && stillOpen ? "asking" : reply.stage,
   };
 }
 
+/** After a tool call: record a doubtful value once more, or correct what was refused, or ask the person. */
+type FollowUp = "again" | "correct" | null;
+
 function runTool(
   session: InterviewSession,
+  /** The person's language, and which of their words this turn has already used as an answer. */
+  said: { language: LanguageCode; used: string[] },
   call: Interactions.FunctionCallStep,
   onEvent: (event: InterviewEvent) => void,
-): { step: Interactions.FunctionResultStep; correct: boolean } {
-  /** `correct`: the agent has to look at what it recorded again. */
-  const answer = (value: object, isError = false, correct = isError) => ({
-    correct,
+): { step: Interactions.FunctionResultStep; followUp: FollowUp } {
+  const answer = (value: object, isError = false, followUp: FollowUp = isError ? "correct" : null) => ({
+    followUp,
     step: {
       type: "function_result" as const,
       call_id: call.id,
@@ -292,16 +299,19 @@ function runTool(
     case "setField": {
       const input = SetFieldInputSchema.safeParse(call.arguments);
       if (!input.success) return answer({ problem: "The input does not match the tool's schema." }, true);
-      let correct = false;
-      const results = input.data.answers.map((entry) => {
-        const result = setField(session.form, session.answers, session, entry);
+      let followUp: FollowUp = null;
+      // Answers first, so that what is left out can be compared with what was said.
+      const entries = [...input.data.answers].sort((a, b) => Number(b.action === "answer") - Number(a.action === "answer"));
+      const results = entries.map((entry) => {
+        const result = setField(session.form, session.answers, { ...session, ...said }, entry);
         if (!result.ok) {
-          correct = true;
+          followUp ??= "correct";
           onEvent({ type: "rejected", fieldId: entry.field_id, code: result.code });
           return { field_id: entry.field_id, saved: false, reason: result.code, problem: result.problem };
         }
-        correct ||= result.wrongAlphabet;
+        if (result.lookAgain) followUp = "again";
         session.answers = result.answers;
+        if (entry.action === "answer") said.used.push(entry.user_quote);
         onEvent({ type: "saved", fieldId: entry.field_id, answer: result.answer });
         return { field_id: entry.field_id, saved: true, value: result.answer.value, ...(result.note ? { note: result.note } : {}) };
       });
@@ -309,7 +319,7 @@ function runTool(
       return answer(
         { results, open_count: open.length, next_open: open.slice(0, NEXT_SHOWN).map((f) => describeField(f, session.answers)) },
         results.every((r) => !r.saved),
-        correct,
+        followUp,
       );
     }
     case "validateForm": {

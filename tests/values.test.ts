@@ -36,7 +36,7 @@ describe("normalizeValue", () => {
     const options = ["Single", "Married", "Widowed"];
     expect(value("choice_one", "single", options)).toBe("Single");
     expect(value("choice_one", "Soltera", options)).toBeNull();
-    expect(value("choice_many", "Married | single", options)).toBe("Married | Single");
+    expect(value("choice_many", "Married | single", options)).toBe("Single | Married"); // As printed.
     expect(value("choice_many", "Married | Other", options)).toBeNull();
   });
 

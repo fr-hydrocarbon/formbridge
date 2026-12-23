@@ -60,11 +60,19 @@ export type SetFieldInput = {
   user_quote: string;
 };
 
-/** What has been said so far, and which fields the agent has asked about. */
-export type Conversation = { personMessages: readonly string[]; asked: readonly string[] };
+/** What the app knows about the conversation, apart from what the agent claims. */
+export type Conversation = {
+  personMessages: readonly string[];
+  /** The language the person speaks. */
+  language: string;
+  /** Fields the agent has asked about. */
+  asked: readonly string[];
+  /** Words from the last message that were already recorded as an answer. */
+  used: readonly string[];
+};
 
 export type SetFieldResult =
-  | { ok: true; answers: Answers; answer: Answer; note: string | null; /** Not in the letters of the form. */ wrongAlphabet: boolean }
+  | { ok: true; answers: Answers; answer: Answer; note: string | null; /** The agent has to record this field once more. */ lookAgain: boolean }
   | {
       ok: false;
       code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value";
@@ -74,7 +82,7 @@ export type SetFieldResult =
 /** Yes and no as forms print them. They mean nothing without their question. */
 const YES_OR_NO = new Set(
   ["yes", "no", "y", "n", "sí", "oui", "non", "sim", "não", "wi", "ja", "nein", "có", "không", "oo", "hindi", "نعم", "لا", "بله", "خیر"]
-    .concat(["是", "否", "有", "没有", "हाँ", "हां", "नहीं", "হ্যাঁ", "না", "ہاں", "نہیں", "ใช่", "ไม่ใช่", "ไม่", "да", "нет", "так", "ні"])
+    .concat(["是", "否", "有", "没有", "हाँ", "हां", "नहीं", "হ্যাঁ", "না", "ہاں", "نہیں", "ใช่", "ไม่ใช่", "ไม่", "да", "нет", "예", "네", "아니요", "아니오"])
     .map(normalizeForMatch),
 );
 const notAsked: SetFieldResult = {
@@ -83,11 +91,21 @@ const notAsked: SetFieldResult = {
   problem: "You have not asked the person about this field yet, and their words were about something else. Ask this question now.",
 };
 
+/** "penicilina" and "mi hermana", but not "Ana" or "Harbor Bakery". */
+const ORDINARY_WORD = /(^|[\s,])\p{Ll}{4,}/u;
+/** From this many words on, a message is probably a sentence with the answer somewhere in it. */
+const SENTENCE = 5;
+const sameLanguage = (a: string, b: string) => a.toLowerCase().split("-")[0] === b.toLowerCase().split("-")[0];
+const overlap = (a: string, b: string) => {
+  const [x, y] = [` ${normalizeForMatch(a)} `, ` ${normalizeForMatch(b)} `];
+  return x.includes(y) || y.includes(x);
+};
+
 /** The only way the interview agent can change the form. */
 export function setField(
   form: FormDoc,
   answers: Answers,
-  { personMessages, asked }: Conversation,
+  { personMessages, language, asked, used }: Conversation,
   input: SetFieldInput,
 ): SetFieldResult {
   const field = form.fields.find((f) => f.id === input.field_id);
@@ -119,11 +137,28 @@ export function setField(
     };
   }
 
+  // Before anything else, because "3/4/1988" is not a way of saying "I don't know" either.
+  if (field.type === "date" && isAmbiguousDate(input.user_quote)) {
+    return {
+      ok: false,
+      code: "ambiguous_date",
+      problem:
+        "Those numbers can be read as day/month or month/day. Ask which one they mean, naming both months in words. Then quote their reply.",
+    };
+  }
+
   const wasAsked = asked.includes(field.id);
   if (input.action !== "answer") {
     // "I have no insurance" also answers for the member number, but not for the emergency contact.
     const near = asked.some((id) => form.fields.some((f) => f.id === id && f.page === field.page && f.section === field.section));
     if (!wasAsked && !(input.action === "not_applicable" && near)) return notAsked;
+    if (input.action === "skip" && used.some((words) => overlap(words, input.user_quote))) {
+      return {
+        ok: false,
+        code: "not_asked",
+        problem: "These words answer another field. They do not say that the person cannot answer this one. Ask for it now, by itself.",
+      };
+    }
     const answer: Answer = {
       status: input.action === "skip" ? "skipped" : "not_applicable",
       value: "",
@@ -138,16 +173,7 @@ export function setField(
       note: field.required
         ? "The form marks this field as required. It will be listed as still blank on the final sheet."
         : null,
-      wrongAlphabet: false,
-    };
-  }
-
-  if (field.type === "date" && isAmbiguousDate(input.user_quote)) {
-    return {
-      ok: false,
-      code: "ambiguous_date",
-      problem:
-        "Those numbers can be read as day/month or month/day. Ask which one they mean, naming both months in words. Then quote their reply.",
+      lookAgain: false,
     };
   }
 
@@ -159,7 +185,8 @@ export function setField(
     return {
       ok: false,
       code: "no_evidence",
-      problem: "The digits in value do not match the digits in user_quote. Copy the number exactly as the person wrote it.",
+      problem:
+        "The digits in value do not match the digits in user_quote. Copy the number exactly as the person wrote it. If they said it is the same as another number, use not_applicable when the form only asks for a different one. Otherwise quote the message in which they wrote it.",
     };
   }
 
@@ -172,13 +199,32 @@ export function setField(
     via: "chat",
     respelled,
   };
-  const wrongAlphabet = ["text", "long_text", "address"].includes(field.type) && needsLatinLetters(result.value, form.language);
-  const note = respelled
-    ? "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID."
-    : wrongAlphabet
-      ? "The office may not be able to read this alphabet. Unless the field asks for it, call setField again with the value in the language of the form."
-      : null;
-  return { ok: true, answers: { ...answers, [field.id]: answer }, answer, note, wrongAlphabet };
+  const saved = { ok: true, answers: { ...answers, [field.id]: answer }, answer } as const;
+  if (respelled) {
+    return { ...saved, note: "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID.", lookAgain: false };
+  }
+  // Sent a second time without a change: the agent has thought about it and means it.
+  const before = answers[field.id];
+  const isMeant = before?.value === answer.value && before.quote === answer.quote;
+  const doubt = isMeant ? null : doubtAbout(field, result.value, form.language, language, personMessages);
+  return { ...saved, note: doubt, lookAgain: doubt !== null };
+}
+
+/** Values that small models write down too quickly. The agent has to look at them once more. */
+function doubtAbout(field: FormField, value: string, formLanguage: string, language: string, personMessages: readonly string[]): string | null {
+  const isText = ["text", "long_text"].includes(field.type);
+  if ((isText || field.type === "address") && needsLatinLetters(value, formLanguage)) {
+    return "The office may not be able to read this alphabet. Call setField again with the value in the letters of the form. If the field asks for this alphabet, send it again unchanged.";
+  }
+  if (!isText || !ORDINARY_WORD.test(value)) return null;
+  const words = normalizeForMatch(value);
+  if (!sameLanguage(language, formLanguage) && personMessages.some((said) => normalizeForMatch(said).includes(words))) {
+    return "These are the person's own words, and the form is in another language. Call setField again with the value in the language of the form. If it is a name, send it again unchanged.";
+  }
+  if (words.split(" ").length >= SENTENCE && personMessages.some((said) => normalizeForMatch(said) === words)) {
+    return "This is everything the person said. Call setField again with only the part that answers the question. If every word belongs on the form, send it again unchanged.";
+  }
+  return null;
 }
 
 /**
@@ -193,12 +239,12 @@ export function editField(form: FormDoc, answers: Answers, fieldId: string, valu
   }
   if (value === null || !value.trim()) {
     const answer: Answer = { status: "skipped", value: "", quote: null, via: "typed", respelled: false };
-    return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, wrongAlphabet: false };
+    return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, lookAgain: false };
   }
   const result = normalizeValue(field, value);
   if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
   const answer: Answer = { status: "answered", value: result.value, quote: null, via: "typed", respelled: false };
-  return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, wrongAlphabet: false };
+  return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, lookAgain: false };
 }
 
 const BIRTH_LABEL =

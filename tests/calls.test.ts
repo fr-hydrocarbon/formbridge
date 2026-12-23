@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { extractPage, type PageImage } from "@/lib/ai/extract";
 import { explainFields } from "@/lib/ai/explain";
 import { MODELS, PAID_PRICES, paidPriceOf } from "@/lib/ai/models";
-import { toModelSchema } from "@/lib/ai/run";
+import { ask, says, toModelSchema } from "@/lib/ai/run";
 import { verifyPage } from "@/lib/ai/verify";
 import { AppError } from "@/lib/errors";
 import { ExplanationBatchSchema, InterviewReplySchema, PageExtractionSchema, PageVerificationSchema, type Explanation } from "@/lib/form/schema";
@@ -267,6 +268,36 @@ describe("when a model cannot answer", () => {
     expect(usage[0]!.model).toBe(MODELS.first_reader[0]);
     expect(usage[0]!.milliseconds).toBeGreaterThan(120);
     expect(fake.requests).toHaveLength(1);
+  });
+
+  describe("a turn of the interview, which keeps a person waiting", () => {
+    const [first, standBy] = MODELS.interviewer;
+    const askNow = () =>
+      ask({ role: "interviewer", component: "interview", system: "s", input: [says("hi")], schema: z.object({ a: z.string() }), thinking: "low", maxTokens: 100, signal: signal(), keepSteps: true });
+
+    it("goes round again when both models are stuck, because a fresh question often goes straight through", async () => {
+      vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+      fake.respondWith((_request, n) => (n <= 2 ? { ...json({ a: "late" }), delayMs: 3_000 } : json({ a: "now" })));
+      const answer = await askNow();
+      expect(answer.text).toContain("now");
+      expect(answer.usage.milliseconds).toBeLessThan(1_500);
+      expect(modelsAsked()).toEqual([first, standBy, first]);
+    });
+
+    it("does not go round again when both have refused", async () => {
+      fake.respondWith(() => error(400, "prohibited_content"));
+      expect((await failure(askNow())).code).toBe("declined");
+      expect(modelsAsked()).toEqual([first, standBy]);
+    });
+  });
+
+  it("lets a model that was taking a break join later", async () => {
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "80");
+    const [first, second, third] = MODELS.first_reader;
+    rest(first!, () => 100);
+    fake.respondWith((request) => (request.model === first ? json(good) : { ...json(good), delayMs: 3_000 }));
+    expect((await extractPage(image, signal())).usage[0]!.model).toBe(first);
+    expect(modelsAsked()).toEqual([second, third, first]);
   });
 
   it("still waits for a stuck model when no stand-by can help", async () => {

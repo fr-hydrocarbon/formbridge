@@ -25,7 +25,8 @@ const callTools = (...calls: [name: string, input: unknown][]): FakeReply => ({
     ...calls.map(([name, input]): FakeStep => ({ type: "function_call", id: `call_${++nextId}`, name, arguments: input })),
   ],
 });
-const ask = (message: string, fieldId: string | null = null, quick: string[] = [], stage = "asking") =>
+type Quick = { text: string; printed: string | null };
+const ask = (message: string, fieldId: string | null = null, quick: Quick[] = [], stage = "asking") =>
   json({ message, field_id: fieldId, also_asks: [], quick_replies: quick, stage });
 type Entry = { field_id: string; action: string; value: string; user_quote: string };
 const record = (...answers: Entry[]) => ["setField", { answers }] as [string, unknown];
@@ -100,7 +101,7 @@ describe("interview agent", () => {
   it("records several answers from one message", async () => {
     script(
       callTools(record(said("full_name", "María López", "María López"), said("dob", "1988-05-03", "3 de mayo de 1988"))),
-      ask("¿Es soltera o casada?", "marital", ["Soltera", "Casada"]),
+      ask("¿Es soltera o casada?", "marital"),
     );
     const { session, events } = await turn(startSession(clinicForm()), "María López, nací el 3 de mayo de 1988");
     expect(session.answers.full_name).toMatchObject({ value: "María López", quote: "María López" });
@@ -111,6 +112,16 @@ describe("interview agent", () => {
     expect(outcome.next_open.map((f) => f.id)).toEqual(["marital", "phone", "ssn"]);
     // Everything was saved, so there is nothing left to do but reply.
     expect(choiceIn(1)).toBe("none");
+  });
+
+  it("does not skip two questions because the third got an answer", async () => {
+    script(json({ message: "¿Teléfono, seguro social y estado civil?", field_id: "marital", also_asks: ["phone", "ssn"], quick_replies: [], stage: "asking" }));
+    const first = await turn(startSession(clinicForm()), null);
+    // The skips come first here. The order must not matter.
+    script(callTools(record(skip("phone", "soltera"), skip("ssn", "soy soltera"), said("marital", "Single", "soy soltera"))), ask("¿Cuál es su teléfono?", "phone"));
+    const { session } = await turn(first.session, "soy soltera");
+    expect(Object.keys(session.answers)).toEqual(["marital"]);
+    expect(choiceIn(1)).toMatchObject({ allowed_tools: { tools: ["setField"] } });
   });
 
   it("lets the agent correct itself twice, and then it has to reply", async () => {
@@ -124,7 +135,8 @@ describe("interview agent", () => {
   it("asks for a name again when it was recorded in letters the office cannot read", async () => {
     script(callTools(answer("full_name", "يوسف حداد", "يوسف حداد")), callTools(answer("full_name", "Youssef Haddad", "يوسف حداد")), ask("؟", "dob"));
     const { session } = await turn(startSession(clinicForm()), "يوسف حداد");
-    expect(choiceIn(1)).toMatchObject({ allowed_tools: { tools: ["setField"] } });
+    // Not up to the agent: it has to call setField once more.
+    expect(choiceIn(1)).toEqual({ allowed_tools: { mode: "any", tools: ["setField"] } });
     expect(choiceIn(2)).toBe("none");
     expect(session.answers.full_name).toMatchObject({ value: "Youssef Haddad", respelled: true });
   });
@@ -263,12 +275,20 @@ describe("interview agent", () => {
   });
 
   it("tidies replies the screen could not use", async () => {
-    fake.respondWith(() => ask("  ¿Estado civil?  ", "made_up_id", ["", "Soltera", "a", "b", "c", "d", "e", "f"]));
+    const quick = ["", "Soltera", "a", "b", "c", "d", "e", "f"].map((text) => ({ text, printed: "Single" }));
+    fake.respondWith(() => ask("  ¿Estado civil?  ", "made_up_id", quick));
     const { reply } = await turn(startSession(clinicForm()), null);
     expect(fake.requests).toHaveLength(3); // Sent back twice, then used as well as possible.
     expect(reply.field_id).toBeNull();
     expect(reply.message).toBe("¿Estado civil?");
-    expect(reply.quick_replies).toEqual(["Soltera", "a", "b", "c", "d", "e"]);
+    expect(reply.quick_replies.map((q) => q.text)).toEqual(["Soltera", "a", "b", "c", "d", "e"]);
+    expect(reply.quick_replies[0]!.printed).toBeNull(); // No field, so no printed options either.
+  });
+
+  it("shows the printed option on a button only if the form really has it", async () => {
+    script(ask("¿Estado civil?", "marital", [{ text: "Soltera", printed: "single" }, { text: "Separada", printed: "Separated" }]));
+    const { reply } = await turn(startSession(clinicForm()), null);
+    expect(reply.quick_replies).toEqual([{ text: "Soltera", printed: "Single" }, { text: "Separada", printed: null }]);
   });
 });
 
