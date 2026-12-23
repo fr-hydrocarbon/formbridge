@@ -133,7 +133,7 @@ describe("POST /api/explain", () => {
 
 describe("POST /api/interview", () => {
   const paper = form([field({ id: "name", label: "Full name" })]);
-  const ask = json({ message: "¿Cómo se llama?", field_id: "name", quick_replies: [], stage: "asking" });
+  const ask = json({ message: "¿Cómo se llama?", field_id: "name", also_asks: [], quick_replies: [], stage: "asking" });
 
   it("hands back a session, and goes on from it", async () => {
     fake.respondWith(() => ask);

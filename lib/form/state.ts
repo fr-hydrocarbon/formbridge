@@ -60,19 +60,34 @@ export type SetFieldInput = {
   user_quote: string;
 };
 
+/** What has been said so far, and which fields the agent has asked about. */
+export type Conversation = { personMessages: readonly string[]; asked: readonly string[] };
+
 export type SetFieldResult =
-  | { ok: true; answers: Answers; answer: Answer; note: string | null }
+  | { ok: true; answers: Answers; answer: Answer; note: string | null; /** Not in the letters of the form. */ wrongAlphabet: boolean }
   | {
       ok: false;
-      code: "unknown_field" | "hands_off" | "no_evidence" | "ambiguous_date" | "bad_value";
+      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value";
       problem: string;
     };
+
+/** Yes and no as forms print them. They mean nothing without their question. */
+const YES_OR_NO = new Set(
+  ["yes", "no", "y", "n", "sí", "oui", "non", "sim", "não", "wi", "ja", "nein", "có", "không", "oo", "hindi", "نعم", "لا", "بله", "خیر"]
+    .concat(["是", "否", "有", "没有", "हाँ", "हां", "नहीं", "হ্যাঁ", "না", "ہاں", "نہیں", "ใช่", "ไม่ใช่", "ไม่", "да", "нет", "так", "ні"])
+    .map(normalizeForMatch),
+);
+const notAsked: SetFieldResult = {
+  ok: false,
+  code: "not_asked",
+  problem: "You have not asked the person about this field yet, and their words were about something else. Ask this question now.",
+};
 
 /** The only way the interview agent can change the form. */
 export function setField(
   form: FormDoc,
   answers: Answers,
-  personMessages: readonly string[],
+  { personMessages, asked }: Conversation,
   input: SetFieldInput,
 ): SetFieldResult {
   const field = form.fields.find((f) => f.id === input.field_id);
@@ -104,7 +119,11 @@ export function setField(
     };
   }
 
+  const wasAsked = asked.includes(field.id);
   if (input.action !== "answer") {
+    // "I have no insurance" also answers for the member number, but not for the emergency contact.
+    const near = asked.some((id) => form.fields.some((f) => f.id === id && f.page === field.page && f.section === field.section));
+    if (!wasAsked && !(input.action === "not_applicable" && near)) return notAsked;
     const answer: Answer = {
       status: input.action === "skip" ? "skipped" : "not_applicable",
       value: "",
@@ -119,6 +138,7 @@ export function setField(
       note: field.required
         ? "The form marks this field as required. It will be listed as still blank on the final sheet."
         : null,
+      wrongAlphabet: false,
     };
   }
 
@@ -133,6 +153,7 @@ export function setField(
 
   const result = normalizeValue(field, input.value);
   if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
+  if (!wasAsked && YES_OR_NO.has(normalizeForMatch(result.value))) return notAsked;
 
   if (["id_number", "phone"].includes(field.type) && !digitsComeFrom(result.value, input.user_quote)) {
     return {
@@ -151,12 +172,13 @@ export function setField(
     via: "chat",
     respelled,
   };
+  const wrongAlphabet = ["text", "long_text", "address"].includes(field.type) && needsLatinLetters(result.value, form.language);
   const note = respelled
     ? "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID."
-    : ["text", "long_text", "address"].includes(field.type) && needsLatinLetters(result.value, form.language)
+    : wrongAlphabet
       ? "The office may not be able to read this alphabet. Unless the field asks for it, call setField again with the value in the language of the form."
       : null;
-  return { ok: true, answers: { ...answers, [field.id]: answer }, answer, note };
+  return { ok: true, answers: { ...answers, [field.id]: answer }, answer, note, wrongAlphabet };
 }
 
 /**
@@ -171,12 +193,12 @@ export function editField(form: FormDoc, answers: Answers, fieldId: string, valu
   }
   if (value === null || !value.trim()) {
     const answer: Answer = { status: "skipped", value: "", quote: null, via: "typed", respelled: false };
-    return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null };
+    return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, wrongAlphabet: false };
   }
   const result = normalizeValue(field, value);
   if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
   const answer: Answer = { status: "answered", value: result.value, quote: null, via: "typed", respelled: false };
-  return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null };
+  return { ok: true, answers: { ...answers, [fieldId]: answer }, answer, note: null, wrongAlphabet: false };
 }
 
 const BIRTH_LABEL =

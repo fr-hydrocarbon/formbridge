@@ -26,9 +26,13 @@ const callTools = (...calls: [name: string, input: unknown][]): FakeReply => ({
   ],
 });
 const ask = (message: string, fieldId: string | null = null, quick: string[] = [], stage = "asking") =>
-  json({ message, field_id: fieldId, quick_replies: quick, stage });
-const answer = (field_id: string, value: string, user_quote: string) =>
-  ["setField", { field_id, action: "answer", value, user_quote }] as [string, unknown];
+  json({ message, field_id: fieldId, also_asks: [], quick_replies: quick, stage });
+type Entry = { field_id: string; action: string; value: string; user_quote: string };
+const record = (...answers: Entry[]) => ["setField", { answers }] as [string, unknown];
+const said = (field_id: string, value: string, user_quote: string): Entry => ({ field_id, action: "answer", value, user_quote });
+const skip = (field_id: string, user_quote: string): Entry => ({ field_id, action: "skip", value: "", user_quote });
+const answer = (...entry: Parameters<typeof said>) => record(said(...entry));
+const choiceIn = (n: number) => fake.requests[n]!.generation_config.tool_choice;
 
 /** Plays a fixed list of replies, one per model call. */
 const script = (...replies: FakeReply[]) => fake.respondWith((_request, n) => replies[n - 1] ?? ask("(end of script)"));
@@ -51,30 +55,78 @@ describe("interview agent", () => {
   it("starts by looking at what is missing, then asks in the person's language", async () => {
     script(callTools(["listMissing", {}]), ask("¿Cómo se llama?", "full_name"));
     const { reply, session } = await turn(startSession(clinicForm()), null);
-    expect(reply).toEqual({ message: "¿Cómo se llama?", field_id: "full_name", quick_replies: [], stage: "asking" });
+    expect(reply).toEqual({ message: "¿Cómo se llama?", field_id: "full_name", also_asks: [], quick_replies: [], stage: "asking" });
 
     const [first, second] = fake.requests;
     expect(first!.model).toBe(MODELS.interviewer[0]);
     expect(first!.store).toBe(false);
     expect(first!.tools!.map((t) => t.name)).toEqual(["listMissing", "getField", "setField", "validateForm"]);
+    // It has to look at the form before it can say anything. After that it decides for itself.
+    expect(first!.generation_config.tool_choice).toEqual({ allowed_tools: { mode: "any", tools: ["listMissing"] } });
+    // It has just seen every open field, so now it has to ask.
+    expect(second!.generation_config.tool_choice).toBe("none");
     expect(wordsOf(first!.input[0])).toBe('{"app_event":"start","language":"Spanish (español)"}');
     const [listed] = toolResults(second!) as unknown as [{ open_fields: { id: string }[] }];
     expect(listed.open_fields.map((f) => f.id)).toEqual(["full_name", "dob", "marital", "phone", "ssn"]);
     expect(session.personMessages).toEqual([]);
+    expect(session.asked).toEqual(["full_name"]);
+  });
+
+  it("may only ask what the form asks, and only what it may write down", async () => {
+    script(ask("¿Cuál es su color favorito?"), ask("¿Firma usted?", "sign"), ask("¿Cómo se llama?", "full_name"));
+    const { reply } = await turn(startSession(clinicForm()), null);
+    expect(reply.field_id).toBe("full_name");
+    expect(lastWords(fake.requests[1]!)).toContain("wrong_question");
+    expect(lastWords(fake.requests[2]!)).toContain("by hand");
+  });
+
+  it("cannot skip a question it never asked", async () => {
+    script(ask("¿Cuál es su teléfono?", "phone"));
+    const first = await turn(startSession(clinicForm()), null);
+    script(callTools(record(skip("phone", "no tengo"), skip("ssn", "no tengo"))), ask("¿Número de seguro social?", "ssn"));
+    const second = await turn(first.session, "no tengo");
+    expect(second.events).toMatchObject([{ type: "saved", fieldId: "phone" }, { type: "rejected", fieldId: "ssn", code: "not_asked" }]);
+    script(callTools(record(skip("ssn", "no tengo"))), ask("¿Cómo se llama?", "full_name"));
+    expect((await turn(second.session, "no tengo")).events).toMatchObject([{ type: "saved", fieldId: "ssn" }]);
+  });
+
+  it("remembers every field that one question asked for", async () => {
+    script(json({ message: "¿Nombre y fecha de nacimiento?", field_id: "full_name", also_asks: ["dob", "sign", "nope"], quick_replies: [], stage: "asking" }));
+    const { reply, session } = await turn(startSession(clinicForm()), null);
+    expect(reply.also_asks).toEqual(["dob"]);
+    expect(session.asked).toEqual(["full_name", "dob"]);
   });
 
   it("records several answers from one message", async () => {
     script(
-      callTools(answer("full_name", "María López", "María López"), answer("dob", "1988-05-03", "3 de mayo de 1988")),
+      callTools(record(said("full_name", "María López", "María López"), said("dob", "1988-05-03", "3 de mayo de 1988"))),
       ask("¿Es soltera o casada?", "marital", ["Soltera", "Casada"]),
     );
     const { session, events } = await turn(startSession(clinicForm()), "María López, nací el 3 de mayo de 1988");
     expect(session.answers.full_name).toMatchObject({ value: "María López", quote: "María López" });
     expect(session.answers.dob).toMatchObject({ value: "1988-05-03" });
     expect(events.map((e) => e.type)).toEqual(["saved", "saved"]);
-    const results = toolResults(fake.requests[1]!) as unknown as { saved: boolean; next_open: { id: string }[] }[];
-    expect(results).toHaveLength(2);
-    expect(results[1]!.next_open.map((f) => f.id)).toEqual(["marital", "phone", "ssn"]);
+    const [outcome] = toolResults(fake.requests[1]!) as unknown as [{ results: { saved: boolean }[]; next_open: { id: string }[] }];
+    expect(outcome.results.map((r) => r.saved)).toEqual([true, true]);
+    expect(outcome.next_open.map((f) => f.id)).toEqual(["marital", "phone", "ssn"]);
+    // Everything was saved, so there is nothing left to do but reply.
+    expect(choiceIn(1)).toBe("none");
+  });
+
+  it("lets the agent correct itself twice, and then it has to reply", async () => {
+    const wrong = () => callTools(answer("marital", "Soltera", "soltera"));
+    script(wrong(), wrong(), wrong(), ask("¿Soltera o casada?", "marital"));
+    await turn(startSession(clinicForm()), "soltera");
+    const correct = { allowed_tools: { mode: "validated", tools: ["setField"] } };
+    expect([choiceIn(1), choiceIn(2), choiceIn(3)]).toEqual([correct, correct, "none"]);
+  });
+
+  it("asks for a name again when it was recorded in letters the office cannot read", async () => {
+    script(callTools(answer("full_name", "يوسف حداد", "يوسف حداد")), callTools(answer("full_name", "Youssef Haddad", "يوسف حداد")), ask("؟", "dob"));
+    const { session } = await turn(startSession(clinicForm()), "يوسف حداد");
+    expect(choiceIn(1)).toMatchObject({ allowed_tools: { tools: ["setField"] } });
+    expect(choiceIn(2)).toBe("none");
+    expect(session.answers.full_name).toMatchObject({ value: "Youssef Haddad", respelled: true });
   });
 
   it("cannot put an invented answer on the form", async () => {
@@ -82,7 +134,7 @@ describe("interview agent", () => {
     const { session, events } = await turn(startSession(clinicForm()), "Me llamo María");
     expect(session.answers).toEqual({});
     expect(events).toEqual([{ type: "rejected", fieldId: "phone", code: "no_evidence" }]);
-    expect(toolResults(fake.requests[1]!)[0]).toMatchObject({ error: true, saved: false, reason: "no_evidence" });
+    expect(toolResults(fake.requests[1]!)[0]).toMatchObject({ error: true, results: [{ saved: false, reason: "no_evidence" }] });
   });
 
   it("does not accept its own question, or the form's text, as evidence", async () => {
@@ -118,6 +170,8 @@ describe("interview agent", () => {
     script(callTools(answer("name", "Ana", "Ana")), callTools(["validateForm", {}]), ask("Listo.", null, [], "done"));
     const { reply } = await turn(startSession(small), "Ana");
     expect(reply.stage).toBe("done");
+    // Nothing is open any more, so the form has to be checked before the agent may finish.
+    expect([choiceIn(1), choiceIn(2)]).toEqual([{ allowed_tools: { mode: "any", tools: ["validateForm"] } }, "none"]);
     expect(toolResults(fake.requests[2]!)[0]).toMatchObject({ problems: [], open_required: [] });
   });
 
@@ -209,8 +263,9 @@ describe("interview agent", () => {
   });
 
   it("tidies replies the screen could not use", async () => {
-    script(ask("  ¿Estado civil?  ", "made_up_id", ["", "Soltera", "a", "b", "c", "d", "e", "f"]));
+    fake.respondWith(() => ask("  ¿Estado civil?  ", "made_up_id", ["", "Soltera", "a", "b", "c", "d", "e", "f"]));
     const { reply } = await turn(startSession(clinicForm()), null);
+    expect(fake.requests).toHaveLength(3); // Sent back twice, then used as well as possible.
     expect(reply.field_id).toBeNull();
     expect(reply.message).toBe("¿Estado civil?");
     expect(reply.quick_replies).toEqual(["Soltera", "a", "b", "c", "d", "e"]);

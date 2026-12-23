@@ -58,7 +58,7 @@ describe("extraction call", () => {
       { type: "image", mime_type: "image/png", data: "AQID", resolution: "ultra_high" },
       { type: "text" },
     ]);
-    expect(request!.response_format.mime_type).toBe("application/json");
+    expect(request!.response_format!.mime_type).toBe("application/json");
     // Without this, Google keeps a copy of the conversation for later turns.
     expect(request!.store).toBe(false);
   });

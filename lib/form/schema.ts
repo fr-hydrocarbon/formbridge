@@ -132,7 +132,8 @@ export type PageVerification = z.infer<typeof PageVerificationSchema>;
 
 export const InterviewReplySchema = z.object({
   message: z.string().describe("What to say to the person, in their language"),
-  field_id: z.string().nullable().describe("The field this question is about, or null"),
+  field_id: z.string().nullable().describe("The id of the field this question is about. null only when stage is done"),
+  also_asks: z.array(z.string()).describe("Ids of other fields the same question asks for, such as city and postcode. Often empty"),
   quick_replies: z.array(z.string()).describe("Up to 6 short tap answers in their language. Often empty"),
   stage: z.enum(["asking", "done"]),
 });

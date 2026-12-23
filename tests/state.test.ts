@@ -15,8 +15,9 @@ import {
 import { clinicForm, field, form } from "./helpers/forms";
 
 const said = ["Me llamo María López", "soy soltera", "03/04/1988", "3 de abril de 1988", "mi tel es 555-010-4477", "no sé"];
-const set = (input: Partial<SetFieldInput>, answers: Answers = {}, f = clinicForm()) =>
-  setField(f, answers, said, { field_id: "full_name", action: "answer", value: "x", user_quote: "x", ...input });
+/** By default the agent has asked about everything. */
+const set = (input: Partial<SetFieldInput>, answers: Answers = {}, f = clinicForm(), asked = f.fields.map((x) => x.id)) =>
+  setField(f, answers, { personMessages: said, asked }, { field_id: "full_name", action: "answer", value: "x", user_quote: "x", ...input });
 
 describe("setField", () => {
   it("records an answer together with the words it came from", () => {
@@ -83,17 +84,50 @@ describe("setField", () => {
     expect(set({ field_id: "phone", action: "skip", value: "", user_quote: "skip it" })).toMatchObject({ ok: false });
   });
 
+  it("does not take 'I do not know' for an answer to a question nobody asked", () => {
+    const skip = { field_id: "phone", action: "skip", value: "", user_quote: "no sé" } as const;
+    expect(set(skip, {}, clinicForm(), ["full_name"])).toMatchObject({ ok: false, code: "not_asked" });
+    expect(set(skip, {}, clinicForm(), ["full_name", "phone"]).ok).toBe(true);
+  });
+
+  it("lets 'I have no insurance' answer for the rest of that part, and for nothing else", () => {
+    const paper = form([
+      field({ id: "insurer", section: "Insurance" }),
+      field({ id: "member_no", section: "Insurance" }),
+      field({ id: "contact", section: "Emergency contact" }),
+    ]);
+    const none = (field_id: string) => set({ field_id, action: "not_applicable", value: "", user_quote: "no sé" }, {}, paper, ["insurer"]);
+    expect(none("member_no").ok).toBe(true);
+    expect(none("contact")).toMatchObject({ ok: false, code: "not_asked" });
+  });
+
+  it("needs the question for a plain yes or no, but not for an answer that speaks for itself", () => {
+    const options = ["Sí", "No"].map((label) => ({ label, box: null }));
+    const paper = form([
+      field({ id: "interpreter", type: "choice_one", options }),
+      field({ id: "smoker", type: "checkbox" }),
+      ...clinicForm().fields.filter((f) => f.id === "marital"),
+    ]);
+    const unasked = (input: Partial<SetFieldInput>) => set({ user_quote: "soltera", ...input }, {}, paper, []);
+    expect(unasked({ field_id: "interpreter", value: "No" })).toMatchObject({ ok: false, code: "not_asked" });
+    expect(unasked({ field_id: "interpreter", value: "Sí" })).toMatchObject({ ok: false, code: "not_asked" });
+    expect(unasked({ field_id: "smoker", value: "no" })).toMatchObject({ ok: false, code: "not_asked" });
+    expect(unasked({ field_id: "marital", value: "Single" }).ok).toBe(true);
+    expect(set({ field_id: "interpreter", value: "No", user_quote: "no sé" }, {}, paper).ok).toBe(true);
+  });
+
   it("tells the agent when an answer is still in letters the office cannot read", () => {
     const english = form([field({ id: "name", label: "Full name" })]);
     const input = { field_id: "name", action: "answer", value: "يوسف حداد", user_quote: "يوسف حداد" } as const;
-    const kept = setField(english, {}, ["يوسف حداد"], input);
+    const talk = { personMessages: ["يوسف حداد"], asked: ["name"] };
+    const kept = setField(english, {}, talk, input);
     expect(kept.ok && kept.note).toMatch(/alphabet/);
     const arabic = { ...english, language: "ar" };
-    expect(setField(arabic, {}, ["يوسف حداد"], input)).toMatchObject({ ok: true, note: null });
+    expect(setField(arabic, {}, talk, input)).toMatchObject({ ok: true, note: null });
   });
 
   it("flags a name moved into another alphabet", () => {
-    const result = setField(clinicForm(), {}, ["রহিমা বেগম"], {
+    const result = setField(clinicForm(), {}, { personMessages: ["রহিমা বেগম"], asked: ["full_name"] }, {
       field_id: "full_name",
       action: "answer",
       value: "Rahima Begum",

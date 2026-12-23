@@ -13,11 +13,13 @@ import type { Answers, FormDoc } from "@/lib/form/schema";
  * a free chat API.
  */
 export type InterviewSession = {
-  v: 1;
+  v: 2;
   form: FormDoc;
   answers: Answers;
   /** What the person typed or tapped. The only text that counts as evidence. */
   personMessages: string[];
+  /** Fields the agent has asked about. "I don't know" says nothing about any other field. */
+  asked: string[];
   transcript: Step[];
   issuedAt: number;
 };
@@ -51,6 +53,6 @@ export function openSession(sealed: string, now = Date.now()): InterviewSession 
     throw new AppError("session_expired");
   }
   const session = JSON.parse(payload) as InterviewSession;
-  if (session.v !== 1 || now - session.issuedAt > MAX_AGE_MS) throw new AppError("session_expired");
+  if (session.v !== 2 || now - session.issuedAt > MAX_AGE_MS) throw new AppError("session_expired");
   return session;
 }

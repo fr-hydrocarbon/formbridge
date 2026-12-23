@@ -24,6 +24,8 @@ export type Question = {
   /** The shape the answer has to have. */
   schema: z.ZodType;
   tools?: Interactions.Tool[];
+  /** "none": reply now. "any": one of these tools has to be called. "validated": a call or a reply. */
+  toolChoice?: "none" | { allowed_tools: { mode: "any" | "validated"; tools: string[] } };
   thinking: "low" | "medium" | "high";
   maxTokens: number;
   signal: AbortSignal;
@@ -168,8 +170,15 @@ async function askModel(model: string, question: Question, onBegin: () => void):
     system_instruction: question.system,
     input: question.input,
     ...(question.tools ? { tools: question.tools } : {}),
-    response_format: { type: "text", mime_type: "application/json", schema: toModelSchema(question.schema) },
-    generation_config: { thinking_level: question.thinking, max_output_tokens: question.maxTokens },
+    // The API refuses a forced tool call together with a shape for the answer.
+    ...(typeof question.toolChoice === "object" && question.toolChoice.allowed_tools.mode === "any"
+      ? {}
+      : { response_format: { type: "text", mime_type: "application/json", schema: toModelSchema(question.schema) } }),
+    generation_config: {
+      thinking_level: question.thinking,
+      max_output_tokens: question.maxTokens,
+      ...(question.toolChoice ? { tool_choice: question.toolChoice } : {}),
+    },
   };
   // Trying again is decided in ask(), where another model can step in.
   const options = { signal, maxRetries: 0 };

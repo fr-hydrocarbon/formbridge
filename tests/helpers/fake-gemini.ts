@@ -47,8 +47,8 @@ export type FakeRequest = {
   system_instruction: string;
   input: SentStep[];
   tools?: { name: string }[];
-  response_format: { mime_type: string; schema: unknown };
-  generation_config: { thinking_level: string; max_output_tokens: number; [key: string]: unknown };
+  response_format?: { mime_type: string; schema: unknown };
+  generation_config: { thinking_level: string; max_output_tokens: number; tool_choice?: "none" | { allowed_tools: { mode: string; tools: string[] } }; [key: string]: unknown };
   [key: string]: unknown;
 };
 
@@ -75,6 +75,13 @@ export async function startFakeGemini(respond: Responder, port = 0) {
     if (req.method !== "POST" || !/^\/v1(beta)?\/interactions$/.test(req.url ?? "")) return fail(res, 404, "not_found", "no such page");
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as FakeRequest;
     requests.push(body);
+    // Two rules of the real API, in its own words.
+    const choice = body.generation_config.tool_choice;
+    const mode = typeof choice === "object" ? choice.allowed_tools.mode : undefined;
+    if (mode && !["any", "validated"].includes(mode)) return fail(res, 400, "invalid_request", "allowed_tools mode must be either ANY or VALIDATED.");
+    if (mode === "any" && body.response_format) {
+      return fail(res, 400, "invalid_request", "Forced function calling (ANY mode) with a response mime type: 'application/json' is unsupported");
+    }
     const reply = await responder(body, requests.length);
     if (reply.delayMs) await sleep(reply.delayMs);
     if (res.destroyed) return;

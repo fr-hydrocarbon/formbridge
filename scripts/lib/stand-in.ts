@@ -249,12 +249,17 @@ const QUESTIONS: Record<string, { ask: string; quick?: string[] }> = {
 const WHICH_MONTH: InterviewReply = {
   message: "¿Quiere decir el 3 de abril o el 4 de marzo de 1988?",
   field_id: "p1_dob",
+  also_asks: [],
   quick_replies: ["3 de abril de 1988", "4 de marzo de 1988"],
   stage: "asking",
 };
 
 type OpenField = { id: string; label: string; options?: string[] };
-const outcomeOf = (step: SentStep) => JSON.parse(step.result![0]!.text) as { reason?: string; open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
+type Entry = { field_id: string; action: string; value: string; user_quote: string };
+type Outcome = { results?: { field_id: string; saved: boolean; reason?: string }[]; open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
+const outcomeOf = (step: SentStep) => JSON.parse(step.result![0]!.text) as Outcome;
+const entriesOf = (step: SentStep) => (step.arguments as unknown as { answers: Entry[] }).answers;
+const record = (...answers: Entry[]) => callTools([{ name: "setField", input: { answers } }]);
 
 /** Has no memory of its own. Like the real agent, it works everything out from the transcript. */
 function interviewReply(request: FakeRequest): FakeReply {
@@ -263,22 +268,20 @@ function interviewReply(request: FakeRequest): FakeReply {
   if (last.type === "user_input") return afterText(request, wordsOf(last));
 
   const results = steps.slice(steps.findLastIndex((s) => s.type !== "function_result") + 1);
-  const rejected = results.find((r) => r.is_error);
-  if (rejected) {
-    const { reason } = outcomeOf(rejected);
-    if (reason === "ambiguous_date") return say(WHICH_MONTH);
-    if (reason === "bad_value") {
-      // "The same number as above": the question does not need an answer of its own.
-      const call = steps.find((s) => s.type === "function_call" && s.id === rejected.call_id)!;
-      return callTools([{ name: "setField", input: { ...call.arguments, action: "not_applicable", value: "" } }]);
-    }
-  }
   const outcome = outcomeOf(results.at(-1)!);
+  const rejected = outcome.results?.find((r) => !r.saved);
+  if (rejected?.reason === "ambiguous_date") return say(WHICH_MONTH);
+  if (rejected?.reason === "bad_value") {
+    // "The same number as above": the question does not need an answer of its own.
+    const call = steps.find((s) => s.type === "function_call" && s.id === results.at(-1)!.call_id)!;
+    const entry = entriesOf(call).find((e) => e.field_id === rejected.field_id)!;
+    return record({ ...entry, action: "not_applicable", value: "" });
+  }
   const next = (outcome.next_open ?? outcome.open_fields)?.[0];
   const language = languageOf(request);
   if (next) return say(questionAbout(next, language));
   if (outcome.open_count === 0) return callTools([{ name: "validateForm", input: {} }]);
-  return say({ message: GENERIC[language].done, field_id: null, quick_replies: [], stage: "done" });
+  return say({ message: GENERIC[language].done, field_id: null, also_asks: [], quick_replies: [], stage: "done" });
 }
 
 const GENERIC = {
@@ -301,7 +304,7 @@ function afterText(request: FakeRequest, content: string): FakeReply {
   if (!words || !asked) return callTools([{ name: "listMissing", input: {} }]);
 
   if (/^(no lo sé|i don't know|saltar|skip)/i.test(words)) {
-    return callTools([{ name: "setField", input: { field_id: asked, action: "skip", value: "", user_quote: words } }]);
+    return record({ field_id: asked, action: "skip", value: "", user_quote: words });
   }
   const page = /^p\d_/.exec(asked)?.[0] ?? "";
   const name = asked.slice(page.length);
@@ -310,21 +313,18 @@ function afterText(request: FakeRequest, content: string): FakeReply {
   const fact = person?.facts[name];
   if (!person || !fact) {
     // Any other form: the tests type the value exactly as it should be stored.
-    return callTools([{ name: "setField", input: { field_id: asked, action: "answer", value: words, user_quote: words } }]);
+    return record({ field_id: asked, action: "answer", value: words, user_quote: words });
   }
-  return callTools(
-    [name, ...(fact.covers ?? [])]
+  return record(
+    ...[name, ...(fact.covers ?? [])]
       .filter((id) => id !== "apt" || knowsField(request, `${page}apt`))
-      .map((id) => {
+      .map((id): Entry => {
         const { expect } = person.facts[id]!;
         return {
-          name: "setField",
-          input: {
-            field_id: id === "apt" ? aptId(request) : page + id,
-            action: expect ? "answer" : "not_applicable",
-            value: expect?.[0] ?? "",
-            user_quote: words,
-          },
+          field_id: id === "apt" ? aptId(request) : page + id,
+          action: expect ? "answer" : "not_applicable",
+          value: expect?.[0] ?? "",
+          user_quote: words,
         };
       }),
   );
@@ -347,13 +347,14 @@ function questionAbout(field: OpenField, language: Spoken): InterviewReply {
   return {
     message: known?.ask ?? GENERIC[language].ask(field.label),
     field_id: field.id,
+    also_asks: [],
     quick_replies: known?.quick ?? field.options ?? [],
     stage: "asking",
   };
 }
 
 let toolCalls = 0;
-const callTools = (calls: { name: string; input: Record<string, string> }[]): FakeReply => ({
+const callTools = (calls: { name: string; input: object }[]): FakeReply => ({
   steps: calls.map(({ name, input }): FakeStep => ({ type: "function_call", id: `call_standin_${++toolCalls}`, name, arguments: input })),
 });
 const say = (reply: InterviewReply): FakeReply => json(reply);
