@@ -60,9 +60,9 @@ export function medicareEnglish(): RealForm {
   f.add("employee_ssn", "Employee's SSN (if different)", "id_number", box(0.6067, 0.2121, 0.8553, 0.2314), { cells: 9 });
   f.add("employer", "Employer's name", "text", box(0.0588, 0.2487, 0.941, 0.2729));
   f.add("employer_address", "Employer's address", "address", box(0.0588, 0.2878, 0.941, 0.312), { also: ["text"] });
-  f.add("city", "City", "text", box(0.0575, 0.327, 0.6559, 0.3545));
-  f.add("state", "State", "text", box(0.6627, 0.332, 0.7141, 0.3512), { cells: 2 });
-  f.add("zip", "ZIP code", "text", box(0.7696, 0.332, 0.8982, 0.3512), { also: ["number", "id_number"], cells: 5 });
+  f.add("city", "City", "text", box(0.0575, 0.327, 0.6559, 0.3545), { also: ["address"] });
+  f.add("state", "State", "text", box(0.6627, 0.332, 0.7141, 0.3512), { also: ["address"], cells: 2 });
+  f.add("zip", "ZIP code", "text", box(0.7696, 0.332, 0.8982, 0.3512), { also: ["number", "id_number", "address"], cells: 5 });
 
   f.part("Section B: To be completed by employer", "someone_else");
   f.yesNo("covered", "Is (or was) the applicant covered under an employer group health plan?", yn, box(0.8186, 0.4211, 0.8422, 0.4393), box(0.8841, 0.4211, 0.9076, 0.4393));
@@ -99,9 +99,9 @@ export function medicareSpanish(): RealForm {
   f.add("employer", "1. Nombre del Empleador", "text", box(0.0595, 0.1293, 0.672, 0.153));
   f.add("today", "2. Fecha", "date", box(0.6775, 0.1303, 0.9278, 0.1498), { cells: 8 });
   f.add("employer_address", "3. Dirección del Empleador", "address", box(0.0588, 0.1663, 0.9414, 0.1935), { also: ["text"] });
-  f.add("city", "Ciudad", "text", box(0.0597, 0.2058, 0.6361, 0.2328));
-  f.add("state", "Estado", "text", box(0.6416, 0.2098, 0.6929, 0.2294), { cells: 2 });
-  f.add("zip", "Código Postal", "text", box(0.7427, 0.2098, 0.8718, 0.2294), { also: ["number", "id_number"], cells: 5 });
+  f.add("city", "Ciudad", "text", box(0.0597, 0.2058, 0.6361, 0.2328), { also: ["address"] });
+  f.add("state", "Estado", "text", box(0.6416, 0.2098, 0.6929, 0.2294), { also: ["address"], cells: 2 });
+  f.add("zip", "Código Postal", "text", box(0.7427, 0.2098, 0.8718, 0.2294), { also: ["number", "id_number", "address"], cells: 5 });
   f.add("applicant", "4. Nombre del Solicitante", "text", box(0.0597, 0.246, 0.6361, 0.273));
   f.add("applicant_ssn", "5. Número de Seguro Social del Solicitante", "id_number", box(0.6416, 0.2497, 0.9286, 0.2691), { cells: 9 });
   f.add("employee", "6. Nombre del Empleado", "text", box(0.0603, 0.2815, 0.6361, 0.3129));
@@ -149,7 +149,7 @@ export function taxW4(): RealForm {
     options: [
       "Single or Married filing separately",
       "Married filing jointly or Qualifying surviving spouse",
-      "Head of household",
+      "Head of household (Check only if you're unmarried and pay more than half the costs of keeping up a home for yourself and a qualifying individual.)",
     ],
     option_boxes: status,
   });
@@ -158,7 +158,8 @@ export function taxW4(): RealForm {
   f.part("Step 3: Credits");
   f.add("children", "3(a) Multiply the number of qualifying children under age 17 by $2,300", "money", box(0.6824, 0.5985, 0.787, 0.613), { also: ["number"] });
   f.add("dependents", "3(b) Multiply the number of other dependents by $500", "money", box(0.6824, 0.6143, 0.787, 0.6282), { also: ["number"] });
-  f.add("credits", "3 Add the amounts from Steps 3(a) and 3(b) and enter the total here", "money", box(0.8353, 0.6515, 0.9412, 0.6661), { also: ["number"] });
+  const total = "If you do not expect to claim any other credits, add the amounts from Steps 3(a) and 3(b) and enter the total here. Otherwise, use the Credits Worksheet on pages 5 and 6";
+  f.add("credits", `3 ${total}`, "money", box(0.8353, 0.6515, 0.9412, 0.6661), { also: ["number"] });
   f.part("Step 4: Other Adjustments");
   f.add("other_income", "4(a) Other income (not from jobs)", "money", box(0.8353, 0.697, 0.9412, 0.7115), { also: ["number"] });
   f.add("deductions", "4(b) Deductions", "money", box(0.8353, 0.7425, 0.9412, 0.757), { also: ["number"] });
@@ -166,7 +167,8 @@ export function taxW4(): RealForm {
   f.part("Exempt from withholding");
   f.add("exempt", "I claim exemption from withholding for 2027, and I certify that I meet both of the conditions for exemption for 2027.", "checkbox", box(0.9216, 0.8264, 0.9347, 0.8365), { consent: true });
   f.part("Step 5: Sign Here");
-  f.add("signature", "Employee's signature", "signature", box(0.165, 0.862, 0.73, 0.886), { consent: true });
+  // "Not valid unless you sign it" makes it required.
+  f.add("signature", "Employee's signature (This form is not valid unless you sign it.)", "signature", box(0.165, 0.862, 0.73, 0.886), { consent: true, required: true });
   f.add("signed_on", "Date", "signature", box(0.753, 0.862, 0.941, 0.886), { also: ["date"] });
   f.part("Employers Only", "someone_else");
   f.add("employer", "Employer's name and address", "address", box(0.1546, 0.9167, 0.6341, 0.954), { also: ["text", "long_text"] });

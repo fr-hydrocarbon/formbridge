@@ -216,7 +216,9 @@
     "section": "About you",
     "label": "Apt.",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -237,7 +239,9 @@
     "section": "About you",
     "label": "City",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": true,
     "consent": false,
     "filled_by": "person",
@@ -258,7 +262,9 @@
     "section": "About you",
     "label": "State",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": true,
     "consent": false,
     "filled_by": "person",
@@ -281,7 +287,8 @@
     "type": "text",
     "also": [
      "number",
-     "id_number"
+     "id_number",
+     "address"
     ],
     "required": true,
     "consent": false,
@@ -870,7 +877,9 @@
     "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
     "label": "City",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -891,7 +900,9 @@
     "section": "Section A: To be completed by person signing up for Medicare Part B (Medical Insurance)",
     "label": "State",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -914,7 +925,8 @@
     "type": "text",
     "also": [
      "number",
-     "id_number"
+     "id_number",
+     "address"
     ],
     "required": false,
     "consent": false,
@@ -1481,7 +1493,7 @@
     "options": [
      "Single or Married filing separately",
      "Married filing jointly or Qualifying surviving spouse",
-     "Head of household"
+     "Head of household (Check only if you're unmarried and pay more than half the costs of keeping up a home for yourself and a qualifying individual.)"
     ],
     "value": null,
     "cells": null,
@@ -1583,7 +1595,7 @@
     "id": "credits",
     "page": 1,
     "section": "Step 3: Credits",
-    "label": "3 Add the amounts from Steps 3(a) and 3(b) and enter the total here",
+    "label": "3 If you do not expect to claim any other credits, add the amounts from Steps 3(a) and 3(b) and enter the total here. Otherwise, use the Credits Worksheet on pages 5 and 6",
     "type": "money",
     "also": [
      "number"
@@ -1696,10 +1708,10 @@
     "id": "signature",
     "page": 1,
     "section": "Step 5: Sign Here",
-    "label": "Employee's signature",
+    "label": "Employee's signature (This form is not valid unless you sign it.)",
     "type": "signature",
     "also": [],
-    "required": false,
+    "required": true,
     "consent": true,
     "filled_by": "person",
     "options": [],
@@ -1884,7 +1896,9 @@
     "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
     "label": "Ciudad",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -1905,7 +1919,9 @@
     "section": "SECCIÓN A: Debe completarla la persona que se inscribe a Medicare Parte B (Seguro Médico)",
     "label": "Estado",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -1928,7 +1944,8 @@
     "type": "text",
     "also": [
      "number",
-     "id_number"
+     "id_number",
+     "address"
     ],
     "required": false,
     "consent": false,
@@ -3058,7 +3075,9 @@
     "section": "PART 1. APPLICANT",
     "label": "Unit no.",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -5498,7 +5517,8 @@
     "type": "text",
     "also": [
      "number",
-     "id_number"
+     "id_number",
+     "address"
     ],
     "required": false,
     "consent": false,
@@ -5543,7 +5563,9 @@
     "section": "New address",
     "label": "Apt. or unit",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -5564,7 +5586,9 @@
     "section": "New address",
     "label": "City",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -5585,7 +5609,9 @@
     "section": "New address",
     "label": "State",
     "type": "text",
-    "also": [],
+    "also": [
+     "address"
+    ],
     "required": false,
     "consent": false,
     "filled_by": "person",
@@ -5608,7 +5634,8 @@
     "type": "text",
     "also": [
      "number",
-     "id_number"
+     "id_number",
+     "address"
     ],
     "required": false,
     "consent": false,

@@ -13,8 +13,8 @@ ${p.section("About you")}
 ${p.row(p.write("last_name", "Last name", { required: true }), p.write("first_name", "First name", { required: true }), p.write("middle_initial", "Middle initial", { w: 0.45 }))}
 ${p.row(p.write("dob", "Date of birth (MM/DD/YYYY)", { type: "date", required: true }), p.choose("sex", "Sex", ["Female", "Male", "Prefer not to say"], { w: 1.5 }))}
 ${p.row(p.choose("marital", "Marital status", ["Single", "Married", "Divorced", "Widowed"]))}
-${p.row(p.write("street", "Street address", { type: "address", also: ["text"], required: true, w: 2 }), p.write("apt", "Apt.", { w: 0.4 }))}
-${p.row(p.write("city", "City", { required: true }), p.write("state", "State", { required: true, w: 0.45 }), p.write("zip", "ZIP code", { required: true, also: ["number", "id_number"], w: 0.6 }))}
+${p.row(p.write("street", "Street address", { type: "address", also: ["text"], required: true, w: 2 }), p.write("apt", "Apt.", { also: ["address"], w: 0.4 }))}
+${p.row(p.write("city", "City", { also: ["address"], required: true }), p.write("state", "State", { also: ["address"], required: true, w: 0.45 }), p.write("zip", "ZIP code", { required: true, also: ["number", "id_number", "address"], w: 0.6 }))}
 ${p.row(p.write("phone", "Phone number", { type: "phone", required: true }), p.write("email", "Email", { type: "email", w: 1.3 }))}
 ${p.row(p.write("language", "Language you prefer"), p.choose("interpreter", "Do you need an interpreter?", ["Yes", "No"]))}
 ${p.section("Insurance", "Leave this part blank if you have no insurance.")}
@@ -47,7 +47,7 @@ export function rentHelp(): MadeForm {
 <p class="note" style="border:1.4px solid #111;padding:7px 9px">Return this form within 10 days. Bring your lease and proof of income. If you do not understand a question, ask us before you sign.</p>
 ${p.section("PART 1. APPLICANT")}
 ${p.row(p.write("name", "Full legal name", { required: true, w: 1.7 }), p.write("dob", "Date of birth (month / day / year)", { type: "date", required: true }))}
-${p.row(p.write("address", "Address where you live now", { type: "address", also: ["text"], required: true, w: 2.2 }), p.write("unit", "Unit no.", { w: 0.5 }))}
+${p.row(p.write("address", "Address where you live now", { type: "address", also: ["text"], required: true, w: 2.2 }), p.write("unit", "Unit no.", { also: ["address"], w: 0.5 }))}
 ${p.row(p.write("phone", "Daytime phone", { type: "phone", required: true }), p.write("people", "How many people live in your home?", { type: "number", required: true }))}
 ${p.section("PART 2. YOUR RENT")}
 ${p.row(p.write("landlord", "Landlord or property manager", { required: true, w: 1.5 }), p.write("landlord_phone", "Landlord's phone", { type: "phone" }))}
@@ -213,10 +213,10 @@ ${p.section("Member")}
 ${p.row(p.write("name", "Member name", { value: "Rosa Delgado Quispe", w: 1.6 }), p.write("member_no", "Member number", { type: "id_number", also: ["number", "text"], value: "40071836" }))}
 ${p.row(p.write("dob", "Date of birth (MM/DD/YYYY)", { type: "date", value: "11/27/1964" }), p.write("email", "Email address", { type: "email", value: "rosa.delgado64@example.com", w: 1.7 }))}
 ${p.section("Old address")}
-${p.row(p.write("old_street", "Street and number", { type: "address", also: ["text"], value: "2218 Larch Avenue, Apt 7", w: 2 }), p.write("old_zip", "ZIP code", { also: ["number", "id_number"], value: "97206", w: 0.6 }))}
+${p.row(p.write("old_street", "Street and number", { type: "address", also: ["text"], value: "2218 Larch Avenue, Apt 7", w: 2 }), p.write("old_zip", "ZIP code", { also: ["number", "id_number", "address"], value: "97206", w: 0.6 }))}
 ${p.section("New address")}
-${p.row(p.write("new_street", "Street and number", { type: "address", also: ["text"], value: "560 Quarry Road", w: 2 }), p.write("new_unit", "Apt. or unit", { w: 0.6 }))}
-${p.row(p.write("new_city", "City", { value: "Gresham", w: 1.4 }), p.write("new_state", "State", { value: "OR", w: 0.4 }), p.write("new_zip", "ZIP code", { also: ["number", "id_number"], value: "97030", w: 0.6 }))}
+${p.row(p.write("new_street", "Street and number", { type: "address", also: ["text"], value: "560 Quarry Road", w: 2 }), p.write("new_unit", "Apt. or unit", { also: ["address"], w: 0.6 }))}
+${p.row(p.write("new_city", "City", { also: ["address"], value: "Gresham", w: 1.4 }), p.write("new_state", "State", { also: ["address"], value: "OR", w: 0.4 }), p.write("new_zip", "ZIP code", { also: ["number", "id_number", "address"], value: "97030", w: 0.6 }))}
 ${p.row(p.write("move_date", "Date you moved or will move", { type: "date", value: "01/09/2027" }), p.write("home_phone", "Home phone", { type: "phone" }), p.write("cell", "Cell phone", { type: "phone", value: "503-555-0148" }))}
 ${p.section("What should we do?")}
 ${p.row(p.choose("cards", "Send new bank cards to the new address?", ["Yes", "No"], { value: "Yes" }), p.choose("statements", "How do you want your statements?", ["On paper", "By email"], { value: "On paper" }))}

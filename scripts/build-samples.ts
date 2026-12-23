@@ -135,11 +135,19 @@ async function printedPdf(browser: Browser, form: MadeForm) {
   const page = await context.newPage();
   await page.setContent(html(form, form.pages.map((p) => `<div class="page">${p}</div>`).join(""), ".page{break-after:page}"));
   const fields = await measure(page, form.fields, ".page");
-  const pdf = await page.pdf({ width: `${PAGE.width}px`, height: `${PAGE.height}px`, printBackground: true });
+  const pdf = await withoutClock(await page.pdf({ width: `${PAGE.width}px`, height: `${PAGE.height}px`, printBackground: true }));
   await context.close();
   writeFileSync(path.join(forms, `${form.id}.pdf`), pdf);
   await drawPages(form.id, pdf);
   register(form, `${form.id}.pdf`, "pdf_table", "made", null, fields, form.pages.length);
+}
+
+/** A PDF remembers the second it was made. Without a fixed date, every rebuild would change the file. */
+async function withoutClock(pdf: Uint8Array): Promise<Uint8Array> {
+  const document = await PDFDocument.load(pdf, { updateMetadata: false });
+  document.setCreationDate(new Date(0));
+  document.setModificationDate(new Date(0));
+  return document.save();
 }
 
 /** Page pictures for PDFs, so that the app, the eval and the stored answers all use the same bytes. */
@@ -164,7 +172,7 @@ async function download(url: string, name: string): Promise<Buffer> {
 
 async function onlyPages(pdf: Buffer, keep: number[]): Promise<Uint8Array> {
   const original = await PDFDocument.load(pdf);
-  const copy = await PDFDocument.create();
+  const copy = await PDFDocument.create({ updateMetadata: false });
   for (const page of await copy.copyPages(original, keep.map((n) => n - 1))) copy.addPage(page);
   return copy.save();
 }

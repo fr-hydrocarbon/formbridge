@@ -27,7 +27,12 @@ The two phone photos are pages drawn in perspective with glare, shadow and noise
 - Real forms: the labels were typed in from the printed page in [`real-forms.ts`](../scripts/samples/real-forms.ts). Positions come from the fillable fields in the official files.
 - `npx tsx scripts/show-labels.ts` draws every label over its page, to check them by eye.
 
-**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before the eval was run for the first time. The app is measured against them, so a person has to check them too. TODO: name and date of that check.
+**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before any model had read the forms. The app is measured against them, so a person has to check them too. TODO: name and date of that check.
+
+**Corrected after the first real readings.** On 23 December 2026 the first readings differed from the labels in a few places, and each place was looked up on the page. Where the model was wrong, the label stayed. Where the label was wrong, it was corrected:
+
+- `tax-w4`: the total in Step 3 and the third filing status had been shortened. They now have the full printed wording. The signature counts as required, because the form says it is not valid without one.
+- City, state, ZIP code and apartment may also be given the type *address*, on every form. They are parts of one.
 
 Works of the US federal government are in the public domain (17 U.S.C. § 105). FormBridge is not connected to any government office.
 
