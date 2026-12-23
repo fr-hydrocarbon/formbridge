@@ -4,7 +4,7 @@ The script follows the app as it is built. Lines marked **TODO** need something 
 
 ## Before recording
 
-1. Put the key in `.env.local`, run `npm run eval -- --ship`, and check that the review screen opens fast for the samples. Record on a day when enough free requests are left: the eval uses many of them.
+1. Put the key in `.env.local`, run `npm run eval -- --ship`, and check that the review screen opens fast for the samples. Record on a day when enough free requests are left: the eval uses many of them, and one interview takes about 40. They come back at midnight in California.
 2. **Pick the form for 0:15.** It has to be one where the two readers really disagreed. Look under *Flagged* in `docs/eval.md`. The handwritten `address-change` and the glare photo `rent-help` are the likely ones. If they never disagree, show a field marked *Hard to read*, or say that they agreed. Do not stage a disagreement. **TODO**
 3. Browser at 1920 × 1080, zoom 110%, no bookmarks bar, notifications off. Check that there is no *Test mode* label in the corner. If there is, the app is talking to the test script.
 4. Do the interview once before recording, with the same answers, to know the questions.
@@ -15,7 +15,7 @@ The script follows the app as it is built. Lines marked **TODO** need something 
 | --- | --- | --- |
 | **0:00–0:15** | A phone or hand holding the printed clinic form. Slow zoom on *Member ID number* and *I agree to pay for any services…* | “This is a form from a clinic. If you read slowly, or you are still learning English, this page can stand between you and a doctor. In a KFF survey, 34% of adults with limited English said that made health forms hard to fill out.” |
 | **0:15–0:22** | FormBridge. Click **Español**. Add the photo. Tick the box that the form holds nothing private. Click **Leer mi formulario** | “FormBridge starts with a photo and your language.” |
-| **0:22–0:30** | The two lanes on the reading screen: *Primer lector*, *Segundo lector* | “One AI model reads every question. Then a different one checks it against the paper. We hide fake questions in its list to see if it is paying attention.” |
+| **0:22–0:30** | The two lanes on the reading screen: *Primer lector*, *Segundo lector* | “One AI model reads every question. A second one reads the page again, without seeing the first one's answers. Then the code compares.” |
 | **0:30–0:45** | Review screen. The disagreement: two readings side by side. Click **Usar esta** on the right one | “Here they disagree. The app does not pick. You look at your paper, and you decide.” **TODO: describe the real one** |
 | **0:45–0:58** | Interview. Type `María López Rivera`. Two answers appear in blue on the paper | “The interview agent asks one question at a time, in Spanish. One sentence can answer two questions, and you see them land on your own paper.” |
 | **0:58–1:12** | Asked for the birth date, type `3/4/1988`. The agent asks which month. Tap **3 de abril** | “Third of April or fourth of March? In a form that is a different person. The code refuses to guess, so the agent has to ask.” |

@@ -28,13 +28,15 @@ FormBridge is for those people, and for the relatives, librarians and volunteers
 
 Questions and explanations work in 15 languages. The buttons are in English and Spanish so far.
 
-## Three rules the code enforces
+## Four rules the code enforces
 
 These are not requests to a model. They are checks in [`lib/form`](lib/form), and they are tested.
 
 **No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. Digits of ID and phone numbers have to match the quote one by one. The final screen shows every answer next to the words it came from.
 
 **No guessing between 3 April and March 4.** "3/4/1988" means different days in different countries. The tool refuses such a date until you have said which month you mean.
+
+**No question is dropped in silence.** "I don't know" only counts for a question that was asked. We added this after the first interviews with a real model. It had skipped a question by itself, and quoted the person's answer to a different one as the reason.
 
 **Only you sign.** Signatures, consent boxes and anything that asks for a password, a one-time code or a gift card cannot be filled in by the app. They go on a pink list for you to read first.
 
@@ -45,14 +47,14 @@ These are not requests to a model. They are checks in [`lib/form`](lib/form), an
 | Component | Model | What it does | What the code checks |
 | --- | --- | --- | --- |
 | **A. First reader** [`extract.ts`](lib/ai/extract.ts) | Gemini Helium | Reads the page picture and returns strict JSON: title, issuer, sections, and for each field its label, type, options, required mark, who has to fill it in, existing handwriting and position | A Zod schema, then rules a schema cannot express: unique ids, boxes inside the page, at least two options for a choice. If something is wrong, one retry with the exact list of errors |
-| **B. Second reader** [`verify.ts`](lib/ai/verify.ts) | Gemini 3.8 Flash | A separate call to a **different model**, with the picture and the list. Says agree, disagree or unreadable for every field, with a reason, and lists fields the first reader missed | It is not told how confident the first reader was. One or two **decoy fields** that are not on the page are hidden in its list. If it approves one, its approvals for that page do not count, and the person is told |
-| **C. Interview agent** [`interview.ts`](lib/ai/interview.ts) | Gemini 3.5 Flash-Lite, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app, not the model, decides when the form is finished |
-| **D. Explainer** [`explain.ts`](lib/ai/explain.ts) | Gemini 3.5 Flash-Lite | One or two sentences for each field, in English and the chosen language, in parallel groups of twelve | Measures the reading grade of the English. Above grade 8, the group goes back once |
+| **B. Second reader** [`verify.ts`](lib/ai/verify.ts) | Gemini 3.5 Flash-Lite | A separate call to a **different model**. It gets the picture and the questions, **but not the first reader's answers**, and reads for itself: the wording, the handwriting, the choices, whether an answer is required and who has to give it. It also lists questions the first reader missed | [`compare.ts`](lib/form/compare.ts) compares the two readings, and the person sees every difference. One or two **decoys**, questions that are not on the page, are hidden in the list. If the second reader accepts one, its approvals for that page do not count, and the person is told |
+| **C. Interview agent** [`interview.ts`](lib/ai/interview.ts) | Gemini 3.1 Flash-Lite, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app also decides which tools the agent may use at each step, and when the form is finished |
+| **D. Explainer** [`explain.ts`](lib/ai/explain.ts) | Gemini 3.1 Flash-Lite | One or two sentences for each field, in English and the chosen language, in parallel groups of twelve | Measures the reading grade of the English. Above grade 8, the group goes back once |
 
 Some details that matter:
 
-- **Free, with a stand-by for every job.** All four parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
-- **The rules do not depend on the model.** They are ordinary code between the model and the form. We started with a different AI provider and changed to free models. The three rules above did not need a single change.
+- **Free, with a stand-by for every job.** All four parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over. A question can also hang in Google's queue, so after 5 to 20 seconds of silence the next model is asked too, and the first complete answer counts ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
+- **The rules do not depend on the model.** They are ordinary code between the model and the form, so they came through unchanged when we moved from one AI provider to another.
 - **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
@@ -63,9 +65,26 @@ Some details that matter:
 **TODO: not measured yet.** No real model has read a form so far, so there are no numbers to report. `npm run eval` fills in this section.
 <!-- eval:end -->
 
-What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, the time for each form, and what it would cost on the paid plan. Three made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic and English. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, whether answers land in the right space, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+
+Five made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic, English, French and Chinese. The agent was improved by watching the first three. The other two were written after that and were never used to improve it.
 
 The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. TODO: a person checks them against the pages.
+
+## What the first real runs changed
+
+We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs on 23 December 2026, not from the final measurement above:
+
+| What happened | What we did |
+| --- | --- |
+| The second reader could see the first reader's answers and tended to agree. It caught 14 of 23 mistakes that we had planted on four pages | It now reads blind and the code compares. The same model caught 22 of the same 23 |
+| On the Spanish Medicare form it objected to 16 correct fields, because it did not connect a heading for employers with the questions under it | Both readers follow the same rule about headings, and those objections are gone |
+| The agent opened with a question that was already answered on the paper | It has to list the open questions first, and the app sends back any question that is not one of them |
+| It skipped a question it had never asked | "I don't know" only counts for a question that was asked |
+| It wrote whole sentences on the form, or left them in the person's language | The app notices and makes it record that answer once more |
+| It tried to write down an employer and an address that nobody had mentioned | Nothing. The rule about quotes had already refused both |
+| It read the Arabic number ٩٠٠ ٥٥ ٠١٢٣ from the wrong end | Nothing. The digits did not match the quote, so the app had already refused |
+| It made up to ten calls for a single answer | The app decides which tools may be used at each step. Most turns are now two calls |
 
 ## Run it
 
@@ -121,7 +140,7 @@ ID-like numbers are masked on screen until you ask to see them.
 
 - At most 3 pages at a time, and one form at a time.
 - The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
-- The free plan allows a limited number of requests a day. When they are used up, the app stops until the next day.
+- The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day for 3.5 Flash-Lite, 20 a day each for 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests.
 - On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
 - The explanations and questions in languages other than English have not been checked by native speakers.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
@@ -130,6 +149,6 @@ ID-like numbers are masked on screen until you ask to see them.
 
 ## Built with
 
-Next.js, React and TypeScript · Gemini Helium, 3.8 Flash and 3.5 Flash-Lite (stand-bys: Gemini 4 Hydrogen, 3.6 Flash and 3.1 Flash-Lite) through the official Google Gen AI SDK · Zod · pdf-lib and pdf.js · Vitest, Playwright and axe for testing · the typefaces [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), made by the Braille Institute for people with low vision, and Noto Sans.
+Next.js, React and TypeScript · Gemini Helium, 3.5 Flash-Lite and 3.1 Flash-Lite (further stand-bys: Gemini 4 Hydrogen, 3.8 Flash and 3.6 Flash) through the official Google Gen AI SDK · Zod · pdf-lib and pdf.js · Vitest, Playwright and axe for testing · the typefaces [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), made by the Braille Institute for people with low vision, and Noto Sans.
 
 Everything in this repository was made during the hackathon, with Claude Code as the coding tool. The commit history shows the order. The code is under the [MIT licence](LICENSE). The federal forms in `samples` are in the public domain.
