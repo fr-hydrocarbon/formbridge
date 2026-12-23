@@ -18,7 +18,7 @@ export function field(overrides: Partial<FormField> & Pick<FormField, "id">): Fo
     box: { x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.13 },
     confidence: "high",
     source: "first_reader",
-    check: { verdict: "agree", seen: null, reason: "Matches the page.", differsIn: "nothing" },
+    check: { verdict: "agree", seenLabel: null, seenValue: null, reason: "Matches the page.", differsIn: "nothing" },
     ...overrides,
   };
 }

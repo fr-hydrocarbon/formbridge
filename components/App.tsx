@@ -1,0 +1,211 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { explain } from "@/lib/client/api";
+import type { PageDraft } from "@/lib/client/pages";
+import { readForm, type PageProgress } from "@/lib/client/reader";
+import type { UsageRecord } from "@/lib/claude/models";
+import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { seedAnswers } from "@/lib/form/state";
+import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
+import { interfaceLanguage, translator } from "@/lib/i18n/strings";
+import type { Sample } from "@/lib/samples";
+import { AddForm } from "./AddForm";
+import { Banner, Header } from "./common";
+import { Finish } from "./Finish";
+import { Interview } from "./Interview";
+import { ReadingScreen } from "./ReadingScreen";
+import { Review } from "./Review";
+import { useInterview } from "./useInterview";
+import { Welcome } from "./Welcome";
+
+type Step = "welcome" | "add" | "reading" | "review" | "interview" | "finish";
+
+/** Everything lives in this tab. Closing it, or "Start over", removes the form and the answers. */
+export function App({ samples }: { samples: readonly Sample[] }) {
+  const [step, setStep] = useState<Step>("welcome");
+  const [language, setLanguage] = useState<LanguageCode>("en");
+  const [pages, setPages] = useState<PageDraft[]>([]);
+  const [progress, setProgress] = useState<Record<number, PageProgress>>({});
+  const [form, setForm] = useState<FormDoc | null>(null);
+  const [missed, setMissed] = useState<FormField[]>([]);
+  const [decoys, setDecoys] = useState({ planted: 0, caught: 0 });
+  const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
+  const [answers, setAnswers] = useState<Answers>({});
+  const [usage, setUsage] = useState<UsageRecord[]>([]);
+  const work = useRef<AbortController | null>(null);
+
+  const t = translator(language);
+  const shown = interfaceLanguage(language);
+  const addUsage = useCallback((more: UsageRecord[]) => setUsage((now) => [...now, ...more]), []);
+  const talk = useInterview({ form, language, answers, onAnswers: setAnswers, onUsage: addUsage });
+
+  // A closed tab loses the answers, so ask first. Phones often reload a tab after the camera.
+  const hasWork = Object.keys(answers).length > 0;
+  useEffect(() => {
+    if (!hasWork) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasWork]);
+
+  const goTo = (next: Step) => {
+    setStep(next);
+    window.scrollTo({ top: 0 });
+  };
+
+  const explainAll = async (fields: readonly FormField[], signal: AbortSignal) => {
+    try {
+      await explain(fields, language, signal, (batch, used) => {
+        setExplanations((now) => ({ ...now, ...batch }));
+        addUsage(used);
+      });
+    } catch {
+      // Explanations help, but the form can be completed without them. The screen says when one is missing.
+    }
+  };
+
+  const read = async (drafts: PageDraft[]) => {
+    work.current?.abort();
+    const controller = new AbortController();
+    work.current = controller;
+    talk.reset();
+    setForm(null);
+    setAnswers({});
+    setExplanations({});
+    setProgress(Object.fromEntries(drafts.map((_, i) => [i + 1, { stage: "waiting", found: 0, error: null }])));
+    goTo("reading");
+    try {
+      const result = await readForm(drafts, controller.signal, (page, change) =>
+        setProgress((now) => ({
+          ...now,
+          [page]: { ...(now[page] ?? { stage: "waiting", found: 0, error: null }), ...change },
+        })),
+      );
+      if (controller.signal.aborted) return;
+      setPages(result.pages);
+      setForm(result.form);
+      setMissed(result.missed);
+      setDecoys(result.decoys);
+      addUsage(result.usage);
+      goTo("review");
+      void explainAll([...result.form.fields, ...result.missed], controller.signal);
+    } catch {
+      // Each page shows its own reason on the reading screen.
+    }
+  };
+
+  const startOver = () => {
+    if ((form || pages.length) && !window.confirm(t("startOverConfirm"))) return;
+    work.current?.abort();
+    talk.reset();
+    pages.forEach((p) => URL.revokeObjectURL(p.url));
+    setPages([]);
+    setForm(null);
+    setMissed([]);
+    setExplanations({});
+    setAnswers({});
+    setUsage([]);
+    goTo("welcome");
+  };
+
+  const startQuestions = () => {
+    if (!form) return;
+    // Keeps answers from an earlier round if the person went back to the review.
+    setAnswers((now) => ({ ...seedAnswers(form), ...now }));
+    goTo("interview");
+    talk.begin();
+  };
+
+  const back: Partial<Record<Step, () => void>> = {
+    add: () => goTo("welcome"),
+    review: () => goTo("add"),
+    interview: () => goTo("review"),
+  };
+  const common = { t, language };
+
+  return (
+    <div className="app" lang={shown} dir={LANGUAGES[shown].dir}>
+      <Header
+        {...common}
+        onLanguage={step === "add" ? () => goTo("welcome") : null}
+        onStartOver={step === "welcome" ? null : startOver}
+      />
+      <Banner language={language} />
+
+      {back[step] && (
+        <p className="back">
+          <button type="button" className="link" onClick={back[step]}>
+            {t("goBack")}
+          </button>
+        </p>
+      )}
+
+      {step === "welcome" && (
+        <Welcome
+          t={t}
+          onChoose={(code) => {
+            setLanguage(code);
+            goTo("add");
+          }}
+        />
+      )}
+      {step === "add" && (
+        <AddForm {...common} pages={pages} samples={samples} onPages={setPages} onRead={() => void read(pages)} />
+      )}
+      {step === "reading" && (
+        <ReadingScreen
+          {...common}
+          pages={pages}
+          progress={progress}
+          onRetry={() => void read(pages)}
+          onBack={() => goTo("add")}
+          onRemovePage={(index) => {
+            const rest = pages.filter((_, i) => i !== index);
+            setPages(rest);
+            void read(rest);
+          }}
+        />
+      )}
+      {step === "review" && form && (
+        <Review
+          {...common}
+          form={form}
+          pages={pages}
+          missed={missed}
+          decoys={decoys}
+          explanations={explanations}
+          onForm={setForm}
+          onMissed={setMissed}
+          onNext={startQuestions}
+        />
+      )}
+      {step === "interview" && form && (
+        <Interview
+          {...common}
+          form={form}
+          pages={pages}
+          answers={answers}
+          explanations={explanations}
+          talk={talk}
+          onFinish={() => goTo("finish")}
+        />
+      )}
+      {step === "finish" && form && (
+        <Finish
+          {...common}
+          form={form}
+          pages={pages}
+          answers={answers}
+          explanations={explanations}
+          usage={usage}
+          onEdit={talk.edit}
+          onBack={() => {
+            goTo("interview");
+            talk.goOn();
+          }}
+        />
+      )}
+    </div>
+  );
+}

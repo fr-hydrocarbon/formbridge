@@ -113,7 +113,8 @@ export const DIFFERENCES = [
 export const FieldCheckSchema = z.object({
   id: z.string(),
   verdict: z.enum(VERDICTS),
-  seen: z.string().nullable().describe("The label and any handwriting you read on the page for this field"),
+  seen_label: z.string().nullable().describe("The label you read on the page for this field. null if it is not there"),
+  seen_value: z.string().nullable().describe("The handwriting, typing or ticked option you read in its space. null if blank"),
   reason: z.string().describe("One short sentence for the person using the form"),
   differs_in: z.enum(DIFFERENCES),
 });
@@ -192,8 +193,10 @@ export const FormFieldSchema = z.object({
   source: z.enum(["first_reader", "second_reader"]),
   check: z
     .object({
-      verdict: z.enum(["agree", "disagree", "unreadable", "not_checked"]),
-      seen: z.string().max(1200).nullable(),
+      /** "decided" means a person looked at a disagreement and chose. */
+      verdict: z.enum(["agree", "disagree", "unreadable", "not_checked", "decided"]),
+      seenLabel: z.string().max(1200).nullable(),
+      seenValue: z.string().max(2000).nullable(),
       reason: z.string().max(1200),
       differsIn: z.enum(DIFFERENCES),
     })

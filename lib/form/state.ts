@@ -37,7 +37,8 @@ export function openFields(form: FormDoc, answers: Answers): FormField[] {
 export function seedAnswers(form: FormDoc): Answers {
   const answers: Answers = {};
   for (const field of askable(form)) {
-    if (field.existingValue === null || field.check?.verdict !== "agree") continue;
+    const trusted = field.check?.verdict === "agree" || field.check?.verdict === "decided";
+    if (field.existingValue === null || !trusted) continue;
     const result = normalizeValue(field, field.existingValue);
     const value = result.ok ? result.value : field.type === "date" ? field.existingValue.trim() : null;
     if (!value) continue;

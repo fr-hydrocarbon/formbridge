@@ -7,6 +7,10 @@
 next-env.d.ts
 *.tsbuildinfo
 
+# copied by scripts/copy-assets.ts
+/public/pdfjs/
+/public/samples/
+
 # secrets: never commit these
 .env
 .env.*

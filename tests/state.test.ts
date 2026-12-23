@@ -146,7 +146,7 @@ describe("seedAnswers", () => {
       field({
         id: "name",
         existingValue: "Ana Ruiz",
-        check: { verdict, seen: null, reason: "", differsIn: "existing_value" },
+        check: { verdict, seenLabel: null, seenValue: null, reason: "", differsIn: "existing_value" },
       }),
     ]);
 

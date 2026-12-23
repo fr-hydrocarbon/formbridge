@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { PageDraft } from "@/lib/client/pages";
+import { displayValue } from "@/lib/form/mask";
+import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
+import { handsOff } from "@/lib/form/state";
+import { chosenOptions, textForPaper } from "@/lib/form/values";
+import { directionOf } from "@/lib/i18n/languages";
+
+export type Marker = { id: string; number: number; tone: "agree" | "look" | "you" };
+
+const place = (box: Box): CSSProperties => ({
+  left: `${box.x1 * 100}%`,
+  top: `${box.y1 * 100}%`,
+  width: `${(box.x2 - box.x1) * 100}%`,
+  height: `${(box.y2 - box.y1) * 100}%`,
+});
+
+/**
+ * The person's own paper, with their answers appearing on it in blue ink. It can show the
+ * whole page, or follow one question and zoom in on where it is.
+ */
+export function PagePaper({
+  page,
+  form,
+  number,
+  answers = {},
+  markers = [],
+  focusId = null,
+  follow = false,
+  onPick,
+  label,
+}: {
+  page: PageDraft;
+  form: FormDoc;
+  number: number;
+  answers?: Answers;
+  markers?: Marker[];
+  focusId?: string | null;
+  follow?: boolean;
+  onPick?: (id: string) => void;
+  label: string;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const focus = form.fields.find((f) => f.id === focusId && f.page === number) ?? null;
+  const pageHeight = size.width * (page.height / page.width);
+  const view = follow ? zoomOn(focus?.box ?? null, size, pageHeight) : { scale: 1, x: 0, y: 0 };
+  const fields = form.fields.filter((f) => f.page === number);
+
+  return (
+    <div ref={frame} className={`paper-frame ${follow ? "paper-frame--follow" : ""}`} role="group" aria-label={label}>
+      <div
+        className="paper-page"
+        dir="ltr"
+        style={{
+          aspectRatio: `${page.width} / ${page.height}`,
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, there is nothing to optimise */}
+        <img src={page.url} alt="" draggable={false} />
+        {focus?.box && <span className="paper-focus" style={place(focus.box)} />}
+        {fields.map((field) => (
+          <Ink key={field.id} field={field} form={form} answers={answers} pageHeight={pageHeight} />
+        ))}
+        {markers.map((marker) => {
+          const box = fields.find((f) => f.id === marker.id)?.box;
+          if (!box) return null;
+          return (
+            <button
+              key={marker.id}
+              type="button"
+              tabIndex={-1}
+              className={`paper-marker paper-marker--${marker.tone} ${marker.id === focusId ? "is-focus" : ""}`}
+              style={place(box)}
+              onClick={() => onPick?.(marker.id)}
+              aria-label={String(marker.number)}
+            >
+              <span>{marker.number}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Zooms so the question's space fills most of the view, but never past the page edges. */
+function zoomOn(box: Box | null, frame: { width: number; height: number }, pageHeight: number) {
+  if (!frame.width || !pageHeight) return { scale: 1, x: 0, y: 0 };
+  if (!box) {
+    const scale = Math.min(1, frame.height / pageHeight);
+    return { scale, x: (frame.width * (1 - scale)) / 2, y: 0 };
+  }
+  const wanted = Math.max(0.5, Math.min(1, (box.x2 - box.x1) * 1.5));
+  const scale = Math.min(2.4, 1 / wanted);
+  const clamp = (offset: number, view: number, content: number) => Math.min(0, Math.max(view - content, offset));
+  const centreX = ((box.x1 + box.x2) / 2) * frame.width * scale;
+  const centreY = ((box.y1 + box.y2) / 2) * pageHeight * scale;
+  return {
+    scale,
+    x: clamp(frame.width / 2 - centreX, frame.width, frame.width * scale),
+    y: clamp(frame.height * 0.46 - centreY, frame.height, pageHeight * scale),
+  };
+}
+
+function Ink({
+  field,
+  form,
+  answers,
+  pageHeight,
+}: {
+  field: FormField;
+  form: FormDoc;
+  answers: Answers;
+  pageHeight: number;
+}) {
+  const answer = answers[field.id];
+  if (!answer || answer.status !== "answered" || answer.via === "on_form" || handsOff(field)) return null;
+
+  if (field.type === "checkbox") return answer.value === "yes" && field.box ? <Cross box={field.box} /> : null;
+  const chosen = chosenOptions(field, answer.value);
+  if (chosen.length) {
+    return chosen.map((label) => {
+      const box = field.options.find((o) => o.label === label)?.box;
+      return box ? <Cross key={label} box={box} /> : null;
+    });
+  }
+  if (!field.box) return null;
+
+  const text = displayValue(field, textForPaper(field, answer.value, form.language));
+  const height = (field.box.y2 - field.box.y1) * pageHeight;
+  const lines = Math.max(1, text.split("\n").length);
+  const fontSize = Math.max(4, Math.min(height / lines / 1.25, pageHeight * 0.0165));
+  const characters = [...text.replace(/[\s\-/.()]/g, "")];
+  if (field.cells && characters.length <= field.cells) {
+    return (
+      <span className="ink ink--cells" style={{ ...place(field.box), fontSize }}>
+        {Array.from({ length: field.cells }, (_, i) => (
+          <span key={i}>{characters[i] ?? ""}</span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="ink" dir={directionOf(form.language)} style={{ ...place(field.box), fontSize }}>
+      {text}
+    </span>
+  );
+}
+
+const Cross = ({ box }: { box: Box }) => (
+  <svg className="ink-cross" style={place(box)} viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 3l14 14M17 3 3 17" />
+  </svg>
+);

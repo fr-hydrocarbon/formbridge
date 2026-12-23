@@ -168,21 +168,24 @@ export function toPageCheck(
     if (!check) {
       checks[field.id] = {
         verdict: "not_checked",
-        seen: null,
+        seenLabel: null,
+        seenValue: null,
         reason: "The second reader did not report on this field.",
         differsIn: "nothing",
       };
     } else if (careless && check.verdict === "agree") {
       checks[field.id] = {
         verdict: "not_checked",
-        seen: cutOrNull(check.seen, 1200),
+        seenLabel: cutOrNull(check.seen_label, 1200),
+        seenValue: cutOrNull(check.seen_value, 2000),
         reason: "The second reader missed a trap on this page, so its approval does not count.",
         differsIn: "nothing",
       };
     } else {
       checks[field.id] = {
         verdict: check.verdict,
-        seen: cutOrNull(check.seen, 1200),
+        seenLabel: cutOrNull(check.seen_label, 1200),
+        seenValue: cutOrNull(check.seen_value, 2000),
         reason: cut(check.reason.trim(), 1200),
         differsIn: check.verdict === "agree" ? "nothing" : check.differs_in,
       };
@@ -220,7 +223,8 @@ function fromMissed(missed: MissedField, pageNumber: number, size: Size, taken: 
     source: "second_reader",
     check: {
       verdict: "disagree",
-      seen: cut(missed.label.trim(), 1200),
+      seenLabel: cut(missed.label.trim(), 1200),
+      seenValue: null,
       reason: cut(`Only the second reader saw this field. ${missed.where}`.trim(), 1200),
       differsIn: "not_on_page",
     },
@@ -254,7 +258,8 @@ export function assembleForm(pages: readonly PageRead[], checks: ReadonlyMap<num
         ...field,
         check: checks.get(page.page)?.checks[field.id] ?? {
           verdict: "not_checked" as const,
-          seen: null,
+          seenLabel: null,
+          seenValue: null,
           reason: "The second reader has not checked this page.",
           differsIn: "nothing" as const,
         },

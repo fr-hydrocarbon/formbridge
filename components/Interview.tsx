@@ -1,0 +1,221 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { PageDraft } from "@/lib/client/pages";
+import { displayValue, maskNumbersInText } from "@/lib/form/mask";
+import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
+import { progress } from "@/lib/form/state";
+import { textForPaper } from "@/lib/form/values";
+import { LANGUAGES } from "@/lib/i18n/languages";
+import { ErrorNote, type ScreenProps } from "./common";
+import { QuestionIcon, SendIcon } from "./icons";
+import { PagePaper } from "./PagePaper";
+import type { useInterview } from "./useInterview";
+
+/** One question at a time, next to the place on the paper where the answer goes. */
+export function Interview({
+  t,
+  language,
+  form,
+  pages,
+  answers,
+  explanations,
+  talk,
+  onFinish,
+}: ScreenProps & {
+  form: FormDoc;
+  pages: PageDraft[];
+  answers: Answers;
+  explanations: Record<string, Explanation>;
+  talk: ReturnType<typeof useInterview>;
+  onFinish: () => void;
+}) {
+  const { reply, said, saved, busy, error } = talk;
+  const [text, setText] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const field = form.fields.find((f) => f.id === reply?.field_id) ?? null;
+  const lastSaved = form.fields.find((f) => f.id === saved.at(-1)) ?? null;
+  const shown = (busy ? (lastSaved ?? field) : field) ?? form.fields[0];
+  const page = pages[(shown?.page ?? 1) - 1] ?? pages[0]!;
+  const { done, total } = progress(form, answers);
+  const finished = reply?.stage === "done" && !busy;
+
+  // Put the cursor in the box, except on phones, where that would open the keyboard over the question.
+  useEffect(() => {
+    if (!busy && window.matchMedia("(pointer: fine)").matches) input.current?.focus();
+  }, [busy, reply]);
+
+  const send = (message: string) => {
+    const trimmed = message.trim();
+    if (!trimmed || busy) return;
+    setText("");
+    talk.say(trimmed.slice(0, 2000));
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    send(text);
+  };
+
+  return (
+    <main className="screen interview">
+      <div className="interview-paper">
+        <PagePaper
+          page={page}
+          number={shown?.page ?? 1}
+          form={form}
+          answers={answers}
+          focusId={shown?.id ?? null}
+          follow
+          label={t("onYourForm")}
+        />
+        {shown && (
+          <p className="caption">
+            {t("onYourForm")}, {t("page")} {shown.page}:{" "}
+            <b lang={form.language} dir="auto">
+              {shown.label}
+            </b>
+          </p>
+        )}
+      </div>
+
+      <div className="interview-talk">
+        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        </div>
+        <p className="progress-text">{t("answeredCount", { done, total })}</p>
+
+        {said && (
+          <div className="slip">
+            <small>{t("youSaid")}</small>
+            <q lang={language} dir="auto">
+              {field?.type === "phone" ? said : maskNumbersInText(said)}
+            </q>
+            {saved.map((id) => {
+              const savedField = form.fields.find((f) => f.id === id);
+              const answer = answers[id];
+              if (!savedField || !answer) return null;
+              return (
+                <p key={id} className="slip-line">
+                  <span lang={form.language} dir="auto">
+                    {savedField.label}
+                  </span>
+                  <b dir="auto">
+                    {answer.status === "answered"
+                      ? displayValue(savedField, textForPaper(savedField, answer.value, form.language))
+                      : answer.status === "skipped"
+                        ? t("stillBlank")
+                        : t("doesNotApply")}
+                  </b>
+                </p>
+              );
+            })}
+          </div>
+        )}
+
+        <div aria-live="polite">
+          {busy ? (
+            <p className="working">{t("nextQuestion")}</p>
+          ) : (
+            reply && (
+              <h1 className="question" lang={language} dir={LANGUAGES[language].dir}>
+                {reply.message}
+              </h1>
+            )
+          )}
+        </div>
+
+        {error && (
+          <ErrorNote error={error} language={language}>
+            <button type="button" className="button button--small" onClick={talk.retry}>
+              {t("tryAgain")}
+            </button>
+          </ErrorNote>
+        )}
+
+        {finished ? (
+          <button type="button" className="button button--main button--wide" onClick={onFinish}>
+            {t("checkMyAnswers")}
+          </button>
+        ) : (
+          reply &&
+          !busy && (
+            <>
+              {reply.quick_replies.length > 0 && (
+                <div className="quick" lang={language} dir={LANGUAGES[language].dir}>
+                  {reply.quick_replies.map((quick) => (
+                    <button key={quick} type="button" className="button" onClick={() => send(quick)}>
+                      {quick}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <form className="answer" onSubmit={submit}>
+                <label htmlFor="answer">{t("yourAnswer")}</label>
+                <textarea
+                  id="answer"
+                  ref={input}
+                  rows={1}
+                  value={text}
+                  maxLength={2000}
+                  dir="auto"
+                  autoComplete="off"
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
+                  }}
+                />
+                <button type="submit" className="button button--main" disabled={!text.trim()}>
+                  {t("send")}
+                  <SendIcon />
+                </button>
+              </form>
+              <div className="row">
+                <button type="button" className="button button--small" onClick={() => send(t("dontKnow"))}>
+                  {t("dontKnow")}
+                </button>
+                <button type="button" className="button button--small" onClick={() => send(t("skipThis"))}>
+                  {t("skipThis")}
+                </button>
+              </div>
+              {field && (
+                <Meaning key={field.id} t={t} language={language} explanation={explanations[field.id]} />
+              )}
+            </>
+          )
+        )}
+
+        {!finished && (
+          <button type="button" className="link" onClick={onFinish}>
+            {t("stopHere")}
+          </button>
+        )}
+      </div>
+    </main>
+  );
+}
+
+/** The explanation in both languages, so that a helper who speaks only one can follow too. */
+function Meaning({ t, language, explanation }: ScreenProps & { explanation: Explanation | undefined }) {
+  return (
+    <details className="meaning">
+      <summary>
+        <QuestionIcon />
+        {t("whatDoesItMean")}
+      </summary>
+      {explanation ? (
+        <>
+          {language !== "en" && (
+            <p lang={language} dir={LANGUAGES[language].dir}>
+              {explanation.translated}
+            </p>
+          )}
+          <p lang="en" dir="ltr">
+            {explanation.english}
+          </p>
+        </>
+      ) : (
+        <p>{t("noExplanation")}</p>
+      )}
+    </details>
+  );
+}

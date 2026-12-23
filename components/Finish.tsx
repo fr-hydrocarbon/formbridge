@@ -1,0 +1,339 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { downloadFilledForm } from "@/lib/client/download";
+import type { PageDraft } from "@/lib/client/pages";
+import { asAppError } from "@/lib/client/reader";
+import { totalCost, type UsageRecord } from "@/lib/claude/models";
+import type { AppError } from "@/lib/errors";
+import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
+import type { Answer, Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { handsOff, validateForm } from "@/lib/form/state";
+import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
+import { ErrorNote, type ScreenProps } from "./common";
+import { DownloadIcon, HandIcon } from "./icons";
+import { PagePaper } from "./PagePaper";
+
+/** Three sheets: the form, your words, and what only you can do. Then the download. */
+export function Finish({
+  t,
+  language,
+  form,
+  pages,
+  answers,
+  explanations,
+  usage,
+  onEdit,
+  onBack,
+}: ScreenProps & {
+  form: FormDoc;
+  pages: PageDraft[];
+  answers: Answers;
+  explanations: Record<string, Explanation>;
+  usage: UsageRecord[];
+  onEdit: (fieldId: string, value: string | null) => boolean;
+  onBack: () => void;
+}) {
+  const [making, setMaking] = useState(false);
+  const [error, setError] = useState<AppError | null>(null);
+  const [notPlaced, setNotPlaced] = useState<ReadonlySet<string>>(new Set());
+  const report = validateForm(form, answers);
+  const complete = report.openRequired.length + report.openOptional.length === 0;
+
+  const download = async () => {
+    setMaking(true);
+    setError(null);
+    try {
+      const result = await downloadFilledForm({ pages, form, answers, explanations, language });
+      setNotPlaced(new Set(result.notPlaced));
+    } catch (e) {
+      setError(asAppError(e));
+    } finally {
+      setMaking(false);
+    }
+  };
+
+  return (
+    <main className="screen finish">
+      <div className="finish-head">
+        <h1>{complete ? t("finishTitle") : t("finishTitleOpen")}</h1>
+        <p className="lead">{t("finishHelp")}</p>
+        <div className="row">
+          <button type="button" className="button button--main" disabled={making} onClick={() => void download()}>
+            <DownloadIcon />
+            {making ? t("makingPdf") : t("download")}
+          </button>
+          <button type="button" className="button" onClick={onBack}>
+            {t("backToQuestions")}
+          </button>
+        </div>
+        <p className="small-print">{t("notSent")}</p>
+        {error && <ErrorNote error={error} language={language} />}
+      </div>
+
+      <div className="finish-sheets">
+        <div className="finish-papers">
+          {pages.map((page, i) => (
+            <PagePaper
+              key={page.id}
+              page={page}
+              number={i + 1}
+              form={form}
+              answers={answers}
+              label={`${t("page")} ${i + 1}`}
+            />
+          ))}
+        </div>
+
+        <div>
+          {report.forThePerson.length > 0 && (
+            <section className="copy copy--pink">
+              <h2>
+                <HandIcon />
+                {t("onlyYou")}
+              </h2>
+              <p>{t("onlyYouIntro")}</p>
+              <ul className="todo">
+                {report.forThePerson.map((field) => (
+                  <li key={field.id}>
+                    <b lang={form.language} dir="auto">
+                      {field.label}
+                    </b>
+                    <span>
+                      {{ signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere") }[handsOff(field)!]}
+                      {" · "}
+                      {t("page")} {field.page}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="copy copy--canary">
+            <h2>{t("yourAnswers")}</h2>
+            <ul className="answers">
+              {form.fields
+                .filter((f) => handsOff(f) === null)
+                .map((field) => (
+                  <AnswerRow
+                    key={field.id}
+                    t={t}
+                    language={language}
+                    form={form}
+                    field={field}
+                    answer={answers[field.id]}
+                    byHand={notPlaced.has(field.id)}
+                    onSave={(value) => onEdit(field.id, value)}
+                  />
+                ))}
+            </ul>
+          </section>
+
+          <Costs t={t} usage={usage} />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function AnswerRow({
+  t,
+  language,
+  form,
+  field,
+  answer,
+  byHand,
+  onSave,
+}: ScreenProps & {
+  form: FormDoc;
+  field: FormField;
+  answer: Answer | undefined;
+  byHand: boolean;
+  onSave: (value: string | null) => boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const written = answer?.status === "answered" ? textForPaper(field, answer.value, form.language) : null;
+  const secret = written !== null && isIdLike(field, written);
+  const note =
+    written === null
+      ? null
+      : byHand
+        ? t("writeByHand")
+        : answer?.respelled
+          ? t("checkSpelling")
+          : answer?.via === "on_form"
+            ? t("alreadyOnForm")
+            : null;
+
+  return (
+    <li>
+      <p className="answer-label" lang={form.language} dir="auto">
+        {field.label}
+      </p>
+      {editing ? (
+        <Editor
+          t={t}
+          field={field}
+          value={answer?.status === "answered" ? answer.value : ""}
+          onCancel={() => setEditing(false)}
+          onSave={(value) => {
+            const fits = onSave(value);
+            if (fits) setEditing(false);
+            return fits;
+          }}
+        />
+      ) : (
+        <>
+          <p className={written === null ? "answer-value is-blank" : "answer-value"} dir="auto">
+            {written === null
+              ? answer?.status === "not_applicable"
+                ? t("doesNotApply")
+                : t("stillBlank")
+              : secret && !revealed
+                ? maskValue(written)
+                : written}
+          </p>
+          {answer?.quote && (
+            <p className="answer-quote">
+              {t("youSaid")}:{" "}
+              <q lang={language} dir="auto">
+                {secret && !revealed ? maskNumbersInText(answer.quote) : answer.quote}
+              </q>
+            </p>
+          )}
+          {note && <p className="answer-note">{note}</p>}
+          <div className="row">
+            {answer?.via !== "on_form" && (
+              <button type="button" className="link" onClick={() => setEditing(true)}>
+                {t("change")}
+              </button>
+            )}
+            {secret && (
+              <button type="button" className="link" onClick={() => setRevealed((r) => !r)}>
+                {revealed ? t("hide") : t("show")}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** The right kind of input for each kind of question. */
+function Editor({
+  t,
+  field,
+  value,
+  onSave,
+  onCancel,
+}: {
+  t: ScreenProps["t"];
+  field: FormField;
+  value: string;
+  onSave: (value: string | null) => boolean;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [refused, setRefused] = useState(false);
+  const save = (next: string | null) => setRefused(!onSave(next));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save(draft);
+  };
+  const id = `edit-${field.id}`;
+  const ticked = chosenOptions(field, draft);
+
+  return (
+    <form className="editor" onSubmit={submit}>
+      {field.type === "choice_one" || field.type === "choice_many" || field.type === "checkbox" ? (
+        <fieldset>
+          <legend className="visually-hidden">{field.label}</legend>
+          {(field.type === "checkbox"
+            ? [
+                { value: "yes", label: t("yes") },
+                { value: "no", label: t("no") },
+              ]
+            : field.options.map((o) => ({ value: o.label, label: o.label }))
+          ).map((option) => {
+            const many = field.type === "choice_many";
+            const checked = many ? ticked.includes(option.value) : draft === option.value;
+            return (
+              <label key={option.value} dir="auto">
+                <input
+                  type={many ? "checkbox" : "radio"}
+                  name={id}
+                  checked={checked}
+                  onChange={() =>
+                    setDraft(
+                      many
+                        ? field.options
+                            .map((o) => o.label)
+                            .filter((l) => (l === option.value ? !checked : ticked.includes(l)))
+                            .join(MANY)
+                        : option.value,
+                    )
+                  }
+                />
+                {option.label}
+              </label>
+            );
+          })}
+        </fieldset>
+      ) : field.type === "long_text" || field.type === "address" ? (
+        <textarea aria-label={field.label} rows={3} value={draft} dir="auto" onChange={(e) => setDraft(e.target.value)} />
+      ) : (
+        <input
+          aria-label={field.label}
+          type={field.type === "date" && /^(\d{4}-\d{2}-\d{2})?$/.test(draft) ? "date" : "text"}
+          inputMode={field.type === "number" || field.type === "money" ? "decimal" : undefined}
+          value={draft}
+          dir="auto"
+          autoComplete="off"
+          onChange={(e) => setDraft(e.target.value)}
+        />
+      )}
+      {refused && (
+        <p className="answer-note" role="alert">
+          {t("badValue")}
+        </p>
+      )}
+      <div className="row">
+        <button type="submit" className="button button--small button--main">
+          {t("save")}
+        </button>
+        <button type="button" className="button button--small" onClick={onCancel}>
+          {t("cancel")}
+        </button>
+        <button type="button" className="link" onClick={() => save(null)}>
+          {t("leaveBlank")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Costs({ t, usage }: { t: ScreenProps["t"]; usage: UsageRecord[] }) {
+  if (usage.length === 0) return null;
+  const fresh = usage.filter((u) => !u.fromCache);
+  const cost = totalCost(fresh);
+  const seconds = fresh.reduce((sum, u) => sum + u.milliseconds, 0) / 1000;
+  return (
+    <details className="costs">
+      <summary>{t("timeAndCost")}</summary>
+      <dl>
+        <dt>{t("callsMade")}</dt>
+        <dd>
+          {fresh.length}
+          {fresh.length < usage.length && ` (+${usage.length - fresh.length} ${t("fromCache")})`}
+        </dd>
+        <dt>{t("timeWorking")}</dt>
+        <dd>{seconds.toFixed(1)} s</dd>
+        <dt>{t("costTotal")}</dt>
+        <dd>{cost === null ? t("costUnknown") : `US$ ${cost.toFixed(3)}`}</dd>
+      </dl>
+    </details>
+  );
+}

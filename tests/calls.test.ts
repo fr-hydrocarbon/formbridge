@@ -167,7 +167,8 @@ describe("verification call", () => {
       checks: listIn(request).fields.map((f) => ({
         id: f.id,
         verdict: verdictFor(f.label),
-        seen: null,
+        seen_label: f.label,
+        seen_value: null,
         reason: "r",
         differs_in: "nothing",
       })),

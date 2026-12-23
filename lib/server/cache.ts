@@ -17,7 +17,7 @@ import { PROMPT_VERSION } from "@/lib/claude/models";
  */
 const SHIPPED = path.join(process.cwd(), "data", "cache");
 const LOCAL = path.join(process.cwd(), ".cache");
-const useLocal = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
+const localCacheOn = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
 
 export function cacheKey(component: Component, model: string, parts: readonly (string | Uint8Array)[]): string {
   const hash = createHash("sha256");
@@ -30,7 +30,7 @@ export function cacheKey(component: Component, model: string, parts: readonly (s
 }
 
 export async function readCache<T>(key: string): Promise<T | null> {
-  for (const folder of useLocal() ? [SHIPPED, LOCAL] : [SHIPPED]) {
+  for (const folder of localCacheOn() ? [SHIPPED, LOCAL] : [SHIPPED]) {
     try {
       return JSON.parse(await readFile(path.join(folder, `${key}.json`), "utf8")) as T;
     } catch {
@@ -41,7 +41,7 @@ export async function readCache<T>(key: string): Promise<T | null> {
 }
 
 export async function writeCache(key: string, value: unknown): Promise<void> {
-  if (!useLocal()) return;
+  if (!localCacheOn()) return;
   await mkdir(LOCAL, { recursive: true });
   await writeFile(path.join(LOCAL, `${key}.json`), JSON.stringify(value));
 }

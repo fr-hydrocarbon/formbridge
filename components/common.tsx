@@ -1,0 +1,89 @@
+"use client";
+
+import type { ReactNode } from "react";
+import type { AppError } from "@/lib/errors";
+import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
+import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
+import { BrandMark, HandIcon, LanguageIcon, LookIcon } from "./icons";
+
+export type ScreenProps = { t: Translate; language: LanguageCode };
+
+export function Header({
+  t,
+  language,
+  onLanguage,
+  onStartOver,
+}: ScreenProps & { onLanguage: (() => void) | null; onStartOver: (() => void) | null }) {
+  return (
+    <header className="header">
+      <span className="brand">
+        <BrandMark />
+        FormBridge
+      </span>
+      <span className="header-actions">
+        {onLanguage && (
+          <button type="button" className="header-button" onClick={onLanguage} aria-label={t("changeLanguage")}>
+            <LanguageIcon />
+            <span lang={language}>{LANGUAGES[language].native}</span>
+          </button>
+        )}
+        {onStartOver && (
+          <button type="button" className="header-button" onClick={onStartOver}>
+            {t("startOver")}
+          </button>
+        )}
+      </span>
+    </header>
+  );
+}
+
+/** On every screen, in English and in the person's language. */
+export function Banner({ language }: { language: LanguageCode }) {
+  const own = translator(language)("disclaimer");
+  return (
+    <aside className="banner" role="note">
+      <HandIcon />
+      <p>
+        <span lang="en" dir="ltr">
+          {ENGLISH_DISCLAIMER}
+        </span>
+        {own !== ENGLISH_DISCLAIMER && (
+          <span lang={language} dir={LANGUAGES[language].dir}>
+            {own}
+          </span>
+        )}
+      </p>
+    </aside>
+  );
+}
+
+export function ErrorNote({
+  error,
+  language,
+  where,
+  children,
+}: {
+  error: AppError;
+  language: LanguageCode;
+  where?: string;
+  children?: ReactNode;
+}) {
+  const text = errorText(language, error.code);
+  // What the model saw helps ("This is a photo of a receipt"). Page counts and the like do too.
+  const showDetail = error.detail && ["not_a_form", "unreadable"].includes(error.code);
+  return (
+    <div className="error-note" role="alert">
+      <LookIcon />
+      <div>
+        <h3>{where ? `${where}: ${text.title}` : text.title}</h3>
+        <p>{text.help}</p>
+        {showDetail && (
+          <p className="error-detail" lang="en" dir="ltr">
+            {error.detail}
+          </p>
+        )}
+        {children && <div className="row">{children}</div>}
+      </div>
+    </div>
+  );
+}
