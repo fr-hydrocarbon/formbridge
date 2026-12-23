@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { Box, FormField } from "@/lib/form/schema";
-import { snapToPaper } from "@/lib/image/snap";
+import { snapToPaper, studyPaper } from "@/lib/image/snap";
 import { grayOf, pdfToPages } from "./lib/node-pages";
 import { crossFits, standsOnLine } from "./lib/scoring";
 
@@ -90,14 +90,14 @@ for (const url of FORMS) {
     });
     if (places.length < 4) continue;
     pageCount++;
-    const gray = await grayOf(pictures[number - 1]!);
+    const paper = studyPaper(await grayOf(pictures[number - 1]!));
     for (const most of MOVES) {
       const count = totals.get(most) ?? { crosses: 0, crossesBefore: 0, crossesAfter: 0, answers: 0, answersBefore: 0, answersAfter: 0 };
       totals.set(most, count);
       for (let round = 0; round < (most ? ROUNDS : 1); round++) {
         // Models are off by a line more often than by a letter.
-        const moved = places.map((p, i) => asField(p, i, [(random() * most * 0.25) / gray.width, (random() * most) / gray.height]));
-        const found = snapToPaper(moved, gray);
+        const moved = places.map((p, i) => asField(p, i, [(random() * most * 0.25) / paper.ink.width, (random() * most) / paper.ink.height]));
+        const found = snapToPaper(moved, paper);
         places.forEach((place, i) => {
           const kind = place.type === "checkbox" ? "crosses" : "answers";
           count[kind]++;

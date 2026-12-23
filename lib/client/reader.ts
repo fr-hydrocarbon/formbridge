@@ -2,9 +2,9 @@ import type { UsageRecord } from "@/lib/ai/models";
 import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { FormDoc, FormField } from "@/lib/form/schema";
-import { placeOnPaper } from "@/lib/image/snap";
 import { extract, verify } from "./api";
-import { grayOf, turnPage, type PageDraft } from "./pages";
+import { turnPage, type PageDraft } from "./pages";
+import { openPaper } from "./paper";
 
 export type PageProgress = {
   stage: "waiting" | "finding" | "turning" | "checking" | "done" | "unchecked" | "failed";
@@ -63,19 +63,25 @@ export async function readForm(
           return read;
         }
         report({ stage: "checking", found: read.fields.length, busy: false });
-        let check: PageCheck | undefined;
+        const paper = openPaper(page);
         try {
-          const second = await verify(page, read, drafts.length, signal, busy);
-          usage.push(...second.usage);
-          check = second.check;
-          report({ stage: "done" });
-        } catch (error) {
-          if (signal.aborted) throw error;
-          report({ stage: "unchecked", error: asAppError(error) });
+          let check: PageCheck | undefined;
+          let end: Partial<PageProgress> = { stage: "done" };
+          try {
+            const second = await verify(page, read, drafts.length, signal, busy);
+            usage.push(...second.usage);
+            check = second.check;
+          } catch (error) {
+            if (signal.aborted) throw error;
+            end = { stage: "unchecked", error: asAppError(error) };
+          }
+          const placed = await paper.place({ read, check });
+          report(end);
+          if (placed.check) checks.set(number, placed.check);
+          return placed.read;
+        } finally {
+          paper.close();
         }
-        const placed = await onPaper(page, read, check);
-        if (placed.check) checks.set(number, placed.check);
-        return placed.read;
       } catch (error) {
         if (!signal.aborted) report({ stage: "failed", error: asAppError(error) });
         throw error;
@@ -102,15 +108,6 @@ export async function readForm(
     },
     usage,
   };
-}
-
-/** The models know roughly where things are, the picture knows exactly. If it cannot be looked at, their word has to do. */
-async function onPaper(page: PageDraft, read: PageRead, check: PageCheck | undefined) {
-  try {
-    return placeOnPaper(read, check, await grayOf(page));
-  } catch {
-    return { read, check };
-  }
 }
 
 export const asAppError = (error: unknown): AppError =>

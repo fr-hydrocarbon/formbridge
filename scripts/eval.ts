@@ -21,7 +21,7 @@ import { probeImage } from "@/lib/image/probe";
 import type { UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
-import { placeOnPaper } from "@/lib/image/snap";
+import { placeOnPaper, studyPaper } from "@/lib/image/snap";
 import { fileToPages, grayOf, type NodePage } from "./lib/node-pages";
 import { PEOPLE, sayingFor, type Person } from "./lib/people";
 import { plantMistakes, wasCaught } from "./lib/planted";
@@ -123,7 +123,7 @@ async function readForm(label: Label): Promise<Reading> {
         mine.push(...second.usage);
         if (second.retriedBecause) retries++;
         planted.push(...(await testSecondReader(asImage(page, number, pages.length), read, truth)));
-        const placed = placeOnPaper(read, second.check, await grayOf(page));
+        const placed = placeOnPaper(read, second.check, studyPaper(await grayOf(page)));
         read = placed.read;
         checks.set(number, placed.check);
       }

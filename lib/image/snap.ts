@@ -11,10 +11,21 @@ import type { Box, FormField } from "@/lib/form/schema";
 /** A page as brightness, 0 is black and 255 is white, row by row. */
 export type Gray = { width: number; height: number; data: Uint8Array | Uint8ClampedArray };
 
+/**
+ * What the finder knows about a page before it looks at any field. This is the slow part: every
+ * pixel counts, and on a cheap phone that takes seconds.
+ */
+export type Paper = { ink: Ink; boxes: Rect[]; rules: Rule[] };
+
+export function studyPaper(picture: Gray): Paper {
+  const ink = inkOf(picture);
+  return { ink, boxes: findTickBoxes(ink), rules: findRules(ink) };
+}
+
 /** Both readers in one go, so that no two fields end up on the same line. */
-export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, check: C, picture: Gray): { read: PageRead; check: C } {
+export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, check: C, paper: Paper): { read: PageRead; check: C } {
   const missed = check?.missed ?? [];
-  const placed = snapToPaper([...read.fields, ...missed], picture);
+  const placed = snapToPaper([...read.fields, ...missed], paper);
   return {
     read: { ...read, fields: placed.slice(0, read.fields.length) },
     check: check && { ...check, missed: placed.slice(read.fields.length) },
@@ -22,10 +33,9 @@ export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, ch
 }
 
 /** Moves every field to the line or tick box it belongs to. What cannot be found stays where the model put it. */
-export function snapToPaper(fields: readonly FormField[], picture: Gray): FormField[] {
-  const ink = inkOf(picture);
-  const ticks = snapTicks(fields, findTickBoxes(ink), ink);
-  const spaces = snapSpaces(fields, findRules(ink), ink);
+export function snapToPaper(fields: readonly FormField[], { ink, boxes, rules }: Paper): FormField[] {
+  const ticks = snapTicks(fields, boxes, ink);
+  const spaces = snapSpaces(fields, rules, ink);
   return fields.map((field) => ({
     ...field,
     box: ticks.get(field.id) ?? field.box,
@@ -43,49 +53,64 @@ type Rect = { left: number; top: number; right: number; bottom: number };
 
 /** A pixel is ink if it is clearly darker than its surroundings. That copes with shadows and glare. */
 function inkOf({ width, height, data }: Gray): Ink {
-  const stride = width + 1;
-  const sums = new Uint32Array(stride * (height + 1));
-  for (let y = 0; y < height; y++) {
-    let row = 0;
-    for (let x = 0; x < width; x++) {
-      row += data[y * width + x]!;
-      sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1]! + row;
-    }
-  }
   const reach = Math.round(width / 70);
   const dark = new Uint8Array(width * height);
+  // The sum of each column over the rows in reach. It moves down with the row, so no pixel is added up again.
+  const columns = new Uint32Array(width);
+  const addRow = (y: number, sign: 1 | -1) => {
+    const row = y * width;
+    for (let x = 0; x < width; x++) columns[x]! += sign * data[row + x]!;
+  };
+  for (let y = 0; y < Math.min(reach, height); y++) addRow(y, 1);
   for (let y = 0; y < height; y++) {
-    const top = Math.max(0, y - reach) * stride;
-    const bottom = Math.min(height, y + reach + 1) * stride;
-    const rows = (bottom - top) / stride;
+    if (y + reach < height) addRow(y + reach, 1);
+    if (y > reach) addRow(y - reach - 1, -1);
+    const row = y * width;
+    const rows = Math.min(height, y + reach + 1) - Math.max(0, y - reach);
+    let sum = 0;
+    for (let x = 0; x < Math.min(reach, width); x++) sum += columns[x]!;
     for (let x = 0; x < width; x++) {
-      const left = Math.max(0, x - reach);
-      const right = Math.min(width, x + reach + 1);
-      const sum = sums[bottom + right]! - sums[top + right]! - sums[bottom + left]! + sums[top + left]!;
-      const mean = sum / (rows * (right - left));
-      const value = data[y * width + x]!;
-      if (value < mean * 0.9 - 3 || value < 50) dark[y * width + x] = 1;
+      const from = x - reach;
+      const to = x + reach;
+      if (to < width) sum += columns[to]!;
+      if (from > 0) sum -= columns[from - 1]!;
+      const value = data[row + x]!;
+      if (value >= 227) continue; // Too bright, whatever is around it.
+      const count = rows * ((to < width ? to + 1 : width) - (from > 0 ? from : 0));
+      if (value < 50 || value < (sum / count) * 0.9 - 3) dark[row + x] = 1;
     }
   }
   // Single dark pixels are grain in the photo, not ink.
   const at = new Uint8Array(width * height);
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
+  forEachRun({ width, height, at: dark }, (y, first, last) => {
+    if (y === 0 || y === height - 1) return;
+    for (let x = Math.max(1, first); x <= Math.min(width - 2, last); x++) {
       const i = y * width + x;
-      if (!dark[i]) continue;
       const near =
         dark[i - 1]! + dark[i + 1]! + dark[i - width]! + dark[i + width]! +
         dark[i - width - 1]! + dark[i - width + 1]! + dark[i + width - 1]! + dark[i + width + 1]!;
       if (near >= 2) at[i] = 1;
     }
-  }
+  });
   return { width, height, at };
+}
+
+/** Every unbroken stretch of ink in every row. Most of a page is white, and `indexOf` jumps over that. */
+function forEachRun({ width, at }: Ink, visit: (y: number, from: number, to: number) => void): void {
+  for (let i = at.indexOf(1); i >= 0; ) {
+    const y = Math.floor(i / width);
+    const row = y * width;
+    let end = i + 1;
+    while (end < row + width && at[end]) end++;
+    visit(y, i - row, end - row - 1);
+    i = at.indexOf(1, end);
+  }
 }
 
 type Run = { y: number; from: number; to: number; shape: number };
 
 /** Groups touching stretches of ink into shapes. `shortest` leaves out everything but long flat strokes. */
-function shapesOf({ width, height, at }: Ink, shortest: number): Run[][] {
+function shapesOf(ink: Ink, shortest: number): Run[][] {
   const runs: Run[] = [];
   const parent: number[] = [];
   const rootOf = (i: number): number => {
@@ -93,23 +118,24 @@ function shapesOf({ width, height, at }: Ink, shortest: number): Run[][] {
     return i;
   };
   let above: Run[] = [];
-  for (let y = 0; y < height; y++) {
-    const row: Run[] = [];
-    let first = 0; // Both rows are sorted, so the search never has to go back.
-    for (let x = 0; x < width; x++) {
-      if (!at[y * width + x]) continue;
-      const from = x;
-      while (x + 1 < width && at[y * width + x + 1]) x++;
-      if (x - from + 1 < shortest) continue;
-      const run: Run = { y, from, to: x, shape: parent.length };
-      parent.push(run.shape);
-      while (first < above.length && above[first]!.to < from - 1) first++;
-      for (let i = first; i < above.length && above[i]!.from <= x + 1; i++) parent[rootOf(run.shape)] = rootOf(above[i]!.shape);
-      row.push(run);
-      runs.push(run);
+  let row: Run[] = [];
+  let first = 0; // Both rows are sorted, so the search never has to go back.
+  let current = -1;
+  forEachRun(ink, (y, from, to) => {
+    if (to - from + 1 < shortest) return;
+    if (y !== current) {
+      above = y === current + 1 ? row : [];
+      row = [];
+      first = 0;
+      current = y;
     }
-    above = row;
-  }
+    const run: Run = { y, from, to, shape: parent.length };
+    parent.push(run.shape);
+    while (first < above.length && above[first]!.to < from - 1) first++;
+    for (let i = first; i < above.length && above[i]!.from <= to + 1; i++) parent[rootOf(run.shape)] = rootOf(above[i]!.shape);
+    row.push(run);
+    runs.push(run);
+  });
   const shapes = new Map<number, Run[]>();
   for (const run of runs) {
     const root = rootOf(run.shape);
@@ -312,33 +338,36 @@ function dashedRules(ink: Ink): Rule[] {
 }
 
 /** The ink without solid areas such as a black heading bar. A line that touches one would otherwise be taken for a part of it. */
-function withoutBlocks({ width, height, at }: Ink): Ink {
+function withoutBlocks(ink: Ink): Ink {
+  const { width, height, at } = ink;
   const most = height * 0.005;
   const thin = at.slice();
-  const since = new Int32Array(width).fill(-1); // For each column, the row where the ink began.
-  for (let y = 0; y <= height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (y < height && at[y * width + x]) {
-        if (since[x]! < 0) since[x] = y;
-      } else if (since[x]! >= 0) {
-        if (y - since[x]! > most) for (let up = since[x]!; up < y; up++) thin[up * width + x] = 0;
-        since[x] = -1;
+  // For each column, the first and last row of the stretch of ink that was seen last.
+  const start = new Int32Array(width);
+  const last = new Int32Array(width).fill(-2);
+  const finish = (x: number) => {
+    if (last[x]! - start[x]! + 1 > most) for (let y = start[x]!; y <= last[x]!; y++) thin[y * width + x] = 0;
+  };
+  forEachRun(ink, (y, from, to) => {
+    for (let x = from; x <= to; x++) {
+      if (last[x] !== y - 1) {
+        finish(x);
+        start[x] = y;
       }
+      last[x] = y;
     }
-  }
+  });
+  for (let x = 0; x < width; x++) finish(x);
   // An upright stroke that only crosses a line leaves a small gap in it, which is closed again.
-  for (let y = 0; y < height; y++) {
+  forEachRun(ink, (y, from, to) => {
     const row = y * width;
-    let last = -Infinity;
-    for (let x = 0; x < width; x++) {
-      if (!thin[row + x]) {
-        if (!at[row + x]) last = -Infinity;
-        continue;
-      }
-      if (x - last > 1 && x - last <= 9) thin.fill(1, row + last + 1, row + x);
-      last = x;
+    let seen = -Infinity;
+    for (let x = from; x <= to; x++) {
+      if (!thin[row + x]) continue;
+      if (x - seen > 1 && x - seen <= 9) thin.fill(1, row + seen + 1, row + x);
+      seen = x;
     }
-  }
+  });
   return { width, height, at: thin };
 }
 

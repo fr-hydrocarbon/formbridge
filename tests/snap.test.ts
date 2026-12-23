@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { FormField } from "@/lib/form/schema";
-import { placeOnPaper, snapToPaper, type Gray } from "@/lib/image/snap";
+import { placeOnPaper, snapToPaper as snap, studyPaper, type Gray } from "@/lib/image/snap";
 import { field } from "./helpers/forms";
+
+const snapToPaper = (fields: readonly FormField[], picture: Gray) => snap(fields, studyPaper(picture));
 
 /** A white page to draw on. All numbers are pixels on a page of 1700 x 2200. */
 const W = 1700;
@@ -179,8 +181,8 @@ it("places the fields of both readers together, so that they never share a line"
   const box = at(200, 330, 900, 366);
   const read = { page: 1, title: null, issuer: null, language: "en", textAimedAtAi: [], fields: [field({ id: "a", box })] };
   const check = { checks: {}, missed: [field({ id: "b", box: at(200, 340, 900, 376) })], decoys: { planted: 1, caught: 1 } };
-  const placed = placeOnPaper(read, check, page);
+  const placed = placeOnPaper(read, check, studyPaper(page));
   const bottoms = [placed.read.fields[0], placed.check.missed[0]].map((f) => pixels(f).bottom);
   expect(Math.abs(bottoms[0]! - bottoms[1]!)).toBeGreaterThan(70);
-  expect(placeOnPaper(read, undefined, page).check).toBeUndefined();
+  expect(placeOnPaper(read, undefined, studyPaper(page)).check).toBeUndefined();
 });

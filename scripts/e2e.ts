@@ -111,7 +111,9 @@ class Visit {
     page.setDefaultTimeout(patience);
     page.on("pageerror", (error) => failures.push({ run: name, what: `page error: ${error.message}` }));
     page.on("console", (message) => {
-      if (message.type() === "error") failures.push({ run: name, what: `console: ${message.text().slice(0, 300)}` });
+      // A broken worker would only make the app slower, so it has to be noticed here.
+      const isBad = message.type() === "error" || message.text().includes("could not run in the background");
+      if (isBad) failures.push({ run: name, what: `console: ${message.text().slice(0, 300)}` });
     });
     page.on("dialog", (dialog) => void dialog.accept());
     const visit = new Visit(name, page, language);
