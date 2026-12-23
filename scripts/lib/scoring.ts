@@ -271,8 +271,14 @@ function countCheck(score: FormScore, field: FormField, isRight: boolean): void 
   if (isRight && flagged) score.falseAlarms++;
 }
 
-/** Names must keep their accents. Only capitals, spacing and punctuation are forgiven. */
-const plainValue = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+/** Names must keep their accents. Only capitals, spacing and punctuation are forgiven, so "50mg" is "50 mg". */
+const plainValue = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .replace(/(?<=\p{N})(?=\p{L})/gu, " ")
+    .trim();
 
 export type InterviewScore = {
   facts: number;

@@ -91,8 +91,14 @@ const notAsked: SetFieldResult = {
   problem: "You have not asked the person about this field yet, and their words were about something else. Ask this question now.",
 };
 
-/** "penicilina" and "mi hermana", but not "Ana" or "Harbor Bakery". */
-const ORDINARY_WORD = /(^|[\s,])\p{Ll}{4,}/u;
+/**
+ * "penicilina" and "mi hermana", but not "Ana" or "Harbor Bakery". What counts is how the person
+ * wrote it, because the agent likes to begin with a capital letter.
+ */
+function hasOrdinaryWord(value: string, said: string): boolean {
+  const words = new Set(normalizeForMatch(value).split(" "));
+  return said.split(/[^\p{L}\p{M}]+/u).some((word) => /^\p{Ll}[\p{Ll}\p{M}]{3,}$/u.test(word) && words.has(normalizeForMatch(word)));
+}
 /** From this many words on, a message is probably a sentence with the answer somewhere in it. */
 const SENTENCE = 5;
 const sameLanguage = (a: string, b: string) => a.toLowerCase().split("-")[0] === b.toLowerCase().split("-")[0];
@@ -216,12 +222,14 @@ function doubtAbout(field: FormField, value: string, formLanguage: string, langu
   if ((isText || field.type === "address") && needsLatinLetters(value, formLanguage)) {
     return "The office may not be able to read this alphabet. Call setField again with the value in the letters of the form. If the field asks for this alphabet, send it again unchanged.";
   }
-  if (!isText || !ORDINARY_WORD.test(value)) return null;
+  if (!isText) return null;
   const words = normalizeForMatch(value);
-  if (!sameLanguage(language, formLanguage) && personMessages.some((said) => normalizeForMatch(said).includes(words))) {
+  const said = personMessages.findLast((message) => normalizeForMatch(message).includes(words));
+  if (!said || !hasOrdinaryWord(value, said)) return null;
+  if (!sameLanguage(language, formLanguage)) {
     return "These are the person's own words, and the form is in another language. Call setField again with the value in the language of the form. If it is a name, send it again unchanged.";
   }
-  if (words.split(" ").length >= SENTENCE && personMessages.some((said) => normalizeForMatch(said) === words)) {
+  if (words.split(" ").length >= SENTENCE && normalizeForMatch(said) === words) {
     return "This is everything the person said. Call setField again with only the part that answers the question. If every word belongs on the form, send it again unchanged.";
   }
   return null;

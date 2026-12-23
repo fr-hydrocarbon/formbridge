@@ -116,6 +116,12 @@ describe("setField", () => {
     for (const words of ["mi hermana", "penicilina", "losartán de 50 mg, una vez al día"]) {
       expect(say(words), words).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
     }
+    // Here the agent wrote it with a capital letter, but the person did not.
+    const allergy = { personMessages: ["a la penicilina", "mi hermana Ana López"], language: "es", asked: ["relation"], used: [] };
+    const record = (value: string, user_quote: string) => setField(paper, {}, allergy, { field_id: "relation", action: "answer", value, user_quote });
+    expect(record("Penicilina", "a la penicilina")).toMatchObject({ ok: true, lookAgain: true });
+    expect(record("Penicillin", "a la penicilina")).toMatchObject({ ok: true, lookAgain: false });
+    expect(record("Ana López", "Ana López")).toMatchObject({ ok: true, lookAgain: false });
     for (const name of ["Ana López", "Harbor Bakery", "742 Alder Road", "OR"]) expect(say(name), name).toMatchObject({ lookAgain: false, note: null });
     expect(say("penicilina", "es", { ...paper, language: "es-MX" })).toMatchObject({ lookAgain: false });
     expect(say("penicillin", "en")).toMatchObject({ lookAgain: false });
