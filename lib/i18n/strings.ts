@@ -41,7 +41,8 @@ const en = {
   sampleNote: "Some are real US government forms. The others are made up for testing.",
 
   readingTitle: "Reading your form",
-  readingHelp: "Two readers work on each page. The second one checks the first. A full page can take a minute or two.",
+  readingHelp:
+    "Two readers work on each page. The second one reads it again, without seeing the first one's answers. A full page can take a minute or two.",
   firstReader: "First reader",
   secondReader: "Second reader",
   finding: "Finding the questions",
@@ -194,7 +195,7 @@ const es: Strings = {
 
   readingTitle: "Leyendo su formulario",
   readingHelp:
-    "Dos lectores trabajan en cada página. El segundo revisa al primero. Una página llena puede tardar uno o dos minutos.",
+    "Dos lectores trabajan en cada página. El segundo la lee de nuevo, sin ver las respuestas del primero. Una página llena puede tardar uno o dos minutos.",
   firstReader: "Primer lector",
   secondReader: "Segundo lector",
   finding: "Buscando las preguntas",

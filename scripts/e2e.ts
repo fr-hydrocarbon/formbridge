@@ -314,22 +314,33 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     await shot("6-finish-long", true);
     await visit.accessible("finish");
     const pdf = await visit.downloadPdf(`${pictures ?? person.form}-filled`);
-    if (!real) await checkPaper(visit, pdf, label, person);
+    await checkPaper(visit, pdf, label, person);
     console.log(`  ${this.name}: ${turns} turns`);
     await visit.close();
   },
 });
 
-/** Every fact the person gave has to be in its own space on the printed page. */
+/** Only letters and digits, because a long answer can be broken into lines anywhere. */
+const squash = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** Every fact the person gave has to be in its own space on the printed page. Ticks are not text, so they are not checked here. */
 async function checkPaper(visit: Visit, pdf: Uint8Array, label: Label, person: Person) {
+  const wrong: string[] = [];
+  let checked = 0;
   for (const f of label.fields) {
     const fact = person.facts[f.id];
+    if (!fact || f.options.length) continue;
+    // The script does not know every answer. The real agent has to.
+    if (!real && (fact.expect === null || visit.language !== "es" || f.id === "apt")) continue;
+    checked++;
     const printed = await textIn(pdf, f.page, f.box!);
-    if (!fact || f.options.length || fact.expect === null || /\p{Script=Arabic}/u.test(sayingFor(fact, 9))) continue;
-    const wanted = f.type === "date" ? "04/03/1988" : visit.language === "es" ? fact.expect[0]! : null;
-    if (wanted === null || f.id === "apt") continue;
-    visit.check(printed.replace(/\s+/g, " ").includes(wanted), `PDF: "${f.label}" should show "${wanted}", shows "${printed}"`);
+    const wanted = (fact.expect ?? [""]).map((e) => (f.type === "date" ? e.replace(/^(\d+)-(\d+)-(\d+)$/, "$2/$3/$1") : e));
+    const isRight = fact.expect ? wanted.some((w) => squash(printed).includes(squash(w))) : printed === "";
+    if (!isRight) wrong.push(`PDF: "${f.label}" should show "${wanted[0]}", shows "${printed}"`);
   }
+  console.log(`  ${visit.name}: ${checked - wrong.length} of ${checked} facts in their place on the PDF`);
+  // A real agent may word an answer differently, so a person has to judge these. A script may not.
+  for (const problem of wrong) if (real) console.log(`    ${problem}`); else visit.check(false, problem);
   for (const f of label.fields.filter((x) => x.type === "signature" || x.consent)) {
     const printed = label.origin === "made" ? await textIn(pdf, f.page, f.box!) : "";
     visit.check(printed === "", `PDF: "${f.label}" must stay empty, shows "${printed}"`);
