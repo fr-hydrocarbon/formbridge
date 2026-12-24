@@ -63,7 +63,12 @@ export function Welcome({
 
   // English is also for everybody whose language the app does not speak. Any other language is their own.
   const isTheirs = language !== "en";
-  const notPrivate = isFree && <p className="free-answers">{t("freeAnswers")}</p>;
+  const beforeTheStart = (
+    <>
+      {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
+      <p className="lead">{t("intro")}</p>
+    </>
+  );
 
   return (
     <main className="welcome" onClickCapture={onlySteadyTaps}>
@@ -90,7 +95,7 @@ export function Welcome({
               <SendIcon />
             </button>
           )}
-          {isTheirs && notPrivate}
+          {isTheirs && beforeTheStart}
           <h2 className="choose">{t(isTheirs ? "changeLanguage" : "chooseLanguage")}</h2>
           <div className="languages">
             {LANGUAGE_CODES.map((code) => (
@@ -111,8 +116,7 @@ export function Welcome({
               </Fragment>
             ))}
           </div>
-          {!isTheirs && notPrivate}
-          <p className="lead">{t("intro")}</p>
+          {!isTheirs && beforeTheStart}
         </div>
         <Crossing language={language} />
       </section>
