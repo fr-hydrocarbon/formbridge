@@ -2,6 +2,7 @@ import type { UsageRecord } from "@/lib/ai/models";
 import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { FormDoc, FormField } from "@/lib/form/schema";
+import { readUpright } from "@/lib/image/upright";
 import { extract, verify } from "./api";
 import { turnPage, type PageDraft } from "./pages";
 import { openPaper } from "./paper";
@@ -46,17 +47,18 @@ export async function readForm(
         report({ stage: "finding", found: 0 });
         const found = (count: number) => report({ found: count, busy: false });
         const busy = () => report({ busy: true });
-        let page = draft;
-        let answer = await extract(page, number, drafts.length, signal, found, busy);
-        usage.push(...answer.usage);
-        if (answer.kind === "turn") {
-          report({ stage: "turning", found: 0, busy: false });
-          page = pages[i] = await turnPage(page, answer.degrees);
-          answer = await extract(page, number, drafts.length, signal, found, busy);
-          usage.push(...answer.usage);
-        }
-        if (answer.kind === "turn") throw new AppError("sideways");
-
+        const { page, answer } = await readUpright(
+          draft,
+          async (one) => {
+            const answer = await extract(one, number, drafts.length, signal, found, busy);
+            usage.push(...answer.usage);
+            return answer;
+          },
+          async (original, clockwise) => {
+            report({ stage: "turning", found: 0, busy: false });
+            return (pages[i] = await turnPage(original, clockwise));
+          },
+        );
         const { read } = answer;
         if (read.fields.length === 0) {
           report({ stage: "done", found: 0 }); // An instruction page. There is nothing to check.
