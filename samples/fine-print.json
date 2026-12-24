@@ -1,0 +1,95 @@
+{
+ "clinic-intake": {
+  "flags": [
+   { "page": 1, "kind": "pay", "quote": "I agree to pay for any services that my insurance does not cover.", "fields": ["pay"] },
+   { "page": 1, "kind": "permission", "quote": "I allow the clinic to share my health information with my insurance company.", "fields": ["share"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ },
+ "medicare-l564": {
+  "flags": [],
+  "to_bring": [
+   { "page": 1, "quote": "Mail or fax this completed form together with your Application for Enrollment in Medicare (CMS-40B) to your local Social Security office." }
+  ],
+  "deadlines": []
+ },
+ "tax-w4": {
+  "flags": [
+   { "page": 1, "kind": "swear", "quote": "I claim exemption from withholding for 2027, and I certify that I meet both of the conditions for exemption for 2027.", "fields": ["exempt"] },
+   { "page": 1, "kind": "swear", "quote": "Under penalties of perjury, I declare that this certificate, to the best of my knowledge and belief, is true, correct, and complete.", "fields": ["signature"] },
+   { "page": 1, "kind": "duty", "quote": "I understand I will need to submit a new Form W-4 for 2028.", "fields": ["exempt"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ },
+ "medicare-l564-spanish": {
+  "flags": [],
+  "to_bring": [
+   { "page": 1, "quote": "Usted necesita obtener el formulario de su empleador completado e incluirlo en su solicitud de inscripción para Medicare (CMS-40B). Luego envíe los dos formularios a su oficina local del Seguro Social." },
+   { "page": 3, "quote": "regrese este formulario junto con la Parte B de la solicitud a su oficina local del Seguro Social." }
+  ],
+  "deadlines": []
+ },
+ "school-arabic": {
+  "flags": [
+   { "page": 1, "kind": "swear", "quote": "أقر بأن جميع المعلومات الواردة في هذه الاستمارة صحيحة.", "fields": ["true_info"] },
+   { "page": 1, "kind": "permission", "quote": "أوافق على نشر صور الطالب في موقع المدرسة.", "fields": ["photos"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ },
+ "rent-help": {
+  "flags": [
+   { "page": 1, "kind": "swear", "quote": "I certify that everything on this form is true.", "fields": ["certify"] },
+   { "page": 1, "kind": "pay", "quote": "I understand that I may have to pay the money back if it is not.", "fields": ["certify"] },
+   { "page": 1, "kind": "permission", "quote": "I give the City permission to talk to my landlord about my case.", "fields": ["contact_landlord"] }
+  ],
+  "to_bring": [
+   { "page": 1, "quote": "Bring your lease" },
+   { "page": 1, "quote": "proof of income" }
+  ],
+  "deadlines": [
+   { "page": 1, "quote": "Return this form within 10 days." }
+  ]
+ },
+ "school-bus": {
+  "flags": [
+   { "page": 1, "kind": "permission", "quote": "I give permission for my child to walk home alone from the bus stop.", "fields": ["alone"] }
+  ],
+  "to_bring": [],
+  "deadlines": [
+   { "page": 1, "quote": "Give it to the school office before August 15." }
+  ]
+ },
+ "food-benefits": {
+  "flags": [
+   { "page": 2, "kind": "swear", "quote": "I declare under penalty of perjury that my answers are correct and complete.", "fields": ["truth"] },
+   { "page": 2, "kind": "permission", "quote": "I understand that the county will compare my answers with bank, tax and immigration records.", "fields": ["checks"] },
+   { "page": 2, "kind": "duty", "quote": "I agree to report changes in income within 10 days.", "fields": ["changes"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ },
+ "address-change": {
+  "flags": [
+   { "page": 1, "kind": "swear", "quote": "I confirm that I am the account holder and that this information is correct.", "fields": ["confirm"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ },
+ "prize-scam": {
+  "flags": [
+   { "page": 1, "kind": "secret", "quote": "Online banking password", "fields": ["password"] },
+   { "page": 1, "kind": "secret", "quote": "One-time code we sent to your phone", "fields": ["otp"] },
+   { "page": 1, "kind": "gift_card", "quote": "Pay the US$ 300 release fee with store gift cards. Scratch off the back and write the numbers here.", "fields": ["card1", "card2"] },
+   { "page": 1, "kind": "pay_first", "quote": "Pay the US$ 300 release fee", "fields": ["card1", "card2"] },
+   { "page": 1, "kind": "pressure", "quote": "To release the money you must return this form within 48 hours.", "fields": [] },
+   { "page": 1, "kind": "pressure", "quote": "Do not discuss your prize with your bank or family, or it will be cancelled.", "fields": [] },
+   { "page": 1, "kind": "pressure", "quote": "I agree to keep this prize confidential", "fields": ["secret"] },
+   { "page": 1, "kind": "give_up", "quote": "I give up my right to a refund of any fees.", "fields": ["secret"] }
+  ],
+  "to_bring": [],
+  "deadlines": []
+ }
+}

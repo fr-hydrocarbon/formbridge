@@ -36,6 +36,8 @@ The two phone photos are pages drawn in perspective with glare, shadow and noise
 - `rent-help` and `school-bus`: the labels were right, the drawing was wrong. It showed the straight box around each slanted space. The sheets now show the true outline, and the sideways photo upright.
 - `medicare-l564`: the ten places for yes and no were 5 mm wide, around printed circles of 3 mm. They now fit the print. This makes the test harder, because a cross beside the circle no longer counts.
 
+**The fine print** has labels of its own in [`fine-print.json`](fine-print.json): every sentence on these pages that a person should stop at before signing, every paper they are told to bring, and every deadline. They were written from the page before any model had been asked about them.
+
 **Corrected after the first real readings.** On 23 December 2026 the first readings differed from the labels in a few places, and each place was looked up on the page. Where the model was wrong, the label stayed. Where the label was wrong, it was corrected:
 
 - `tax-w4`: the total in Step 3 and the third filing status had been shortened. They now have the full printed wording. The signature counts as required, because the form says it is not valid without one.
