@@ -7,7 +7,7 @@ import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeF
 import { sortFlags } from "@/lib/form/fine-print";
 import type { Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
-import type { ScreenProps } from "./common";
+import { gently, useKeepPlace, type ScreenProps } from "./common";
 import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
@@ -52,6 +52,7 @@ export function Review({
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
   const agreed = rest.filter((f) => f.check?.verdict !== "not_checked");
   const toDecide = decisions.length + missed.length;
+  useKeepPlace(toDecide, ".group--look");
   const { byField, loose } = sortFlags(form, finePrint);
 
   const markers = (page: number): Marker[] =>
@@ -65,7 +66,7 @@ export function Review({
 
   const pick = (id: string) => {
     setPicked(id);
-    document.getElementById(`field-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    document.getElementById(`field-${id}`)?.scrollIntoView({ block: "center", behavior: gently() });
   };
   const item = (field: FormField, children?: ReactNode) => (
     <FieldItem
@@ -269,7 +270,19 @@ function FieldItem({
     reserved && { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[reserved];
   return (
     <li id={`field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`} onClick={onPick}>
-      <span className="field-number">{number ?? "+"}</span>
+      {number === undefined || !field.box ? (
+        <span className="field-number">{number ?? "+"}</span>
+      ) : (
+        <button
+          type="button"
+          className="field-number"
+          aria-pressed={isPicked}
+          aria-label={`${number}: ${t("onYourForm", { n: field.page })}`}
+          onClick={onPick}
+        >
+          {number}
+        </button>
+      )}
       <div className="field-body">
         <p className="field-label" lang={formLanguage} dir="auto">
           {field.label}

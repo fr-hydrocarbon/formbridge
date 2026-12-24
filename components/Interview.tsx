@@ -7,7 +7,7 @@ import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema
 import { progress } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import { LANGUAGES } from "@/lib/i18n/languages";
-import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
+import { AS_TYPED, ErrorNote, gently, goOnFrom, type ScreenProps } from "./common";
 import { ScamWarning } from "./FinePrint";
 import { QuestionIcon, SendIcon } from "./icons";
 import { Listen } from "./Listen";
@@ -51,7 +51,11 @@ export function Interview({
   useEffect(() => {
     if (busy) return;
     if (window.matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
-    else window.scrollTo({ top: 0, behavior: "smooth" });
+    else {
+      window.scrollTo({ top: 0, behavior: gently() });
+      const question = document.querySelector<HTMLElement>(".question");
+      if (question) goOnFrom(question);
+    }
   }, [busy, reply]);
 
   const send = (message: string) => {

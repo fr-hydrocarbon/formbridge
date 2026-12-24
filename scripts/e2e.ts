@@ -664,6 +664,63 @@ const backRun: Run = {
   },
 };
 
+/** Without a mouse: every screen says where you are, and nothing you reach is hidden behind a fixed bar. */
+const keyboardRun: Run = {
+  name: "keyboard: every screen without a mouse",
+  async go(browser) {
+    const label = labels.get("clinic-intake")!;
+    for (const phone of [false, true]) {
+      const visit = await Visit.start(browser, this.name, "en", { phone });
+      const { page } = visit;
+      const titles = new Set<string>();
+      const walk = async (screen: string) => {
+        await page.waitForTimeout(150);
+        titles.add(await page.title());
+        const start = await page.evaluate(() => document.activeElement?.closest("main") !== null);
+        visit.check(start || screen === "welcome", `${screen}: the place on the page is lost`);
+        for (let i = 0; i < 40; i++) {
+          await page.keyboard.press("Tab");
+          await page.waitForTimeout(60); // Safari scrolls a moment after it has moved on.
+          const at = await page.evaluate(() => {
+            const e = document.activeElement as HTMLElement | null;
+            if (!e || e === document.body) return null;
+            const { left, top, width, height } = e.getBoundingClientRect();
+            const [x, y] = [left + width / 2, top + Math.min(height, innerHeight) / 2];
+            const front = document.elementFromPoint(x, y);
+            const { outlineStyle, outlineWidth } = getComputedStyle(e);
+            // The label of the test mode lies on top of everything, and a visitor never sees it.
+            const covered = height < innerHeight / 2 && !(front && (e.contains(front) || front.contains(e) || front.className === "test-mode"));
+            return { what: `${e.className} "${(e.getAttribute("aria-label") ?? e.innerText).slice(0, 30)}"`, covered, y: Math.round(top), of: innerHeight, ring: outlineStyle !== "none" && parseFloat(outlineWidth) >= 2 };
+          });
+          if (!at) break;
+          visit.check(!at.covered, `${screen}: hidden behind something: ${at.what} at ${at.y} of ${at.of} px`);
+          visit.check(at.ring, `${screen}: no mark around ${at.what}`);
+        }
+      };
+      await walk("welcome");
+      await visit.chooseLanguage();
+      await visit.openSample(label);
+      await walk("add");
+      await visit.button("readMyForm").click();
+      await page.locator("main.review").waitFor();
+      await page.locator(".review .working").waitFor({ state: "detached" });
+      await walk("review");
+      const spot = page.locator("button.field-number").first();
+      await spot.press("Enter");
+      visit.check((await spot.getAttribute("aria-pressed")) === "true", "a question cannot be shown on the paper by keyboard");
+      await visit.button("startQuestions").click();
+      await page.locator(".question").waitFor();
+      await page.waitForTimeout(500);
+      await walk("interview");
+      await visit.button("stopHere").click();
+      await page.locator("main.finish").waitFor();
+      await walk("finish");
+      visit.check(titles.size === 5, `the tab does not say which screen this is: ${[...titles].join(", ")}`);
+      await visit.close();
+    }
+  },
+};
+
 /** The connection breaks at the three worst moments. It is named, nothing gets lost, and trying again works. */
 const offlineRun: Run = {
   name: "offline: the connection breaks",
@@ -903,6 +960,7 @@ const inParallel: Run[] = [
   filesRun,
   speechRun,
   backRun,
+  keyboardRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),

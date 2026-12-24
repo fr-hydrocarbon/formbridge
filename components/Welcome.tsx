@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import type { Translate } from "@/lib/i18n/strings";
 
@@ -18,10 +17,12 @@ const ASKED: { code: LanguageCode; question: string; said: string }[] = [
 
 export function Welcome({
   t,
+  language,
   opening,
   onChoose,
 }: {
   t: Translate;
+  language: LanguageCode;
   opening: LanguageCode | null;
   onChoose: (code: LanguageCode) => void;
 }) {
@@ -64,7 +65,7 @@ export function Welcome({
             ))}
           </div>
         </div>
-        <Crossing />
+        <Crossing language={language} />
       </section>
 
       <section className="triplicate" aria-label="FormBridge">
@@ -86,14 +87,9 @@ export function Welcome({
 }
 
 /** The idea in one picture: people answer in their own words, and it lands in the right box. */
-function Crossing() {
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setTurn((n) => (n + 1) % ASKED.length), 4200);
-    return () => clearInterval(timer);
-  }, []);
-  const asked = ASKED[turn]!;
+function Crossing({ language }: { language: LanguageCode }) {
+  // It plays once. A picture that never stops moving makes the text beside it hard to read for some people.
+  const asked = ASKED.find((a) => a.code === language) ?? ASKED[0]!;
 
   return (
     <div className="crossing" aria-hidden="true">
@@ -106,7 +102,7 @@ function Crossing() {
           </span>
           <span className="blank blank--now">
             <i>Date of birth (MM/DD/YYYY)</i>
-            <b key={turn} className="writes">
+            <b key={asked.code} className="writes">
               05/03/1988
             </b>
           </span>
@@ -126,7 +122,7 @@ function Crossing() {
           </span>
         </div>
       </div>
-      <div key={turn} className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
+      <div key={asked.code} className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
         <span>{asked.question}</span>
         <em>{asked.said}</em>
         <svg className="crossing-arrow" viewBox="0 0 150 74">

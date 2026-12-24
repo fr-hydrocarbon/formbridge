@@ -13,7 +13,7 @@ import { LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/lang
 import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { Sample } from "@/lib/samples";
 import { AddForm } from "./AddForm";
-import { Banner, Header } from "./common";
+import { Banner, goOnFrom, Header } from "./common";
 import type { ScanState } from "./FinePrint";
 import { Finish } from "./Finish";
 import { Interview } from "./Interview";
@@ -182,6 +182,21 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     } satisfies ScanState,
   };
 
+  // The browser does nothing by itself when only the content changes. So the tab gets the name of the
+  // new screen, and the keyboard and screen readers go on from its heading, not from the top.
+  const lastStep = useRef(step);
+  const heading = { welcome: null, add: t("addTitle"), reading: t("readingTitle"), review: t("reviewTitle"), interview: t("yourAnswers"), finish: t("download") }[step];
+  useEffect(() => {
+    document.title = heading ? `${heading} · FormBridge` : "FormBridge: paper forms, in your language";
+  }, [heading]);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    const place = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
+    // A text box that has the cursor already is an even better place.
+    if (place && !document.activeElement?.closest("main")) goOnFrom(place);
+  }, [step]);
+
   const canGoBack: readonly Step[] = ["add", "review", "interview"];
   const common = { t, language };
 
@@ -202,7 +217,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       )}
 
       {step === "welcome" && (
-        <Welcome t={t} opening={opening} onChoose={(code) => void chooseLanguage(code)} />
+        <Welcome t={t} language={language} opening={opening} onChoose={(code) => void chooseLanguage(code)} />
       )}
       {step === "add" && (
         <AddForm

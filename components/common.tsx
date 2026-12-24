@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { AppError } from "@/lib/errors";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
@@ -22,6 +22,35 @@ const STOPS: { steps: readonly Step[]; Icon: () => ReactNode }[] = [
   { steps: ["interview"], Icon: QuestionIcon },
   { steps: ["finish"], Icon: DownloadIcon },
 ];
+
+/** Moves the keyboard and screen readers to a heading or a part of the page, without scrolling. */
+export function goOnFrom(place: HTMLElement) {
+  place.tabIndex = -1;
+  place.focus({ preventScroll: true });
+}
+
+/**
+ * A button that did its work can disappear, and the place on the page with it. Then the heading
+ * around it is where to go on. `count` is how many there are of what the button changes.
+ */
+export function useKeepPlace(count: number, heading: string) {
+  const last = useRef(count);
+  useEffect(() => {
+    if (last.current === count) return;
+    last.current = count;
+    // Safari only lets go of a button some time after it is gone.
+    const timer = setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const place = document.querySelector<HTMLElement>(heading) ?? document.querySelector<HTMLElement>("main h1");
+      if (place) goOnFrom(place);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [count, heading]);
+}
+
+/** Scripts have to ask for themselves whether the person wants less movement. The stylesheet cannot do it for them. */
+export const gently = (): ScrollBehavior =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
 export function Header({
   t,

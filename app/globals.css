@@ -38,6 +38,8 @@ html {
   -webkit-text-size-adjust: 100%;
   /* Pulling the page down on a phone would reload it, and nothing is stored: every answer would be gone. */
   overscroll-behavior-y: contain;
+  /* What the keyboard reaches must not hide behind the bar at the top or the button at the bottom. */
+  scroll-padding-block: 7.5rem 7rem;
 }
 body {
   margin: 0;
@@ -105,6 +107,10 @@ button:disabled {
   outline-offset: 3px;
   border-radius: 2px;
 }
+/* A heading that only marks where to go on is not a control. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -166,6 +172,7 @@ button:disabled {
 }
 /* How far along: photo, check, questions, print. */
 .steps {
+  pointer-events: none;
   display: flex;
   align-items: center;
   font-size: 0.92rem;
@@ -220,9 +227,6 @@ button:disabled {
   border-radius: 4px;
   background: transparent;
   color: #fff;
-}
-.header-button:hover {
-  background: rgb(255 255 255 / 0.14);
 }
 .header :focus-visible {
   outline-color: var(--canary);
@@ -329,10 +333,6 @@ button:disabled {
   text-align: center;
   transition: background-color 0.12s, transform 0.12s;
 }
-.button:hover:not(:disabled) {
-  border-color: var(--pen);
-  background: var(--pen-wash);
-}
 .button:active:not(:disabled) {
   transform: translateY(1px);
 }
@@ -342,16 +342,12 @@ button:disabled {
 /* Ways around a question, not ways on. */
 .row--quiet .button {
   border-color: transparent;
-  background: rgb(255 255 255 / 0.6);
+  box-shadow: 0 1px 0 #b9c4d6;
 }
 .button--main {
   border-color: var(--pen);
   background: var(--pen);
   color: #fff;
-}
-.button--main:hover:not(:disabled) {
-  border-color: var(--pen-dark);
-  background: var(--pen-dark);
 }
 .button--small {
   min-height: 2.6rem;
@@ -375,7 +371,14 @@ button:disabled {
 .link--start {
   justify-self: start;
 }
+/* The area to tap is larger than the picture. */
+.listen::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem;
+}
 .listen {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 2rem;
@@ -387,10 +390,6 @@ button:disabled {
   background: none;
   color: var(--pen);
   vertical-align: middle;
-}
-.listen:hover {
-  background: var(--desk);
-  color: var(--pen-dark);
 }
 .listen--label {
   display: inline-flex;
@@ -405,14 +404,6 @@ button:disabled {
   border-radius: 999px;
   background: var(--sheet);
   font-weight: 600;
-}
-.listen--label:hover {
-  background: var(--sheet);
-  text-decoration: underline;
-}
-.link:hover {
-  color: var(--pen-dark);
-  text-decoration-thickness: 2px;
 }
 .working {
   display: flex;
@@ -492,12 +483,9 @@ button:disabled {
   font-size: 1.1rem;
   font-weight: 600;
 }
-.language:hover:not(:disabled),
 .language[aria-busy="true"] {
   border-color: var(--pen);
   color: var(--pen-dark);
-}
-.language[aria-busy="true"] {
   background: var(--pen-wash);
 }
 
@@ -785,9 +773,6 @@ button:disabled {
   font-weight: 650;
   line-height: 1.3;
 }
-.samples button:hover:not(:disabled) {
-  border-color: var(--pen);
-}
 .samples img {
   flex: none;
   width: 4.6rem;
@@ -964,7 +949,7 @@ button:disabled {
   border-radius: 0.3em;
   background: var(--pen);
   color: #fff;
-  font-size: clamp(6.5px, 1.95cqi, 12px);
+  font-size: clamp(9px, 1.95cqi, 12px);
   font-weight: 700;
   line-height: 1.6;
 }
@@ -1081,6 +1066,7 @@ button:disabled {
   color: var(--pen-dark);
 }
 .fields-more summary {
+  min-height: 2.5rem;
   cursor: pointer;
   font-size: 1.2rem;
   font-weight: 700;
@@ -1115,11 +1101,17 @@ button:disabled {
 .field-number {
   display: grid;
   place-items: center;
-  height: 1.9rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
   border-radius: 3px;
   background: var(--desk);
   font-size: 0.86rem;
   font-weight: 700;
+}
+button.field-number {
+  background: var(--pen-wash);
+  color: var(--pen-dark);
 }
 .field-body {
   display: grid;
@@ -1332,6 +1324,7 @@ button:disabled {
   transition: width 0.4s;
 }
 .progress-text {
+  font-variant-numeric: tabular-nums;
   margin-top: -0.6rem;
   color: var(--ink-soft);
   font-size: 0.92rem;
@@ -1593,6 +1586,8 @@ button:disabled {
   font-size: 0.92rem;
 }
 .costs summary {
+  min-height: 2.5rem;
+  padding-block: 0.5rem;
   cursor: pointer;
 }
 .costs dl {
@@ -1603,6 +1598,41 @@ button:disabled {
 }
 .costs dd {
   color: var(--ink);
+}
+
+/* ---- Pointers that can hover. After a tap on a phone, these looks would stay. ---- */
+
+@media (hover: hover) {
+  .header-button:hover {
+    background: rgb(255 255 255 / 0.14);
+  }
+  .button:hover:not(:disabled) {
+    border-color: var(--pen);
+    background: var(--pen-wash);
+  }
+  .button--main:hover:not(:disabled) {
+    border-color: var(--pen-dark);
+    background: var(--pen-dark);
+  }
+  .listen:hover {
+    background: var(--desk);
+    color: var(--pen-dark);
+  }
+  .listen--label:hover {
+    background: var(--sheet);
+    text-decoration: underline;
+  }
+  .link:hover {
+    color: var(--pen-dark);
+    text-decoration-thickness: 2px;
+  }
+  .language:hover:not(:disabled) {
+    border-color: var(--pen);
+    color: var(--pen-dark);
+  }
+  .samples button:hover:not(:disabled) {
+    border-color: var(--pen);
+  }
 }
 
 /* ---- Small screens ---- */
@@ -1681,6 +1711,16 @@ button:disabled {
   .interview-paper {
     position: static;
   }
+  /* The way forward is in sight from the start, not only after the whole page of paper. */
+  .next {
+    position: fixed;
+    z-index: 15;
+    inset: auto 0 0;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+  .review {
+    padding-bottom: 8rem;
+  }
   /* On a small screen the new question comes first and the receipt for the last answer after it. */
   .interview-talk > * {
     order: 2;
@@ -1717,6 +1757,7 @@ button:disabled {
   .steps {
     position: absolute;
     inset: auto 0 0;
+    align-items: end;
     gap: 3px;
   }
   .steps span {
@@ -1726,6 +1767,11 @@ button:disabled {
   }
   .steps span + span {
     margin: 0;
+  }
+  /* Taller too, for people who cannot tell the colours apart. */
+  .steps .is-now {
+    height: 9px;
+    align-self: end;
   }
   .steps svg,
   .steps span + span::before {
@@ -1774,6 +1820,13 @@ button:disabled {
   }
   .answer .button {
     width: 100%;
+  }
+}
+
+/* Zoomed in, or a phone on its side: nothing may stand in front of the little that fits. */
+@media (max-height: 480px) {
+  .next {
+    position: static;
   }
 }
 

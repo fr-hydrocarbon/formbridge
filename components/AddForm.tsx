@@ -5,7 +5,7 @@ import { MAX_PAGES, pagesFromFile, pagesFromSample, turnPage, type PageDraft } f
 import { asAppError } from "@/lib/client/reader";
 import { AppError, type ErrorCode } from "@/lib/errors";
 import type { Sample } from "@/lib/samples";
-import { ErrorNote, type ScreenProps } from "./common";
+import { ErrorNote, useKeepPlace, type ScreenProps } from "./common";
 import { CameraIcon, FileIcon, TrashIcon, TurnIcon } from "./icons";
 
 // Listing only these types makes an iPhone convert its HEIC photos to JPEG by itself.
@@ -44,6 +44,8 @@ export function AddForm({
   const [error, setError] = useState<AppError | null>(null);
   const [promised, setPromised] = useState(false);
   const needsPromise = isFree && pages.some((page) => !page.sample);
+
+  useKeepPlace(pages.length, ".drafts h2");
 
   const work = async (task: () => Promise<void>) => {
     setBusy(true);
