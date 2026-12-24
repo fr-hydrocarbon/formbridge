@@ -102,12 +102,30 @@
    "explanations": {
     "count": 31,
     "failed": 0,
-    "grade": 2.589747850715594,
+    "grade": 2.5897478507155935,
     "aboveGrade8": 0
+   },
+   "finePrint": {
+    "clauses": 2,
+    "flagged": 2,
+    "rightReason": 2,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 2,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 7.768333333333336,
+    "seconds": 5.084
    },
    "secondsToRead": 93.559,
    "secondsToExplain": 5.566,
-   "paidPriceUsd": 0.033996,
+   "paidPriceUsd": 0.0357792,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -117,6 +135,9 @@
     },
     "explain": {
      "gemini-3.1-flash-lite": 3
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -221,9 +242,27 @@
     "grade": 3.4834945165945186,
     "aboveGrade8": 1
    },
+   "finePrint": {
+    "clauses": 0,
+    "flagged": 0,
+    "rightReason": 0,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 0,
+    "needless": [],
+    "reminders": 1,
+    "remindersFound": 1,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": null,
+    "seconds": 6.051
+   },
    "secondsToRead": 48.423,
    "secondsToExplain": 9.194,
-   "paidPriceUsd": 0.01998375,
+   "paidPriceUsd": 0.02143495,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -233,6 +272,9 @@
     },
     "explain": {
      "gemini-3.1-flash-lite": 2,
+     "gemini-3.5-flash-lite": 1
+    },
+    "scan": {
      "gemini-3.5-flash-lite": 1
     }
    },
@@ -340,9 +382,27 @@
     "grade": 3.6180347715935426,
     "aboveGrade8": 1
    },
+   "finePrint": {
+    "clauses": 3,
+    "flagged": 3,
+    "rightReason": 3,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 3,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 3.742280040221219,
+    "seconds": 9.955
+   },
    "secondsToRead": 49.42,
    "secondsToExplain": 2.521,
-   "paidPriceUsd": 0.05338450000000001,
+   "paidPriceUsd": 0.05548900000000001,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -352,6 +412,9 @@
     },
     "explain": {
      "gemini-3.5-flash-lite": 2
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -444,12 +507,32 @@
    "explanations": {
     "count": 26,
     "failed": 0,
-    "grade": 4.629046570011979,
+    "grade": 4.62904657001198,
     "aboveGrade8": 1
+   },
+   "finePrint": {
+    "clauses": 0,
+    "flagged": 0,
+    "rightReason": 0,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 0,
+    "needless": [],
+    "reminders": 2,
+    "remindersFound": 1,
+    "remindersMissed": [
+     "regrese este formulario junto con la Parte B de la solicitud a su oficina local del Seguro Social."
+    ],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": null,
+    "seconds": 843.319
    },
    "secondsToRead": 66.191,
    "secondsToExplain": 3.363,
-   "paidPriceUsd": 0.031402099999999995,
+   "paidPriceUsd": 0.03696384999999999,
    "answers": {
     "extract": {
      "gemini-helium": 1,
@@ -459,6 +542,9 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
+     "gemini-3.1-flash-lite": 3
+    },
+    "scan": {
      "gemini-3.1-flash-lite": 3
     }
    },
@@ -555,9 +641,27 @@
     "grade": 3.3358362849271956,
     "aboveGrade8": 1
    },
+   "finePrint": {
+    "clauses": 2,
+    "flagged": 2,
+    "rightReason": 2,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 2,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 5.670069659442726,
+    "seconds": 5.083
+   },
    "secondsToRead": 186.265,
    "secondsToExplain": 3.466,
-   "paidPriceUsd": 0.09937610000000001,
+   "paidPriceUsd": 0.101081,
    "answers": {
     "extract": {
      "gemini-helium": 2
@@ -567,6 +671,9 @@
     },
     "explain": {
      "gemini-3.5-flash-lite": 2
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -678,9 +785,27 @@
     "grade": 3.9179444122051614,
     "aboveGrade8": 1
    },
+   "finePrint": {
+    "clauses": 3,
+    "flagged": 3,
+    "rightReason": 3,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 3,
+    "needless": [],
+    "reminders": 3,
+    "remindersFound": 3,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 5.58044871794872,
+    "seconds": 4.603
+   },
    "secondsToRead": 34.963,
    "secondsToExplain": 4.897,
-   "paidPriceUsd": 0.017446,
+   "paidPriceUsd": 0.019718899999999998,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -689,7 +814,10 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 1,
+     "gemini-3.5-flash-lite": 1,
+     "gemini-3.1-flash-lite": 1
+    },
+    "scan": {
      "gemini-3.5-flash-lite": 1
     }
    },
@@ -793,9 +921,27 @@
     "grade": 2.777499267399269,
     "aboveGrade8": 0
    },
+   "finePrint": {
+    "clauses": 1,
+    "flagged": 1,
+    "rightReason": 1,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 1,
+    "needless": [],
+    "reminders": 1,
+    "remindersFound": 1,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 3.0599999999999987,
+    "seconds": 4.481
+   },
    "secondsToRead": 75.168,
    "secondsToExplain": 10.031,
-   "paidPriceUsd": 0.017596050000000002,
+   "paidPriceUsd": 0.01919685,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 3
@@ -806,6 +952,9 @@
     "explain": {
      "gemini-3.5-flash-lite": 1,
      "gemini-3.1-flash-lite": 1
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -941,9 +1090,27 @@
     "grade": 3.1273261455712187,
     "aboveGrade8": 0
    },
+   "finePrint": {
+    "clauses": 3,
+    "flagged": 3,
+    "rightReason": 3,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 3,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 4.510175438596494,
+    "seconds": 4.17
+   },
    "secondsToRead": 48.027,
    "secondsToExplain": 3.51,
-   "paidPriceUsd": 0.040462099999999994,
+   "paidPriceUsd": 0.043857799999999995,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 2
@@ -953,6 +1120,9 @@
     },
     "explain": {
      "gemini-3.1-flash-lite": 5
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 2
     }
    },
    "fromCache": true
@@ -1058,9 +1228,27 @@
     "grade": 1.770306272674695,
     "aboveGrade8": 0
    },
+   "finePrint": {
+    "clauses": 1,
+    "flagged": 1,
+    "rightReason": 1,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 1,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": false,
+    "grade": 5.884285714285717,
+    "seconds": 3.724
+   },
    "secondsToRead": 23.338,
    "secondsToExplain": 12.07,
-   "paidPriceUsd": 0.017307950000000002,
+   "paidPriceUsd": 0.018712950000000002,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -1070,6 +1258,9 @@
     },
     "explain": {
      "gemini-3.5-flash-lite": 2
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -1162,12 +1353,30 @@
    "explanations": {
     "count": 13,
     "failed": 0,
-    "grade": 1.528055745159819,
+    "grade": 1.5280557451598187,
     "aboveGrade8": 0
+   },
+   "finePrint": {
+    "clauses": 8,
+    "flagged": 8,
+    "rightReason": 8,
+    "missed": [],
+    "otherReason": [],
+    "misplaced": [],
+    "raised": 8,
+    "needless": [],
+    "reminders": 0,
+    "remindersFound": 0,
+    "remindersMissed": [],
+    "remindersNeedless": [],
+    "failedPages": [],
+    "warned": true,
+    "grade": 2.3520806277056296,
+    "seconds": 3.645
    },
    "secondsToRead": 21.761,
    "secondsToExplain": 6.167,
-   "paidPriceUsd": 0.03619325,
+   "paidPriceUsd": 0.039162350000000005,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -1177,6 +1386,9 @@
     },
     "explain": {
      "gemini-3.1-flash-lite": 2
+    },
+    "scan": {
+     "gemini-3.5-flash-lite": 1
     }
    },
    "fromCache": true
@@ -1188,7 +1400,7 @@
    "about": "Spanish speaker, English clinic form",
    "heldOut": false,
    "language": "es",
-   "turns": 19,
+   "turns": 20,
    "finished": true,
    "rejected": {
     "ambiguous_date": 1
@@ -1196,9 +1408,9 @@
    "facts": 24,
    "right": 24,
    "wrong": [],
-   "secondsPerTurn": 6.46157894736842,
-   "paidPriceUsd": 0.06043808000000001,
-   "fromCache": true
+   "secondsPerTurn": 9.39555,
+   "paidPriceUsd": 0.06225291999999999,
+   "fromCache": false
   },
   {
    "form": "medicare-l564",
@@ -1208,14 +1420,29 @@
    "turns": 6,
    "finished": true,
    "rejected": {
-    "no_evidence": 1
+    "bad_value": 1,
+    "not_asked": 1
    },
    "facts": 9,
-   "right": 9,
-   "wrong": [],
-   "secondsPerTurn": 9.572833333333334,
-   "paidPriceUsd": 0.022428140000000003,
-   "fromCache": true
+   "right": 8,
+   "wrong": [
+    {
+     "label": "Applicant's name",
+     "expected": [
+      "Youssef Haddad",
+      "Yousef Haddad",
+      "Yusuf Haddad",
+      "Yousif Haddad",
+      "Youssef Hadad",
+      "Yousef Hadad",
+      "Yusuf Hadad"
+     ],
+     "got": "يوسف حداد"
+    }
+   ],
+   "secondsPerTurn": 8.597833333333334,
+   "paidPriceUsd": 0.02267588,
+   "fromCache": false
   },
   {
    "form": "address-change",
@@ -1228,24 +1455,24 @@
    "facts": 3,
    "right": 3,
    "wrong": [],
-   "secondsPerTurn": 8.489,
-   "paidPriceUsd": 0.008121749999999999,
-   "fromCache": true
+   "secondsPerTurn": 5.61625,
+   "paidPriceUsd": 0.0078838,
+   "fromCache": false
   },
   {
    "form": "school-bus",
    "about": "French speaker, English school bus form",
    "heldOut": true,
    "language": "fr",
-   "turns": 18,
+   "turns": 17,
    "finished": true,
    "rejected": {},
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 7.397555555555556,
-   "paidPriceUsd": 0.05825837499999999,
-   "fromCache": true
+   "secondsPerTurn": 4.424235294117647,
+   "paidPriceUsd": 0.050190989999999984,
+   "fromCache": false
   },
   {
    "form": "rent-help",
@@ -1256,19 +1483,11 @@
    "finished": true,
    "rejected": {},
    "facts": 17,
-   "right": 16,
-   "wrong": [
-    {
-     "label": "Months of rent you owe (required)",
-     "expected": [
-      "2"
-     ],
-     "got": "2 months"
-    }
-   ],
-   "secondsPerTurn": 5.298235294117647,
-   "paidPriceUsd": 0.04409547500000001,
-   "fromCache": true
+   "right": 17,
+   "wrong": [],
+   "secondsPerTurn": 5.496352941176471,
+   "paidPriceUsd": 0.052871449999999987,
+   "fromCache": false
   }
  ],
  "refusals": [

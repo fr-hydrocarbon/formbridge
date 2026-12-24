@@ -16,7 +16,7 @@ const PINK = "#f5a9c4";
 const RULE = "#c6cfde";
 const FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 const WIDTH = 1600;
-const HEIGHT = 1150;
+const HEIGHT = 1252;
 
 const COLUMNS = {
   device: { x: 36, w: 452, title: "On the person’s device", note: "keeps the form until the tab closes" },
@@ -78,7 +78,7 @@ for (const { x, title, note } of Object.values(COLUMNS)) {
   text(x, 58, title, 25, INK, ' font-weight="700"');
   text(x, 82, note, 16, SOFT);
 }
-const ROWS = { photo: 104, review: 300, explain: 516, interview: 712, finish: 948 };
+const ROWS = { photo: 104, review: 300, explain: 516, interview: 814, finish: 1050 };
 parts.push(
   `<path d="M${COLUMNS.server.x - 54} 34V${HEIGHT - 26}M${COLUMNS.gemini.x - 54} 34V${ROWS.finish - 32}" stroke="${RULE}" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>`,
 );
@@ -100,12 +100,19 @@ arrow("gemini", "server", y + 130, "its own\nreading", { back: true });
 arrow("server", "device", y + 100, "both\nreadings", { back: true });
 
 y = ROWS.explain;
-sheet("device", y, 160, "3  Explanations", "What each question means, in English and in the person’s language, next to the question and on the printed sheet.");
-sheet("server", y, 160, "Keep it simple", "Groups of twelve questions, three groups at a time. If the English reads above grade 8, the group is sent back once.", { tag: "/api/explain" });
-sheet("gemini", y, 160, "Explainer", "One or two short sentences for each question, in two languages.", { tag: `${firstChoice("explainer")} · parallel calls` });
-arrow("server", "gemini", y + 60, "labels");
-arrow("gemini", "server", y + 116, "two languages", { back: true });
-arrow("server", "device", y + 90, "as they\narrive", { back: true });
+sheet("device", y, 262, "3  Explanations and fine print", "What each question means, in English and in the person’s language, also read aloud. What to stop at before signing, such as having to pay or giving up a right. What to bring, and until when. A warning if the form asks for a secret, for gift cards or for money first.");
+sheet("server", y, 126, "Keep it simple", "Twelve questions in a call, three calls at a time. Above reading grade 8, a group goes back once.", { tag: "/api/explain" });
+sheet("gemini", y, 126, "Explainer", "One or two short sentences for each question, in two languages.", { tag: `${firstChoice("explainer")} · parallel calls` });
+arrow("server", "gemini", y + 42, "labels");
+arrow("gemini", "server", y + 94, "two languages", { back: true });
+arrow("server", "device", y + 74, "as they\narrive", { back: true });
+
+y += 136;
+sheet("server", y, 126, "A scan can only add a warning", "Signatures and consent stay blocked without it. The code decides when to warn of a scam.", { tag: "/api/scan" });
+sheet("gemini", y, 126, "Risk scan", "What the person agrees to, pays or gives up, and what to bring.", { tag: `${firstChoice("risk_scanner")} · reads the fine print` });
+arrow("server", "gemini", y + 48, "picture +\nquestions");
+arrow("gemini", "server", y + 100, "quotes, reasons", { back: true });
+arrow("server", "device", y + 74, "reasons\nto stop", { back: true });
 
 y = ROWS.interview;
 sheet("device", y, 200, "4  Interview", "One question at a time, in the person’s language, next to the place on the paper where the answer goes. The signed conversation is kept in this tab.", { fill: CANARY });
@@ -134,7 +141,7 @@ for (const [title, body] of [
   line += 32;
 }
 
-const label = "How FormBridge works: photo, two readers, review, explanations, interview, finished form";
+const label = "How FormBridge works: photo, two readers, review, explanations and fine print, interview, finished form";
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" font-family="${FONT}" role="img" aria-label="${label}"><rect width="${WIDTH}" height="${HEIGHT}" fill="${DESK}"/>${parts.join("")}</svg>`;
 const docs = path.resolve(import.meta.dirname, "..", "docs");
 writeFileSync(path.join(docs, "architecture.svg"), `${svg}\n`);

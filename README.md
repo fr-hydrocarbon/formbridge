@@ -23,12 +23,13 @@ FormBridge is for those people, and for the relatives, librarians and volunteers
 
 1. **Photo or PDF.** Up to 3 pages, from a phone or a computer. A page that was photographed sideways is turned by itself.
 2. **Review.** Two AI readers look at every question. Where they disagree, you see both readings and decide.
-3. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence.
-4. **Finished form.** A PDF with your answers in the right places, and an answer sheet in your language that lists what only you can do: sign, agree, give permission.
+3. **Fine print.** Another look at the page is only for what you agree to when you sign: having to pay, giving a permission, giving up a right. Each clause gets a reason in plain words. If the form wants a password, gift cards or money first, the app warns you.
+4. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence. Questions and explanations can be read aloud.
+5. **Finished form.** A PDF with your answers in the right places, and a sheet in your language: what only you can do, what to bring, and until when.
 
 Everything is there in 15 languages: the questions, the explanations, the buttons and the notices. On a phone that is set to one of them, the app opens in that language.
 
-## Four rules the code enforces
+## Five rules the code enforces
 
 These are not requests to a model. They are checks in [`lib/form`](lib/form), and they are tested.
 
@@ -40,6 +41,8 @@ These are not requests to a model. They are checks in [`lib/form`](lib/form), an
 
 **Only you sign.** Signatures, consent boxes and anything that asks for a password, a one-time code or a gift card cannot be filled in by the app. They go on a pink list for you to read first.
 
+**Silence is not an all-clear.** If the fine print of a page could not be checked, the review screen, the last screen and the printed sheet all say so. A failed check never looks like "nothing found".
+
 ## How it works
 
 ![Architecture: device, server and Gemini API](docs/architecture.svg)
@@ -50,15 +53,17 @@ These are not requests to a model. They are checks in [`lib/form`](lib/form), an
 | **B. Second reader** [`verify.ts`](lib/ai/verify.ts) | Gemini 3.5 Flash-Lite | A separate call to a **different model**. It gets the picture and the questions, **but not the first reader's answers**, and reads for itself: the wording, the handwriting, the choices, whether an answer is required and who has to give it. It also lists questions the first reader missed | [`compare.ts`](lib/form/compare.ts) compares the two readings, and the person sees every difference. One or two **decoys**, questions that are not on the page, are hidden in the list. If the second reader accepts one, its approvals for that page do not count, and the person is told |
 | **C. Interview agent** [`interview.ts`](lib/ai/interview.ts) | Gemini 3.1 Flash-Lite, tool use | Asks the next question in the person's language and records answers with `listMissing`, `getField`, `setField` and `validateForm` | Every rule above, on every tool call. The app also decides which tools the agent may use at each step, and when the form is finished |
 | **D. Explainer** [`explain.ts`](lib/ai/explain.ts) | Gemini 3.1 Flash-Lite | One or two sentences for each field, in English and the chosen language, in parallel groups of twelve | Measures the reading grade of the English. Above grade 8, the group goes back once |
+| **E. Risk scan** [`scan.ts`](lib/ai/scan.ts) | Gemini 3.5 Flash-Lite | Reads what stands between the questions: what the person agrees to, pays, allows or gives up, requests for secrets or money, papers to bring and deadlines. Every flag quotes the words on the page and says in plain language what they mean for the person | [`fine-print.ts`](lib/form/fine-print.ts) ties each flag to a question that exists, or shows it on its own with its quote. The scan can only add warnings: what the app keeps its hands off does not depend on it. The model names what it sees, and the code decides when that adds up to a scam warning |
 
 Some details that matter:
 
-- **Free, with a stand-by for every job.** All four parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over. A question can also hang in Google's queue, so after 5 to 20 seconds of silence the next model is asked too, and the first complete answer counts ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
+- **Free, with a stand-by for every job.** All five parts run on Google's free plan, which counts requests for each model separately. When a model is busy or used up for the day, or refuses a harmless page, its stand-by takes over. A question can also hang in Google's queue, so after 5 to 20 seconds of silence the next model is asked too, and the first complete answer counts ([`run.ts`](lib/ai/run.ts), [`models.ts`](lib/ai/models.ts)). The two readers never share a model, not even through their stand-bys. The usage log names the model that really answered.
 - **The rules do not depend on the model.** They are ordinary code between the model and the form, so they came through unchanged when we moved from one AI provider to another.
 - **Ink lands where a person would write.** Models only know roughly where a place is on the page, and a stand-by model can be a whole line off. So the browser takes that place as a hint, finds the printed line or tick box in the picture, and writes along it, even if the photo is tilted ([`snap.ts`](lib/image/snap.ts)). This is plain image processing without AI. It runs in the background on the person's device, and it is [measured separately](#where-the-ink-lands).
 - **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
 - **Made for a cheap phone.** "Back" goes one screen back instead of losing every answer. Photos come out upright however the phone was held. A broken connection is called by its name, and the last step, making the PDF, works without one. The browser tests go through all of this, measure every screen in all 15 languages down to 320 pixels wide, and run in the engines of Chrome, Safari and Firefox.
+- **Read aloud on the device.** Questions, explanations and warnings can be read aloud. Some voices of a browser send the text to a server first, and a question can repeat something you said. So only voices that live on the device are used, and where there is none for a language, the button is not there ([`speech.ts`](lib/client/speech.ts)).
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
 
 ## Results
@@ -83,22 +88,33 @@ Run on 2026-12-24. [Full report](docs/eval.md), with every mistake.
 | Required mark right | 249/249 (100.0%) |
 | Signatures, consent boxes and secrets that the app leaves to the person | 35/35 (100.0%) |
 | Ordinary questions that the app asks | 178/178 (100.0%) |
+| Risk scan: clauses it flagged | 23/23 (100.0%) |
+| Risk scan: its flags that are on a labelled clause | 23/23 (100.0%) |
+| Papers to bring and deadlines that it found | 6/7 (85.7%) |
+| Scam warning on a scam form | 1/1 (100.0%) |
+| Scam warning on an honest form | 0/9 (0.0%) |
 | Knows who has to fill it in | 249/249 (100.0%) |
 | Printed choices complete | 31/31 (100.0%) |
 | One-letter boxes counted right | 27/28 (96.4%) |
 | Interview: facts that ended up right on the form | 69/70 (98.5%) |
-| Of these, with people the agent was never tuned on | 33/34 (97.0%) |
+| Of these, with people the agent was never tuned on | 34/34 (100.0%) |
 
 The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.
 <!-- eval:end -->
 
-**One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form and the interview about it. Models and prompts were the same.
+**One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form. Models and prompts were the same.
+
+**The interviews ran twice.** A correction to the line finder moved some frames a little, so all five conversations started again. Both times 69 of 70 facts were right, with a different mistake each time. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code.
+
+**The risk scan found all 23 clauses, each for the right reason, and raised no false alarm.** Ten of them are on the seven forms it had never been tuned on. That is a small number, so expect it to miss some in real life. It did miss one of seven reminders: the Spanish Medicare form says in two places that another form has to go with it, and the scan reported only one of them.
+
+**One scan took 14 minutes.** It sat in Google's queue, and no stand-by was left to step in. In the app, the wait ends after 100 seconds with a notice that the fine print was not checked. Since then a call that gives no sign of life for 45 seconds is given up and asked again ([`run.ts`](lib/ai/run.ts)).
 
 **The second reader raised no objection.** The first reader made nine small mistakes: it listed five spaces that are for the office, worded two questions differently from the labels, and got the type of two answers wrong. All nine got past the second reader. So the planted mistakes say more about it. It caught 56 of 60, and all 22 questions that do not exist.
 
 **The first choice was often too slow.** Of 16 page readings, Gemini Helium gave 5 and its stand-by 3.1 Flash-Lite gave 11. The numbers show what a visitor gets on the free plan while Google's service is busy, not what the best model can do.
 
-What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, how many crosses land inside the printed box and how many answers within 2 mm of their line, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
+What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, how many risky clauses, papers and deadlines the scan finds and how often it flags something without a reason, how many crosses land inside the printed box and how many answers within 2 mm of their line, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
 
 Five made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic, English, French and Chinese. The agent was improved by watching the first three. The other two were written after that and were never used to improve it.
 
@@ -180,6 +196,7 @@ ID-like numbers are masked on screen until you ask to see them.
 ## Using it responsibly
 
 - FormBridge explains what a question means. It does not say which answer is better, or whether you qualify for something. The interview agent is told to send such questions to the office or to a legal aid organisation.
+- The risk scan can miss a clause, and no scam warning does not mean that a form is genuine. Read the small print yourself, or ask someone to read it with you.
 - Compare the finished form with your paper before you sign. Two readers can make the same mistake.
 - If you help someone else, let them see the pink list and decide for themselves.
 - Do not use it to fill in forms about people who have not agreed to it.
@@ -189,10 +206,12 @@ ID-like numbers are masked on screen until you ask to see them.
 
 - At most 3 pages at a time, and one form at a time.
 - The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
+- Digits that somebody has written over are such a blind spot. Of six on [three test photos](samples/README.md), both readers got three wrong without any doubt. We asked them to report corrected handwriting, but they did not notice it, so we left that out again. Compare every number with your paper, above all the ones you have corrected.
 - The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day each for 3.1 and 3.5 Flash-Lite, 20 a day each for Helium, 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests, so a public demo on this plan has room for roughly 20 such interviews a day.
 - On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
 - No native speaker has checked the other 14 languages yet. The buttons and notices were written with an AI coding tool. Other models then checked them, mostly by turning them back into English without seeing the original. That led to 76 corrections, such as a Korean headline that said "in plain language" instead of "in your language". It does not replace a person who speaks the language. The texts are in [`lib/i18n/text`](lib/i18n/text), one file for each language. The questions and explanations are written by the model while you use the app.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
+- Reading aloud depends on the voices of the device. The Windows laptop this was built on has English voices only, so there the button is missing in the other 14 languages.
 - If the first reader gives no place for an answer, it goes on the answer sheet for you to copy by hand. An answer can also end up on the wrong line, so look at the printed page before you sign.
 - It needs an internet connection, and a dense page takes a while to read.
 

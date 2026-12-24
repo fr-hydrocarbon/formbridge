@@ -406,7 +406,7 @@ describe("report", () => {
       refusals: [{ file: "receipt.jpg", wanted: "not_a_form", got: "read as a form" }],
       failures: [{ id: "rent-help", fields: 21, code: "model_timeout", detail: "" }],
     };
-    expect(headline(result)).toMatchObject({ forms: 1, found: [0, 21] }); // The film quotes this one.
+    expect(headline(result)).toMatchObject({ forms: 1, found: [0, 21], clauses: [0, 0] }); // The film quotes these.
     const report = writeReport(result);
     expect(report).toContain("| Field recall: real fields that were found | 0/21 (0.0%) |");
     expect(report).toContain("**rent-help** failed completely: model_timeout");

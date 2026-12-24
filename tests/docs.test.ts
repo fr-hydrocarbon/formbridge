@@ -8,6 +8,7 @@ const JOBS: [role: Role, readme: string, devpost: string, diagram: string][] = [
   ["second_reader", "| **B. Second reader**", "- **Second reader, ", "reads it again"],
   ["interviewer", "| **C. Interview agent**", "- **Interview agent, ", "tool use"],
   ["explainer", "| **D. Explainer**", "- **Explainer, ", "parallel calls"],
+  ["risk_scanner", "| **E. Risk scan**", "- **Risk scan, ", "reads the fine print"],
 ];
 const lineOf = (file: string, start: string) => readFileSync(file, "utf8").split("\n").find((line) => line.startsWith(start)) ?? "";
 

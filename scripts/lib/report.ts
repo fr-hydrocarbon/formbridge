@@ -117,6 +117,7 @@ export function headline({ forms, interviews, failures }: EvalResult) {
     found: [total(forms.map((f) => f.score.found)), fields] satisfies Share as Share,
     planted: [planted.filter((m) => m.caught).length, planted.length] satisfies Share as Share,
     facts: facts(interviews),
+    clauses: [total(forms.map((f) => f.finePrint.flagged)), total(forms.map((f) => f.finePrint.clauses))] satisfies Share as Share,
     newcomers: facts(interviews.filter((i) => i.heldOut)),
     /** Half of the forms were read within this time. */
     timeToRead: forms.length ? seconds(median(forms.map((f) => f.secondsToRead))) : "n/a",

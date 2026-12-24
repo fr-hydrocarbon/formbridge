@@ -5,7 +5,7 @@ Copy the parts below into the submission form. Everything marked **TODO** has to
 **Name:** FormBridge
 **Tagline:** Paper forms, in your language. Photo in, filled form out, and nothing on it that you did not say.
 **Track:** AI for Social Good
-**Links:** repository TODO · live demo TODO · video TODO
+**Links:** repository https://github.com/fr-hydrocarbon/formbridge · live demo TODO · video TODO
 
 ---
 
@@ -21,16 +21,17 @@ FormBridge is for them, and for the relatives, librarians and volunteers who hel
 
 ## What it does
 
-Take a photo of a form and choose your language. FormBridge finds every question, explains it in plain words, and asks for your answers one at a time in your language. You see each answer land in its place on your own paper. At the end you get a PDF to print and sign, and a sheet in your language that lists what only you can do. It never submits anything.
+Take a photo of a form and choose your language. FormBridge finds every question, explains it in plain words, and asks for your answers one at a time in your language. You see each answer land in its place on your own paper. It also reads the fine print and tells you what to stop at before you sign: having to pay, giving a permission, giving up a right. If a form wants a password, gift cards or money first, it warns you. At the end you get a PDF to print and sign, and a sheet in your language with what only you can do, what to bring and until when. Questions and explanations can be read aloud. It never submits anything.
 
 ## How it works
 
-Four AI components, each with its own job, and code that does not take their word for it:
+Five AI components, each with its own job, and code that does not take their word for it:
 
 - **First reader, Gemini Helium.** Reads the page picture and returns strict JSON: every field with its type, options, position and existing handwriting. The code validates it and sends it back once with the exact errors if something is wrong.
 - **Second reader, Gemini 3.5 Flash-Lite.** A different model reads the same page again. It gets the questions, but not the first reader's answers. A checker that sees the answer tends to agree with it: in our test it caught 14 of 23 mistakes that we had planted, and 22 of the same 23 once it had to read for itself. Ordinary code compares the two readings. We also hide *decoys* in its list, questions that are not on the page. If it accepts one, its approvals on that page do not count. Disagreements are never fixed silently: the person sees both readings and decides.
 - **Interview agent, Gemini 3.1 Flash-Lite with tool use.** Asks for what is missing in the person's language. It can write on the form only through a tool, and the tool rejects any answer that is not backed by a quote from the person's own messages. It cannot skip a question it never asked, and it cannot use a date like 3/4/1988 until the person says which month they mean. The app decides at each step which tools it may use.
 - **Explainer, Gemini 3.1 Flash-Lite.** One or two sentences for every question, in English and one of 14 other languages, in parallel calls, with a reading-grade check.
+- **Risk scan, Gemini 3.5 Flash-Lite.** Reads what stands between the questions: what the person agrees to, pays, allows or gives up, requests for secrets or money, papers to bring and deadlines. Every flag quotes the page and gives a reason in plain words. The model only names what it sees. Code decides when that adds up to a scam warning, and the scan can never switch off a protection. If it fails, every screen and the printed sheet say that the fine print was not checked.
 
 And one part without AI: a **line finder**. Models only know roughly where a place is on the page. So image processing in the browser finds the printed line or tick box near that place and writes along it, even on a tilted photo. We tested it on 17 pages of IRS forms that it had never seen, with every place moved by up to 4 mm. Crosses inside their box went from 452 to 851 of 918, and answers on their line from 1,022 to 1,683 of 1,968.
 
@@ -49,7 +50,8 @@ Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs w
 - Questions found: **249 of 251**. The other two were found as well, but worded differently from our labels, and we count that as a miss.
 - Signatures, consent boxes and secrets that the app left to the person: **35 of 35**
 - Handwriting read exactly: **14 of 14** entries
-- Facts that ended up right on the form after five full interviews: **69 of 70**. With two people the agent had never been tuned on: **33 of 34**
+- Facts that ended up right on the form after five full interviews: **69 of 70**, in both of two runs. With the two people the agent had never been tuned on: **33 of 34**, then 34 of 34
+- Clauses to stop at before signing that the risk scan found: **23 of 23**, without a false alarm. On the seven forms it had never been tuned on: **10 of 10**. The scam warning came up on the scam form and on none of the nine honest ones
 - Mistakes we planted that the second reader caught: **56 of 60**, and all 22 questions that do not exist
 - The first reader's own nine small mistakes, such as listing a space that is for the office: the second reader caught **none** of them
 - Half of the forms were read within **49 seconds**, the slowest took 187, on the free plan while Google's service was busy. On the paid plan, reading and explaining a typical form would cost about **3.3 cents**
@@ -64,7 +66,7 @@ For the person: they understand what they are agreeing to before they sign, and 
 
 ## What we built during the hackathon
 
-Everything in the repository, from an empty folder: the four AI components and their checks, the line finder, the interface in 15 languages, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
+Everything in the repository, from an empty folder: the five AI components and their checks, the line finder, the interface in 15 languages, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
 
 ## What was hard
 
@@ -72,10 +74,11 @@ Everything in the repository, from an empty folder: the four AI components and t
 - **Real models are not like a script.** With a script playing the AI, everything worked. In its first real interviews the agent opened with a question that was already answered, skipped one it had never asked, and tried to write down an employer nobody had mentioned. We stopped asking the model to behave and moved these rules into code. The README lists what went wrong and what we did about it.
 - **Ink has to land on the line.** In our first run on a phone, a stand-by model had read the page, and answers were printed over the labels. A better prompt does not fix that. Looking for the printed line in the picture does.
 - **A checker that agrees with everything looks the same as a perfect one.** That is why we plant decoys and mistakes, and why the second reader never sees the first one's answers.
+- **Two readers can still be wrong together.** Where somebody had corrected a digit by writing over it, both readers read three of six wrong, without any doubt. We asked them to report such places, and they did not notice them. So the app shows everything it took from the paper, and asks you to compare.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
 
 ## What is next
 
 - Native speakers who check all 15 languages
 - Tests with real photos, real handwriting and people who really struggle with forms
-- A scan for risky clauses, explanations read aloud, and a list of documents to bring
+- Voices for reading aloud in languages that a device has no voice for
