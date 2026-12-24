@@ -5,7 +5,8 @@ import type { Box, FormField } from "@/lib/form/schema";
  * A model knows roughly where an answer goes. That is not good enough for ink: the stand-by
  * readers are often a whole line off, and then a cross lands next to its box. So the model
  * says what to look for and where to start looking, and this file finds the printed line or
- * tick box in the picture. Plain image processing, no model, runs on the person's device.
+ * tick box in the picture. First it works out how far off the model is in each part of the page,
+ * from everything it knows there. Plain image processing, no model, runs on the person's device.
  */
 
 /** A page as brightness, 0 is black and 255 is white, row by row. */
@@ -34,11 +35,14 @@ export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, ch
 
 /** Moves every field to the line or tick box it belongs to. What cannot be found stays where the model put it. */
 export function snapToPaper(fields: readonly FormField[], { ink, boxes, rules }: Paper): FormField[] {
-  const ticks = snapTicks(fields, boxes, ink);
-  const spaces = snapSpaces(fields, rules, ink);
+  const drift = driftOf(fields, { ink, boxes, rules });
+  const ticks = snapTicks(fields, boxes, ink, drift);
+  const spaces = snapSpaces(fields, rules, ink, drift);
   return fields.map((field) => {
     const options = field.options.map((option, i) => ({ ...option, box: ticks.get(`${field.id}/${i}`) ?? option.box }));
-    return { ...field, box: ticks.get(field.id) ?? frameAround(field, options), ...spaces.get(field.id), options };
+    const written = field.existingValue !== null && field.box && !options.length && field.type !== "checkbox";
+    const box = written ? moved(field.box!, drift(((field.box!.y1 + field.box!.y2) / 2) * ink.height) / ink.height) : frameAround(field, options);
+    return { ...field, box: ticks.get(field.id) ?? box, ...spaces.get(field.id), options };
   });
 }
 
@@ -240,36 +244,41 @@ function standsAlone(ink: Ink, { left, right, top, bottom }: Rect): boolean {
 }
 
 type Wanted = { key: string; box: Box };
+type Fit = { group: readonly Wanted[]; matches: Map<string, number>; dx: number; dy: number; distance: number };
 
-/**
- * The choices of one question are moved together: their distance to each other is usually right
- * even when their place on the page is not. Questions that fit best choose first.
- */
-function snapTicks(fields: readonly FormField[], boxes: readonly Rect[], { width, height }: Ink): Map<string, Box> {
-  const middle = (r: Rect) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
-  const centres = boxes.map(middle);
-  const groups = fields.flatMap((field): Wanted[][] => {
+/** The choices of each question that have a place on the page. */
+const tickGroups = (fields: readonly FormField[]): Wanted[][] =>
+  fields.flatMap((field): Wanted[][] => {
     if (field.type === "checkbox") return field.box ? [[{ key: field.id, box: field.box }]] : [];
     const options = field.options.flatMap((o, i) => (o.box ? [{ key: `${field.id}/${i}`, box: o.box }] : []));
     return options.length ? [options] : [];
   });
 
-  type Fit = { group: Wanted[]; matches: Map<string, number>; distance: number };
-  const fits = groups.flatMap((group): Fit[] => {
-    const wanted = group.map(({ box }) => ({ x: ((box.x1 + box.x2) / 2) * width, y: ((box.y1 + box.y2) / 2) * height }));
-    return wanted.flatMap((from) =>
-      centres.flatMap((to): Fit[] => {
-        const [dx, dy] = [to.x - from.x, to.y - from.y];
-        if (Math.abs(dx) > width * 0.03 || Math.abs(dy) > height * 0.035) return [];
-        const matches = new Map<string, number>();
-        wanted.forEach((point, i) => {
-          const near = centres.findIndex((c) => Math.abs(c.x - point.x - dx) < width * 0.007 && Math.abs(c.y - point.y - dy) < height * 0.006);
-          if (near >= 0) matches.set(group[i]!.key, near);
-        });
-        return [{ group, matches, distance: Math.hypot(dx * 1.5, dy) }];
-      }),
-    );
-  });
+/** Every way to lay the choices of one question over the printed boxes, at most `reach` above or below where they should be. */
+function tickFits(group: readonly Wanted[], boxes: readonly Rect[], { width, height }: Ink, reach: number, drift: number): Fit[] {
+  const centres = boxes.map((r) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }));
+  const wanted = group.map(({ box }) => ({ x: ((box.x1 + box.x2) / 2) * width, y: ((box.y1 + box.y2) / 2) * height + drift }));
+  return wanted.flatMap((from) =>
+    centres.flatMap((to): Fit[] => {
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      if (Math.abs(dx) > width * 0.03 || Math.abs(dy) > reach) return [];
+      const matches = new Map<string, number>();
+      wanted.forEach((point, i) => {
+        const near = centres.findIndex((c) => Math.abs(c.x - point.x - dx) < width * 0.007 && Math.abs(c.y - point.y - dy) < height * 0.006);
+        if (near >= 0) matches.set(group[i]!.key, near);
+      });
+      return [{ group, matches, dx, dy, distance: Math.hypot(dx * 1.5, dy) }];
+    }),
+  );
+}
+
+/**
+ * The choices of one question are moved together: their distance to each other is usually right
+ * even when their place on the page is not. Questions that fit best choose first.
+ */
+function snapTicks(fields: readonly FormField[], boxes: readonly Rect[], ink: Ink, drift: Drift): Map<string, Box> {
+  const { width, height } = ink;
+  const fits = tickGroups(fields).flatMap((group) => tickFits(group, boxes, ink, height * 0.035, drift(middleOf(group) * height)));
   fits.sort((a, b) => b.matches.size / b.group.length - a.matches.size / a.group.length || a.distance - b.distance);
 
   const placed = new Map<string, Box>();
@@ -408,23 +417,28 @@ function emptyAbove(ink: Ink, rule: Rule, from: number, to: number): number {
   return least;
 }
 
-type Candidate = { field: FormField; rule: Rule; from: number; to: number; empty: number; cost: number };
+type Candidate = { field: FormField; rule: Rule; from: number; to: number; empty: number; cost: number; off: number; ends: number; fits: boolean };
 type Space = Pick<FormField, "box" | "tilt">;
 
-function snapSpaces(fields: readonly FormField[], rules: readonly Rule[], ink: Ink): Map<string, Space> {
-  // Nothing gets printed where something is already written.
-  const blank = fields.filter((f) => f.box && f.type !== "checkbox" && f.options.length === 0 && f.existingValue === null);
-  const wanted = blank.map((field) => linesFor(field, field.box!, rules, ink)).filter((candidates) => candidates.length > 0);
+/** Nothing gets printed where something is already written. */
+const blankSpaces = (fields: readonly FormField[]) => fields.filter((f) => f.box && f.type !== "checkbox" && f.options.length === 0 && f.existingValue === null);
+
+function snapSpaces(fields: readonly FormField[], rules: readonly Rule[], ink: Ink, drift: Drift): Map<string, Space> {
+  const blank = blankSpaces(fields);
+  const driftAt = ({ y1, y2 }: Box) => drift(((y1 + y2) / 2) * ink.height);
+  const wanted = blank.map((field) => linesFor(field, field.box!, rules, ink, driftAt(field.box!))).filter((candidates) => candidates.length > 0);
   const found = new Map(assign(wanted, ink.height * 0.045).map(({ field, rule, empty }) => [field.id, spaceAbove(field, rule, empty, ink)]));
   const spaces = [...found.values()];
-  for (const field of blank) if (!found.has(field.id)) found.set(field.id, tiltedLike(spaces, field.box!));
+  for (const field of blank) if (!found.has(field.id)) found.set(field.id, tiltedLike(spaces, field.box!, driftAt(field.box!) / ink.height));
   return found;
 }
 
-/** The printed lines that could belong to a field, the likeliest first. */
-function linesFor(field: FormField, box: Box, rules: readonly Rule[], ink: Ink): Candidate[] {
+const moved = (box: Box, down: number): Box => (down ? { ...box, y1: Math.max(0, box.y1 + down), y2: Math.min(1, box.y2 + down) } : box);
+
+/** The printed lines that could belong to a field, the likeliest first. `reach` is how far away they may be, in both directions. */
+function linesFor(field: FormField, box: Box, rules: readonly Rule[], ink: Ink, drift: number, reach?: number): Candidate[] {
   const { width, height } = ink;
-  const [left, right, bottom] = [box.x1 * width, box.x2 * width, box.y2 * height];
+  const [left, right, bottom] = [box.x1 * width, box.x2 * width, box.y2 * height + drift];
   const wide = right - left;
   const candidates: Candidate[] = [];
   // Letter boxes only go to letter boxes. If none are found, the field stays where it is.
@@ -432,13 +446,14 @@ function linesFor(field: FormField, box: Box, rules: readonly Rule[], ink: Ink):
     const [from, to] = [Math.max(left, rule.left), Math.min(right, rule.right)];
     if (to - from < Math.min(wide, rule.right - rule.left) * 0.6 || to - from < wide * 0.4) continue;
     const off = rule.yAt((from + to) / 2) - bottom;
-    if (off < -height * 0.03 || off > height * 0.037) continue;
+    if (off < -(reach ?? height * 0.03) || off > (reach ?? height * 0.037)) continue;
     const empty = rule.isGrid ? 0 : emptyAbove(ink, rule, from, to);
     if (!rule.isGrid && empty < height * 0.0075) continue; // A line under a heading, not a line to write on.
     // A line that begins and ends where the field does is very likely the right one.
     const ends = Math.min(Math.abs(rule.left - left), width * 0.05) + Math.min(Math.abs(rule.right - right), width * 0.05);
-    const cost = ends < width * 0.025 ? Math.abs(off) * 0.4 : Math.abs(off) + ends * 0.15;
-    candidates.push({ field, rule, from, to, empty, cost });
+    const fits = ends < width * 0.025;
+    const cost = fits ? Math.abs(off) * 0.4 : Math.abs(off) + ends * 0.15;
+    candidates.push({ field, rule, from, to, empty, cost, off, ends, fits });
   }
   return candidates.sort((a, b) => a.cost - b.cost);
 }
@@ -563,16 +578,18 @@ function cheapest(cost: readonly (readonly number[])[]): number[] {
 
 /**
  * No line was found, for example under a bright reflection. The lines around it still show how
- * the page is tilted there. The model drew its upright box around the whole tilted space, so the
- * middle of the line is higher than the bottom of the box.
+ * the page is tilted there, and how far off the model is. If it is not off, it drew its upright box
+ * around the whole tilted space, so the middle of the line is higher than the bottom of the box.
+ * A drift was measured at the middle of the lines, so it has that in it already.
  */
-function tiltedLike(spaces: readonly Space[], box: Box): Space {
+function tiltedLike(spaces: readonly Space[], box: Box, drift: number): Space {
   const near = spaces
     .map((s) => ({ tilt: s.tilt ?? 0, away: Math.abs(s.box!.y2 - box.y2) }))
     .sort((a, b) => a.away - b.away)
     .slice(0, 5)
     .sort((a, b) => a.tilt - b.tilt);
   const tilt = near[near.length >> 1]?.tilt ?? 0;
+  if (drift) return { box: moved(box, drift), ...(tilt ? { tilt } : {}) };
   const drop = Math.abs(tilt) * (box.x2 - box.x1);
   return tilt && box.y2 - box.y1 > drop ? { box: { ...box, y2: box.y2 - drop / 2 }, tilt } : { box };
 }
@@ -592,3 +609,83 @@ function spaceAbove(field: FormField, rule: Rule, empty: number, { width, height
   // A tenth of a degree is nothing that anybody could see.
   return Math.abs(rule.slope) < 0.002 ? { box } : { box, tilt: (rule.slope * width) / height };
 }
+
+// ---------------------------------------------------------------------------
+// Drift
+// ---------------------------------------------------------------------------
+
+/** How many pixels a place has to move down (or up, if negative) at a height of the page. */
+type Drift = (y: number) => number;
+/** A printed line or box that could belong to a question: how far away it is, and what speaks against it. */
+type Clue = { off: number; sure: boolean; doubt: number };
+
+/**
+ * A model is not off at random. Where one place is half a line too low, its neighbours are too, and
+ * then the nearest line is the wrong one for all of them. So before anything looks for its line, all
+ * questions together say how far off the model is at each height. The drift may only change gradually
+ * from row to row. Of all courses down the page, this takes the one that fits the print best.
+ */
+function driftOf(fields: readonly FormField[], { ink, boxes, rules }: Paper): Drift {
+  const { width, height } = ink;
+  const questions = [
+    ...tickGroups(fields).map((group) => ({ y: middleOf(group) * height, clues: tickClues(group, boxes, ink) })),
+    ...blankSpaces(fields).map((field) => ({ y: ((field.box!.y1 + field.box!.y2) / 2) * height, clues: lineClues(field, rules, ink) })),
+  ]
+    .filter((q) => q.clues.length > 0)
+    .sort((a, b) => a.y - b.y);
+  if (questions.length < 3) return () => 0;
+
+  const step = Math.max(1, Math.round(width / 340));
+  const most = Math.round((height * REACH) / step);
+  const shifts = Array.from({ length: most * 2 + 1 }, (_, i) => (i - most) * step);
+  const nothing = height * 0.02; // So that a question whose own line was not found cannot outvote the others.
+  const costOf = ({ clues }: (typeof questions)[number], shift: number) =>
+    Math.min(nothing, ...clues.map((c) => Math.abs(c.off - shift) * (c.sure ? 0.4 : 1) + c.doubt)) + Math.abs(shift) * 0.04;
+
+  let total = shifts.map((shift) => costOf(questions[0]!, shift));
+  const cameFrom: number[][] = [];
+  for (const [i, question] of questions.slice(1).entries()) {
+    // From row to row it may change. Within a row there is no reason to.
+    const stiff = step * (0.4 + 2 * Math.exp(-(question.y - questions[i]!.y) / (height * 0.014)));
+    const back: number[] = [];
+    total = shifts.map((shift, to) => {
+      let least = Infinity;
+      for (let j = 0; j < shifts.length; j++) {
+        const cost = total[j]! + Math.abs(to - j) * stiff;
+        if (cost < least) [least, back[to]] = [cost, j];
+      }
+      return least + costOf(question, shift);
+    });
+    cameFrom.push(back);
+  }
+  let at = total.indexOf(Math.min(...total));
+  const course = [shifts[at]!];
+  for (const back of cameFrom.reverse()) course.unshift(shifts[(at = back[at]!)]!);
+
+  // Some course always fits a little better than none. A real drift leaves next to nothing over.
+  const leftOver = (shiftOf: (i: number) => number) =>
+    questions.reduce((sum, { clues }, i) => sum + Math.min(nothing, ...clues.map((c) => Math.abs(c.off - shiftOf(i)) + c.doubt)), 0);
+  if (leftOver((i) => course[i]!) > leftOver(() => 0) * 0.6) return () => 0;
+
+  return (y) => {
+    const after = questions.findIndex((q) => q.y >= y);
+    if (after < 0) return course.at(-1)!;
+    if (after === 0) return course[0]!;
+    const [a, b] = [questions[after - 1]!.y, questions[after]!.y];
+    return course[after - 1]! + (course[after]! - course[after - 1]!) * (b === a ? 0.5 : (y - a) / (b - a));
+  };
+}
+
+/** The farthest drift that is looked for, as a part of the height. That is about 14 mm on paper. */
+const REACH = 0.05;
+
+const middleOf = (group: readonly Wanted[]) => group.reduce((sum, { box }) => sum + (box.y1 + box.y2) / 2, 0) / group.length;
+
+const tickClues = (group: readonly Wanted[], boxes: readonly Rect[], ink: Ink): Clue[] =>
+  tickFits(group, boxes, ink, ink.height * REACH, 0).flatMap(({ matches, dx, dy }) => {
+    const share = matches.size / group.length;
+    return share < 0.5 ? [] : [{ off: dy, sure: group.length > 1 && share === 1, doubt: Math.abs(dx) * 0.5 + (1 - share) * ink.height * 0.025 }];
+  });
+
+const lineClues = (field: FormField, rules: readonly Rule[], ink: Ink): Clue[] =>
+  linesFor(field, field.box!, rules, ink, 0, ink.height * REACH).map(({ off, ends, fits }) => ({ off, sure: fits, doubt: fits ? 0 : ends * 0.15 }));

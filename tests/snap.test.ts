@@ -37,6 +37,7 @@ const pixels = (f: FormField | undefined) => {
   const { x1, y1, x2, y2 } = f!.box!;
   return { left: Math.round(x1 * W), top: Math.round(y1 * H), right: Math.round(x2 * W), bottom: Math.round(y2 * H) };
 };
+const text = (id: string, x1: number, y1: number, x2: number, y2: number, more: Partial<FormField> = {}) => field({ id, box: at(x1, y1, x2, y2), ...more });
 
 describe("tick boxes", () => {
   const choice = (boxes: [number, number][], id = "sex") =>
@@ -95,8 +96,6 @@ describe("tick boxes", () => {
 });
 
 describe("lines to write on", () => {
-  const text = (id: string, x1: number, y1: number, x2: number, y2: number, more: Partial<FormField> = {}) => field({ id, box: at(x1, y1, x2, y2), ...more });
-
   it("puts an answer between its label and its line", () => {
     const page = new Drawing().words(200, 330, 300).line(200, 900, 372);
     const { left, right, top, bottom } = pixels(snapToPaper([text("name", 196, 290, 890, 330)], page)[0]);
@@ -185,6 +184,53 @@ describe("lines to write on", () => {
     expect(snapToPaper([empty], new Drawing())[0]).toEqual(empty);
     const written = text("b", 200, 300, 900, 340, { existingValue: "Rosa" });
     expect(snapToPaper([written], new Drawing().line(200, 900, 372))[0]).toEqual(written);
+  });
+});
+
+describe("a model whose places drift", () => {
+  /** Rows 80 pixels apart, like the clinic form: two spaces, or one and a pair of tick boxes. Between them the line under a heading. */
+  const rows = [372, 452, 532, 612, 772, 852, 932, 1012];
+  const draw = () => {
+    const page = new Drawing().words(200, 380, 664, 24).line(200, 1500, 692);
+    rows.forEach((y, i) => {
+      page.words(200, 330, y - 62).line(200, 800 - (i % 3) * 60, y);
+      if (i % 2) page.words(860, 960, y - 62).line(860, 1500, y);
+      else page.square(860, y - 24).words(894, 960, y - 22).square(1100, y - 24).words(1134, 1200, y - 22);
+    });
+    return page;
+  };
+  const read = (offAt: (y: number) => number) =>
+    rows.flatMap((y, i) => {
+      const down = Math.round(offAt(y));
+      const left = text(`left${y}`, 203, y - 36 + down, 794 - (i % 3) * 60, y + down);
+      if (i % 2) return [left, text(`right${y}`, 856, y - 36 + down, 1492, y + down)];
+      const options = [860, 1100].map((x, n) => ({ label: `o${n}`, box: at(x, y - 24 + down, x + 24, y + down) }));
+      return [left, field({ id: `tick${y}`, type: "choice_one", options })];
+    });
+  const missed = (fields: readonly FormField[]) =>
+    fields.filter((f) => {
+      const y = Number(f.id.replace(/\D+/, ""));
+      return Math.abs((f.options[0]?.box ?? f.box)!.y2 * H - y) > 4;
+    });
+
+  it("finds every line when the whole page is most of a row too low, or too high", () => {
+    for (const off of [74, -86]) expect(missed(snapToPaper(read(() => off), draw())).map((f) => f.id), String(off)).toEqual([]);
+  });
+
+  it("follows a drift that grows and shrinks down the page", () => {
+    const wave = (y: number) => 78 * Math.sin(((y - 300) / 760) * Math.PI);
+    expect(missed(snapToPaper(read(wave), draw())).map((f) => f.id)).toEqual([]);
+  });
+
+  it("does not take one place that is off for a drift", () => {
+    const fields = read(() => 0).map((f) => (f.id === "right612" ? { ...f, box: at(856, 612 - 36 + 34, 1492, 612 + 34) } : f));
+    expect(missed(snapToPaper(fields, draw())).map((f) => f.id)).toEqual([]);
+  });
+
+  it("moves the frame of what is already written along with everything around it", () => {
+    const fields = read(() => 50).map((f) => (f.id === "right772" || f.id === "left772" ? { ...f, existingValue: "Rosa" } : f));
+    const written = snapToPaper(fields, draw()).find((f) => f.id === "left772")!;
+    expect(Math.abs(pixels(written).bottom - 772)).toBeLessThanOrEqual(8);
   });
 });
 
