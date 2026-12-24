@@ -222,6 +222,21 @@ describe("filled PDF", () => {
     expect((await read(bytes, 2)).map((t) => t.text).join(" ")).toContain("Ana Ruiz");
   });
 
+  it("does not print on top of handwriting when the person gives another answer", async () => {
+    const doubted = { verdict: "disagree", differences: ["existing_value"], seenLabel: null, seenValue: "Miller", seenOptions: [], reason: "" } as const;
+    const fields = [
+      field({ id: "other", existingValue: "XK 447 9920" }),
+      field({ id: "same", existingValue: "xk-4471 9920" }),
+      // Only the second reader saw something here. It may be right.
+      field({ id: "maybe", check: { ...doubted, differences: [...doubted.differences], seenOptions: [] } }),
+      field({ id: "free" }),
+    ];
+    const { bytes, notPlaced } = await build(fields, { other: answered("XK 4471 9920"), same: answered("XK 4471 9920"), maybe: answered("Haddad"), free: answered("Ana") });
+    expect((await read(bytes)).map((t) => t.text)).toEqual(["Ana"]);
+    expect(Object.fromEntries(notPlaced)).toEqual({ other: "taken", maybe: "taken" });
+    expect((await read(bytes, 2)).filter((t) => t.text.includes("[writeByHand]"))).toHaveLength(2);
+  });
+
   it("sends answers it cannot place to the answer sheet", async () => {
     const fields = [
       field({ id: "a", label: "Reason", box: null }),

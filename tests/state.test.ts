@@ -124,7 +124,7 @@ describe("setField", () => {
       const talk = { personMessages: [value], language, asked: ["relation"], used: [] };
       return setField(f, {}, talk, { field_id: "relation", action: "answer", value, user_quote: value });
     };
-    for (const words of ["mi hermana", "penicilina", "losartán de 50 mg, una vez al día"]) {
+    for (const words of ["mi hermana", "penicilina", "una pastilla azul"]) {
       expect(say(words), words).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
     }
     // Here the agent wrote it with a capital letter, but the person did not.
@@ -140,11 +140,11 @@ describe("setField", () => {
 
   it("notices missing translation even if the agent tidied the words up", () => {
     const paper = form([field({ id: "medicines", type: "long_text" })]);
-    const user_quote = "losartán de 50 mg, una vez al día";
+    const user_quote = "pastillas de 50 mg para la presión";
     const talk = { personMessages: [`tomo ${user_quote}`], language: "es", asked: ["medicines"], used: [] };
     const record = (value: string) => setField(paper, {}, talk, { field_id: "medicines", action: "answer", value, user_quote });
-    expect(record("Losartán 50 mg una vez al día")).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
-    expect(record("Losartan 50 mg, once a day")).toMatchObject({ ok: true, lookAgain: false });
+    expect(record("Pastillas 50 mg para la presión")).toMatchObject({ ok: true, lookAgain: true, note: expect.stringContaining("own words") });
+    expect(record("Blood pressure pills, 50 mg")).toMatchObject({ ok: true, lookAgain: false });
   });
 
   it("doubts a whole sentence once, and then believes the agent", () => {
@@ -198,6 +198,24 @@ describe("setField", () => {
     for (const label of ["Full name in native alphabet", "Name (in Arabic)", "Name in Chinese characters", "Nombre en su alfabeto", "Nom en caractères d'origine"]) {
       expect(record(label, label.startsWith("N") && !label.startsWith("Name") ? "fr" : "en"), label).toMatchObject({ ok: true });
     }
+  });
+
+  it("refuses an answer that is still in the person's language, but leaves names alone", () => {
+    const paper = form([field({ id: "text", label: "List any medicines you take now" })], { language: "en" });
+    const record = (value: string, said: string, language = "es", before: Answers = {}, on = paper) =>
+      setField(on, before, { personMessages: [said], language, asked: ["text"], used: [] }, { field_id: "text", action: "answer", value, user_quote: said });
+    // From a real run: the agent had insisted on it, and it was printed on an English form.
+    const spanish = "losartán de 50 mg, una vez al día";
+    const stubborn: Answers = { text: { status: "answered", value: spanish, quote: spanish, via: "chat", respelled: false } };
+    for (const before of [{}, stubborn]) {
+      expect(record(spanish, spanish, "es", before)).toMatchObject({ ok: false, code: "wrong_language", problem: expect.stringContaining("una, vez, día") });
+    }
+    expect(record("losartan 50 mg, once a day", spanish)).toMatchObject({ ok: true, lookAgain: false });
+    expect(record("ibuprofène, deux fois par jour", "ibuprofène, deux fois par jour", "fr")).toMatchObject({ ok: false, code: "wrong_language" });
+    for (const name of ["María de la Cruz", "Una Noche", "Casa para Todos"]) expect(record(name, name), name).toMatchObject({ ok: true });
+    const spanishForm = { ...paper, language: "es" };
+    expect(record(spanish, spanish, "es", {}, spanishForm)).toMatchObject({ ok: true });
+    expect(record("losartan 50 mg, once a day", "losartan 50 mg, once a day", "en", {}, spanishForm)).toMatchObject({ ok: false, code: "wrong_language" });
   });
 
   it("flags a name moved into another alphabet", () => {

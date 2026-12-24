@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, wasRespelled } from "./evidence";
+import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, telltaleWords, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -22,6 +22,10 @@ export function handsOff(field: FormField): HandsOff | null {
   if (SECRET_LABEL.test(field.label)) return "secret";
   return null;
 }
+
+/** Something is, or may be, written in this space already. Ink on top of it would make both unreadable. */
+export const isTaken = ({ existingValue, check }: FormField): boolean =>
+  existingValue !== null || (check?.verdict === "disagree" && check.differences.includes("existing_value") && check.seenValue !== null);
 
 /** Fields the interview may fill, in reading order. */
 export function askable(form: FormDoc): FormField[] {
@@ -76,7 +80,7 @@ export type SetFieldResult =
   | { ok: true; answers: Answers; answer: Answer; note: string | null; /** The agent has to record this field once more. */ lookAgain: boolean }
   | {
       ok: false;
-      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value" | "wrong_alphabet";
+      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value" | "wrong_alphabet" | "wrong_language";
       problem: string;
     };
 
@@ -196,6 +200,14 @@ export function setField(
         "This form is filled in with Latin letters, and the office may not be able to read others. Write a name or an address the way it would stand on an ID, and translate everything else. If you cannot do that, ask the person how they write it in Latin letters.",
     };
   }
+  const leftOver = isWords && field.type !== "address" && !sameLanguage(language, form.language) ? telltaleWords(result.value, language) : [];
+  if (leftOver.length > 1) {
+    return {
+      ok: false,
+      code: "wrong_language",
+      problem: `The form is in another language, and these words were not translated: ${leftOver.join(", ")}. Keep names, medicines and numbers as they are, and write everything around them in the language of the form.`,
+    };
+  }
 
   // "Four of us" is a number without digits, so the agent may write 4. "2 adults and 2 children" is a sum.
   const isAmount = ["money", "number"].includes(field.type) && digitsOf(input.user_quote) !== "";
@@ -247,7 +259,7 @@ function doubtAbout(field: FormField, value: string, formLanguage: string, langu
   });
   if (!said || !hasOrdinaryWord(value, said)) return null;
   if (!sameLanguage(language, formLanguage)) {
-    return "These are the person's own words, and the form is in another language. Call setField again with the value in the language of the form. If it is a name, send it again unchanged.";
+    return "These are the person's own words, and the form is in another language. Call setField again with the value in the language of the form. Names of people, places and medicines stay as they are, the words around them do not. If it is nothing but a name, send it again unchanged.";
   }
   if (words.split(" ").length >= SENTENCE && normalizeForMatch(said) === words) {
     return "This is everything the person said. Call setField again with only the part that answers the question. If every word belongs on the form, send it again unchanged.";

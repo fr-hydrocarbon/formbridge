@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayValue } from "@/lib/form/mask";
 import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
-import { handsOff } from "@/lib/form/state";
+import { handsOff, isTaken } from "@/lib/form/state";
 import { chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, MAX_SIZE, MIN_SIZE, paperFor, type Measure } from "@/lib/pdf/layout";
@@ -147,7 +147,7 @@ function Ink({
   sinks: number;
 }) {
   const answer = answers[field.id];
-  if (!answer || answer.status !== "answered" || answer.via === "on_form" || handsOff(field)) return null;
+  if (!answer || answer.status !== "answered" || answer.via === "on_form" || handsOff(field) || isTaken(field)) return null;
 
   if (field.type === "checkbox") return answer.value === "yes" && field.box ? <Cross box={field.box} /> : null;
   const chosen = chosenOptions(field, answer.value);

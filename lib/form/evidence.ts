@@ -114,6 +114,29 @@ const WANTS_ORIGINAL =
 export const needsLatinLetters = (value: string, label: string, formLanguage: string): boolean =>
   LATIN_FORM.test(formLanguage) && OTHER_THAN_LATIN.test(value) && !WANTS_ORIGINAL.test(label);
 
+/**
+ * Small words that give a language away. Words that also mean something in another language, or are
+ * part of many names, are left out on purpose: María de la Cruz stays who she is, and "soy" is an allergy.
+ */
+const TELLTALE: Record<string, string> = {
+  en: "once twice every day days night morning week weeks month months year years since when because have take never always",
+  es: "una vez veces día días cada noche mañana semana semanas meses año años para desde hace cuando porque tengo tiene tomo nunca siempre",
+  fr: "une fois jour jours chaque soir matin nuit semaine semaines mois ans avec depuis quand parce prends suis jamais toujours",
+  pt: "uma vez vezes dia dias cada noite manhã semana semanas mês meses ano anos para desde quando porque tenho tomo nunca sempre",
+  ht: "yon fwa jou chak maten aswè semèn mwa pou depi paske mwen genyen",
+  vi: "một lần mỗi ngày buổi sáng tối tuần tháng với không từ khi vì tôi uống",
+  tl: "isang beses bawat araw umaga gabi linggo buwan taon mula kapag dahil ako mga",
+};
+
+/**
+ * Words of the person's language that are still in an answer. One can be chance, two are a sentence.
+ * With a capital letter it can be a name, such as the bar "Una Noche".
+ */
+export function telltaleWords(value: string, language: string): string[] {
+  const known = new Set((TELLTALE[language.toLowerCase().split("-")[0]!] ?? "").split(" "));
+  return [...new Set(value.normalize("NFC").split(/[^\p{L}\p{M}]+/u))].filter((word) => word && known.has(word));
+}
+
 /** True when a name written in one alphabet was put on the form in Latin letters. */
 export function wasRespelled(value: string, quote: string): boolean {
   return /\p{Script=Latin}/u.test(value) && !OTHER_THAN_LATIN.test(value) && OTHER_THAN_LATIN.test(quote);
