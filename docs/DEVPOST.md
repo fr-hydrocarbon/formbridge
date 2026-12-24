@@ -17,7 +17,7 @@ A clinic, a school or a benefits office hands you a paper form. If you read slow
 
 FormBridge is for them, and for the relatives, librarians and volunteers who help them.
 
-**TODO: one or two sentences in your own words about why you chose this problem.**
+Help with this usually comes in halves. A translation app can tell you what a form says, but it does not fill it in. A tool that fills it in quickly can make you agree to something that you never understood. FormBridge does both at once: you learn what you are signing, and nothing gets on the form that you did not say.
 
 ## What it does
 
@@ -33,7 +33,7 @@ Five AI components, each with its own job, and code that does not take their wor
 - **Explainer, Gemini 3.1 Flash-Lite.** One or two sentences for every question, in English and one of 14 other languages, in parallel calls, with a reading-grade check.
 - **Risk scan, Gemini 3.5 Flash-Lite.** Reads what stands between the questions: what the person agrees to, pays, allows or gives up, requests for secrets or money, papers to bring and deadlines. Every flag quotes the page and gives a reason in plain words. The model only names what it sees. Code decides when that adds up to a scam warning, and the scan can never switch off a protection. If it fails, every screen and the printed sheet say that the fine print was not checked.
 
-And one part without AI: a **line finder**. Models only know roughly where a place is on the page. So image processing in the browser finds the printed line or tick box near that place and writes along it, even on a tilted photo. We tested it on 17 pages of IRS forms that it had never seen, with every place moved by up to 4 mm. Crosses inside their box went from 452 to 851 of 918, and answers on their line from 1,022 to 1,683 of 1,968.
+And one part without AI: a **line finder**. Models only know roughly where a place is on the page. So image processing in the browser finds the printed line or tick box near that place and writes along it, even on a tilted photo. It also knows that a model is not off at random: where one place is too low, its neighbours are too. So it first works out that drift from everything printed around it. We tested it on 17 pages of IRS forms that it was not built with, with places drifting by up to 8 mm. Crosses inside their box went from 193 to 819 of 918, and answers on their line from 441 to 1,409 of 1,968.
 
 Signatures, consent boxes, passwords, one-time codes and gift card numbers are blocked in code, whatever a form or a model says. Text on a form is always treated as data. One of our test forms is a scam that tries to give the AI orders, and the app shows that text to the person.
 
@@ -60,13 +60,13 @@ The first full run refused one of the ten forms, a photo that lies on its side. 
 
 ## Impact
 
-For the person: they understand what they are agreeing to before they sign, and the form is right the first time. For helpers: one volunteer can support people in languages they do not speak, because every explanation is also in English.
+For the person: they can read in their own language what they are agreeing to before they sign, and they hand in a form that the office can read. For helpers: one volunteer can support people in languages they do not speak, because every explanation is also in English.
 
-**TODO: if anyone outside the team has tried it, say who (role, not name) and what happened. If not, leave this out.**
+What we cannot claim yet: nobody who struggles with forms in daily life has tried it. That is the next step.
 
 ## What we built during the hackathon
 
-Everything in the repository, from an empty folder: the five AI components and their checks, the line finder, the interface in 15 languages, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. We used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
+Everything in the repository, from an empty folder: the five AI components and their checks, the line finder, the interface in 15 languages, the PDF writer, 10 sample forms with ground truth, an evaluation script, a unit test suite and browser tests that go through the whole app. The commit history shows it step by step. The idea came from an AI assistant, and we used Claude Code as a coding tool. Frameworks, libraries and fonts are listed in the README.
 
 ## What was hard
 
@@ -74,6 +74,7 @@ Everything in the repository, from an empty folder: the five AI components and t
 - **Real models are not like a script.** With a script playing the AI, everything worked. In its first real interviews the agent opened with a question that was already answered, skipped one it had never asked, and tried to write down an employer nobody had mentioned. We stopped asking the model to behave and moved these rules into code. The README lists what went wrong and what we did about it.
 - **Ink has to land on the line.** In our first run on a phone, a stand-by model had read the page, and answers were printed over the labels. A better prompt does not fix that. Looking for the printed line in the picture does.
 - **A checker that agrees with everything looks the same as a perfect one.** That is why we plant decoys and mistakes, and why the second reader never sees the first one's answers.
+- **Tests pass, and then you watch the film.** Every test was green when we filmed the demo with the real AI. The film still showed four mistakes: an answer printed over handwriting, another one over the next heading, a sentence left in Spanish on an English form, and a harmless footer reported as an order to the AI. Each of them now has its own rule in the code, and we filmed again.
 - **Two readers can still be wrong together.** Where somebody had corrected a digit by writing over it, both readers read three of six wrong, without any doubt. We asked them to report such places, and they did not notice them. So the app shows everything it took from the paper, and asks you to compare.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
 

@@ -122,18 +122,22 @@ The test set is [10 forms with 251 labelled fields](samples/README.md). Three ar
 
 ### Where the ink lands
 
-`npm run check:places` tests the line finder by itself, without AI. A fillable PDF stores the place of every field, so it brings the right answer along. The script takes five IRS forms with 17 pages, moves every place by a random amount, the way a model gets it wrong, and lets the finder look for the printed line or box. A cross counts if it is inside its box, an answer if both ends stand within 2 mm of the line. The finder was built with other forms. These five were opened for the first time when it was finished, on 23 December 2026:
+`npm run check:places` tests the line finder by itself, without AI. A fillable PDF stores the place of every field, so it brings the right answer along. The script takes five IRS forms with 17 pages, moves every place, the way a model gets it wrong, and lets the finder look for the printed line or box. A cross counts if it is inside its box, an answer if both ends stand within 2 mm of the line. Measured on 24 December 2026:
 
 | Places moved by | Crosses before | after | Answers before | after |
 | --- | --- | --- | --- | --- |
-| up to 2 mm (15 pixels) | 891 of 918 | **918 of 918** | 1,911 of 1,968 | **1,942 of 1,968** |
-| up to 4 mm (30 pixels) | 452 of 918 | **851 of 918** | 1,022 of 1,968 | **1,683 of 1,968** |
+| up to 2 mm, each by itself | 886 of 918 | **918 of 918** | 1,905 of 1,968 | **1,942 of 1,968** |
+| up to 4 mm, each by itself | 440 of 918 | **868 of 918** | 968 of 1,968 | **1,657 of 1,968** |
+| up to 4 mm, drifting together | 448 of 918 | **871 of 918** | 1,052 of 1,968 | **1,746 of 1,968** |
+| up to 8 mm, drifting together | 193 of 918 | **819 of 918** | 441 of 1,968 | **1,409 of 1,968** |
+
+The finder was built with our own forms, and never tuned on these five. They were opened for the first time when its first version was finished, on 23 December. The next day we taught it about drift: a model is not off at random, and where one place is almost a row too low, its neighbours are too. With places drifting by up to 8 mm, the first version had reached 567 crosses and 1,138 answers. With places moved one by one, nothing changed by more than 2.
 
 It can also do harm: of 656 places that were exactly right, it moved 6 to a wrong line.
 
 ## What the first real runs changed
 
-We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs on 23 December 2026, not from the final measurement above:
+We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs on 23 and 24 December 2026, not from the final measurement above:
 
 | What happened | What we did |
 | --- | --- |
@@ -147,6 +151,10 @@ We built the app against a script that plays the AI. Real models then made mista
 | It made up to ten calls for a single answer | The app decides which tools may be used at each step. Most turns are now two calls |
 | In a run on a phone, a stand-by model had read the page. Its places were up to 8 mm off, so answers were printed over the labels and crosses next to their boxes | The browser now finds the line or box itself. With that model's own readings of three pages, crosses inside their box went from 26 to 34 of 34, and answers on their line from 37 to 52 of 52 |
 | It left "una vez al día" in Spanish on an English form, because it had changed the sentence a little and the check looked for the exact words | The check now compares single words |
+| While we filmed the demo, it did so again. The app had made it look once more, and it sent the same words back | The app refuses an answer in which two such words are left. A name like "Una Noche" can stay |
+| In that take, a corrected member number was printed over the handwriting that it corrects | The app no longer prints where one of the readers has seen writing. The answer sheet says that this one has to be done by hand |
+| In the next take, a stand-by model had placed a few answers almost a whole row too low. "Spanish" was printed over the heading of the next section | The finder first works out how far off the model is in each part of the page, from all lines and boxes there together ([numbers above](#where-the-ink-lands)) |
+| In the first take, a stand-by model also reported the footer of our own sample form as an order to the AI | The app only says so when the text names a machine or tells it to ignore something. In an alphabet other than Latin it cannot check that, and believes the reader |
 
 ## Run it
 
