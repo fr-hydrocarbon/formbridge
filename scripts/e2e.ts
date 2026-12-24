@@ -766,6 +766,31 @@ const offlineRun: Run = {
   },
 };
 
+/** A language may not arrive. Nobody should end up on a page they cannot read. */
+const welcomeRun: Run = {
+  name: "welcome: a language that does not arrive",
+  async go(browser) {
+    const running = (page: Page) => page.waitForResponse("**/api/status");
+    let isRunning: Promise<unknown> | undefined;
+
+    const other = await Visit.start(browser, this.name, "vi", { phone: true, losesConnection: true, prepare: async (page) => void (isRunning = running(page)) });
+    await isRunning;
+    const tapped = other.page.getByRole("button", { name: LANGUAGES.vi.native, exact: true });
+    await other.page.route("**/_next/static/**", (route) => route.abort());
+    await tapped.click();
+    await other.page.locator(".error-note", { hasText: errorText("en", "offline").title }).waitFor();
+    other.check(await other.page.locator("main.welcome").isVisible(), "went on without the texts");
+    other.check(await tapped.evaluate((button) => button === document.activeElement), "the place on the page is lost");
+    await other.accessible("welcome, a language did not arrive");
+    await other.fits("1-welcome-no-language");
+    await other.shot("welcome-no-language");
+    await other.page.unroute("**/_next/static/**");
+    await tapped.click();
+    await other.page.locator(".add h1", { hasText: other.t("addTitle") }).waitFor();
+    await other.close();
+  },
+};
+
 /** Browsers name these two differently. */
 const LOCALES: Partial<Record<LanguageCode, string>> = { tl: "fil-PH", zh: "zh-CN" };
 
@@ -961,6 +986,7 @@ const inParallel: Run[] = [
   speechRun,
   backRun,
   keyboardRun,
+  welcomeRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),

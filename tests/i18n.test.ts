@@ -98,14 +98,14 @@ describe("the language of the first screen", () => {
 });
 
 describe("a language that cannot be downloaded", () => {
-  it("leaves the buttons in English", async () => {
+  it("is reported after three tries, and the buttons stay in English", async () => {
     vi.resetModules();
     vi.doMock("@/lib/i18n/text/ko", () => {
       throw new Error("offline");
     });
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fresh = await import("@/lib/i18n/strings");
-    await fresh.loadLanguage("ko");
+    expect(await fresh.loadLanguage("ko")).toBe(false);
     expect(fresh.translator("ko")("send")).toBe("Send");
     expect(fresh.interfaceLanguage("ko")).toBe("en");
     expect(warned).toHaveBeenCalledOnce();
@@ -113,7 +113,26 @@ describe("a language that cannot be downloaded", () => {
     vi.doUnmock("@/lib/i18n/text/ko");
   });
 
-  it("is not confused with one that is there", () => {
+  it("arrives after all when the connection is back a moment later", async () => {
+    vi.resetModules();
+    let tries = 0;
+    vi.doMock("@/lib/i18n/text/ko", async (original) => {
+      if (++tries === 1) throw new Error("offline");
+      return original();
+    });
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("@/lib/i18n/strings");
+    expect(await fresh.loadLanguage("ko")).toBe(true);
+    expect(tries).toBe(2);
+    expect(fresh.interfaceLanguage("ko")).toBe("ko");
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    vi.doUnmock("@/lib/i18n/text/ko");
+  });
+
+  it("is not confused with one that is there", async () => {
     expect(interfaceLanguage("ko")).toBe("ko");
+    expect(await loadLanguage("ko")).toBe(true);
+    expect(await loadLanguage("en")).toBe(true);
   });
 });

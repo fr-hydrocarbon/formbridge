@@ -1,7 +1,11 @@
 "use client";
 
+import { Fragment, useEffect, useRef } from "react";
+import { AppError } from "@/lib/errors";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import type { Translate } from "@/lib/i18n/strings";
+import { ErrorNote, gently } from "./common";
+import { TurnIcon } from "./icons";
 
 /** "Choose your language", for people who cannot read it in English. */
 const CHOOSE = ["Elija su idioma", "اختر لغتك", "选择您的语言", "Chọn ngôn ngữ", "अपनी भाषा चुनें", "আপনার ভাষা বেছে নিন"];
@@ -19,13 +23,23 @@ export function Welcome({
   t,
   language,
   opening,
+  missing,
   onChoose,
 }: {
   t: Translate;
   language: LanguageCode;
   opening: LanguageCode | null;
+  /** The language that was tapped, but whose texts did not arrive. */
+  missing: LanguageCode | null;
   onChoose: (code: LanguageCode) => void;
 }) {
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!missing) return;
+    again.current?.focus({ preventScroll: true }); // It lost the keyboard while it was waiting.
+    again.current?.nextElementSibling?.scrollIntoView({ block: "nearest", behavior: gently() });
+  }, [missing]);
+
   return (
     <main className="welcome">
       <section className="hero">
@@ -51,17 +65,21 @@ export function Welcome({
           </p>
           <div className="languages">
             {LANGUAGE_CODES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                lang={code}
-                className="language"
-                disabled={opening !== null}
-                aria-busy={opening === code}
-                onClick={() => onChoose(code)}
-              >
-                {LANGUAGES[code].native}
-              </button>
+              <Fragment key={code}>
+                <button
+                  ref={missing === code ? again : undefined}
+                  type="button"
+                  lang={code}
+                  className={missing === code ? "language language--again" : "language"}
+                  disabled={opening !== null}
+                  aria-busy={opening === code}
+                  onClick={() => onChoose(code)}
+                >
+                  {LANGUAGES[code].native}
+                  {missing === code && <TurnIcon />}
+                </button>
+                {missing === code && <ErrorNote error={new AppError("offline")} language={language} />}
+              </Fragment>
             ))}
           </div>
         </div>

@@ -28,19 +28,38 @@ const FILES: Record<Exclude<LanguageCode, "en">, () => Promise<{ default: Table 
 };
 const loaded: Partial<Record<LanguageCode, Table>> = { en: { strings: english, errors: englishErrors } };
 
-/** On a very slow connection, English buttons now are better than the right ones much later. */
+/** After this long, people should hear that something is wrong. */
 const PATIENCE_MS = 8000;
+/** A connection that breaks is often back a moment later. So a download gets a second and a third chance. */
+const PAUSES_MS = [400, 1200];
 
-/** Has to finish before the first `translator(language)`. If the download fails, the buttons stay in English. */
-export async function loadLanguage(language: LanguageCode): Promise<void> {
-  if (loaded[language] || language === "en") return;
-  const download = FILES[language]().then(
-    (file) => void (loaded[language] = file.default),
-    (error: unknown) => console.warn(`The texts in "${language}" could not be loaded:`, error),
-  );
+async function download(language: Exclude<LanguageCode, "en">): Promise<boolean> {
+  for (let tries = 0; ; tries++) {
+    try {
+      loaded[language] = (await FILES[language]()).default;
+      return true;
+    } catch (error) {
+      const pause = PAUSES_MS[tries];
+      if (pause === undefined) {
+        console.warn(`The texts in "${language}" could not be loaded:`, error);
+        return false;
+      }
+      await new Promise((done) => setTimeout(done, pause));
+    }
+  }
+}
+
+/**
+ * Has to finish before the first `translator(language)`. False if the texts did not arrive, or not in time.
+ * They may still come later, and then the next try has them at once.
+ */
+export async function loadLanguage(language: LanguageCode): Promise<boolean> {
+  if (loaded[language] || language === "en") return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([download, new Promise<void>((done) => (timer = setTimeout(done, PATIENCE_MS)))]);
+  const tooLate = new Promise<boolean>((done) => (timer = setTimeout(() => done(false), PATIENCE_MS)));
+  const arrived = await Promise.race([download(language), tooLate]);
   clearTimeout(timer);
+  return arrived;
 }
 
 export type Translate = (key: StringKey, values?: Record<string, string | number>) => string;

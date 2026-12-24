@@ -470,8 +470,13 @@ button:disabled {
 .languages {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
+  grid-auto-flow: dense; /* A note takes a whole row, and no language leaves its place for it. */
   gap: 0.55rem;
   margin-top: 0.9rem;
+}
+.languages .error-note {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 .language {
   min-height: 3.2rem;
@@ -487,6 +492,18 @@ button:disabled {
   border-color: var(--pen);
   color: var(--pen-dark);
   background: var(--pen-wash);
+}
+/* Its texts did not arrive. The arrow says "once more" without words, and the note below says why. */
+.language--again {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-color: var(--look);
+}
+.language--again svg {
+  flex: none;
+  color: var(--look);
 }
 
 .crossing {

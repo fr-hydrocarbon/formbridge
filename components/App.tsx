@@ -28,6 +28,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [language, setLanguage] = useState<LanguageCode>("en");
   /** The language that was tapped, while its texts are on the way. */
   const [opening, setOpening] = useState<LanguageCode | null>(null);
+  /** The language that was tapped, if its texts did not arrive. */
+  const [missing, setMissing] = useState<LanguageCode | null>(null);
   const [pages, setPages] = useState<PageDraft[]>([]);
   const [progress, setProgress] = useState<Record<number, PageProgress>>({});
   const [form, setForm] = useState<FormDoc | null>(null);
@@ -52,8 +54,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   // A phone set to Spanish starts in Spanish. Every other language is still one tap away.
   useEffect(() => {
     const own = languageOfBrowser(navigator.languages);
-    void loadLanguage(own).then(() => {
-      if (!hasChosen.current) setLanguage(own);
+    void loadLanguage(own).then((arrived) => {
+      if (arrived && !hasChosen.current) setLanguage(own);
     });
   }, []);
 
@@ -82,9 +84,12 @@ export function App({ samples }: { samples: readonly Sample[] }) {
 
   const chooseLanguage = async (code: LanguageCode) => {
     hasChosen.current = true;
+    setMissing(null);
     setOpening(code);
-    await loadLanguage(code);
+    const arrived = await loadLanguage(code);
     setOpening(null);
+    // Going on in English would only lose the people who cannot read it. They stay here and hear why.
+    if (!arrived) return setMissing(code);
     setLanguage(code);
     goTo("add");
   };
@@ -217,7 +222,12 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       )}
 
       {step === "welcome" && (
-        <Welcome t={t} language={language} opening={opening} onChoose={(code) => void chooseLanguage(code)} />
+        <Welcome
+          {...common}
+          opening={opening}
+          missing={missing}
+          onChoose={(code) => void chooseLanguage(code)}
+        />
       )}
       {step === "add" && (
         <AddForm
