@@ -195,7 +195,8 @@ class Visit {
 
   /**
    * For people who read slowly, the way on has to be in sight at once: on a small phone, on a very small
-   * one, and on a laptop at 200% zoom.
+   * one, and on a laptop at 200% zoom. And the arrow in the picture has to end at the date, or the
+   * picture explains something wrong.
    */
   async firstScreen() {
     const normal = this.page.viewportSize()!;
@@ -207,7 +208,44 @@ class Visit {
       });
       this.check(isInSight, `the main button is not on the first screen at ${width} x ${height} px`);
     }
+    for (const width of [320, 390, 600, 768, 870, 1024, 1280, 1600]) {
+      await this.page.setViewportSize({ width, height: 900 });
+      for (const what of await this.wrongInPicture()) this.check(false, `picture at ${width} px: ${what}`);
+    }
     await this.page.setViewportSize(normal);
+  }
+
+  private async wrongInPicture() {
+    const [title, label, digits, date, slip, tip, paper, signature] = (await this.page.evaluate(
+      (parts) =>
+        parts.map(([selector, words]) => {
+          const element = document.querySelector(selector!)!;
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return (words ? range : element).getBoundingClientRect().toJSON();
+        }),
+      [
+        [".crossing-form strong", "words"],
+        [".blank--now i", "words"],
+        [".blank--now b", "words"],
+        [".blank--now b"],
+        [".crossing-slip"],
+        [".crossing-arrow .appears"],
+        [".crossing-form"],
+        [".blank--sign"],
+      ],
+    )) as [DOMRect, DOMRect, DOMRect, DOMRect, DOMRect, DOMRect, DOMRect, DOMRect];
+    const isCovered = (text: DOMRect) =>
+      slip.left < text.right - 1 && text.left < slip.right - 1 && slip.top < text.bottom - 1 && text.top < slip.bottom - 1;
+    const height = tip.top + tip.height / 2;
+    const beside = tip.left - digits.right;
+    return [
+      height > date.top && height < date.bottom ? "" : `the arrow ends ${Math.round(height - date.bottom)} px below the date`,
+      beside >= 0 && beside < 40 ? "" : `the arrow ends ${Math.round(beside)} px beside the date`,
+      [title, label, digits].some(isCovered) ? "the slip covers words of the form" : "",
+      slip.right > this.page.viewportSize()!.width ? "the slip is cut off" : "",
+      signature.bottom > paper.bottom - 10 ? "the paper ends too early" : "",
+    ].filter(Boolean);
   }
 
   private tooWide() {

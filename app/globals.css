@@ -513,13 +513,16 @@ button:disabled {
   color: var(--look);
 }
 
+/* How the picture is laid out depends on the room it gets, not on the window. */
 .crossing {
-  position: relative;
-  min-height: 29rem;
+  container-type: inline-size;
+  justify-self: center;
+  width: 100%;
+  max-width: 33.4rem;
 }
 .crossing-stack {
-  position: absolute;
-  inset: 1.6rem 20% 0 0;
+  position: relative;
+  margin: 0.4rem 8% 0 0;
 }
 .crossing-stack::before,
 .crossing-stack::after {
@@ -541,10 +544,8 @@ button:disabled {
   position: relative;
   z-index: 1;
   display: grid;
-  align-content: start;
-  gap: 1.35rem;
-  height: 100%;
-  padding: 1.6rem 1.4rem;
+  gap: 0.75rem;
+  padding: 1.1rem 1rem 1.4rem;
   border-radius: 2px;
   background: var(--sheet);
   box-shadow: var(--sheet-shadow);
@@ -591,6 +592,13 @@ button:disabled {
     linear-gradient(45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%),
     linear-gradient(-45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%);
 }
+/* These rows only make the paper look like a form. With little room they are left out. */
+.blank--more {
+  display: none;
+}
+.blank--now {
+  position: relative;
+}
 .blank--now b {
   background: linear-gradient(var(--canary-wash), var(--canary-wash));
 }
@@ -609,12 +617,16 @@ button:disabled {
     clip-path: inset(0 0 -2px 0);
   }
 }
-/* Hangs from the slip, so it always starts at the answer and points at the date. */
+/*
+ * Slip and arrow both hang on the row of the date. So the arrow ends beside the date, however many
+ * lines the question takes. With little room, the slip lies between the rows and covers nothing.
+ */
 .crossing-arrow {
   position: absolute;
-  top: calc(100% - 0.7rem);
-  left: -3.6rem;
-  width: 8.6rem;
+  z-index: 3;
+  bottom: -0.25rem;
+  left: 6.4rem;
+  width: 8.2rem;
   overflow: visible;
 }
 .crossing-arrow path {
@@ -642,18 +654,18 @@ button:disabled {
   }
 }
 .crossing-slip {
-  position: absolute;
+  position: relative;
   z-index: 3;
-  top: 6.4rem;
-  right: 0;
+  justify-self: end;
   display: grid;
   gap: 0.45rem;
-  width: min(17rem, 62%);
+  width: min(15.5rem, 100cqw - 1.9rem);
+  margin: 0 calc(-8cqw - 1rem) 0.15rem 0; /* As far as the picture goes, beyond the edge of the paper. */
   padding: 1rem 1.1rem 1.1rem;
   border-radius: 2px;
   background: var(--canary);
   box-shadow: var(--sheet-shadow);
-  font-size: 1.22rem;
+  font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.3;
   animation: slip-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
@@ -673,6 +685,32 @@ button:disabled {
   from {
     opacity: 0;
     transform: translateY(0.7rem);
+  }
+}
+/* Enough room for the whole form, with the slip beside it. */
+@container (min-width: 29rem) {
+  .crossing-stack {
+    margin-right: 20%;
+  }
+  .crossing-form {
+    gap: 1.35rem;
+    padding: 1.6rem 1.4rem;
+  }
+  .blank--more {
+    display: grid;
+  }
+  .crossing-slip {
+    position: absolute;
+    bottom: calc(100% + 0.2rem);
+    left: 13.9rem;
+    width: min(17rem, 100cqw - 15.3rem);
+    margin: 0;
+    font-size: 1.22rem;
+  }
+  .crossing-arrow {
+    bottom: -0.31rem;
+    left: 6.7rem;
+    width: 8.6rem;
   }
 }
 
@@ -1670,24 +1708,6 @@ button.field-number {
   }
   .triplicate {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .crossing {
-    min-height: 25rem;
-  }
-  .crossing-stack {
-    inset: 2.6rem 8% 0 0;
-  }
-  .crossing-form {
-    gap: 0.75rem;
-    padding: 1.1rem 1rem;
-  }
-  .crossing-slip {
-    top: 2rem;
-    width: min(17rem, 55%);
-    font-size: 1.05rem;
-  }
-  .crossing-arrow {
-    left: -2.2rem;
   }
   .review {
     grid-template: none / minmax(0, 1fr);

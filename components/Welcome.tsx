@@ -145,15 +145,21 @@ function Crossing({ language }: { language: LanguageCode }) {
       <div className="crossing-stack">
         <div className="crossing-form" lang="en" dir="ltr">
           <strong>PATIENT REGISTRATION</strong>
-          <span className="blank">
+          <span className="blank blank--more">
             <i>Last name, first name</i>
             <b>López, María</b>
           </span>
-          <span className="blank blank--now">
+          <span key={asked.code} className="blank blank--now">
+            <span className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
+              <span>{asked.question}</span>
+              <em>{asked.said}</em>
+            </span>
             <i>Date of birth (MM/DD/YYYY)</i>
-            <b key={asked.code} className="writes">
-              05/03/1988
-            </b>
+            <b className="writes">05/03/1988</b>
+            <svg className="crossing-arrow" viewBox="0 0 150 74">
+              <path className="draws" d="M138 4C140 44 90 66 14 52" pathLength={1} />
+              <path className="appears" d="M30 38L12 52l20 13" />
+            </svg>
           </span>
           <span className="blank">
             <i>Do you need an interpreter?</i>
@@ -161,7 +167,7 @@ function Crossing({ language }: { language: LanguageCode }) {
               <s className="is-ticked" /> Yes <s /> No
             </span>
           </span>
-          <span className="blank">
+          <span className="blank blank--more">
             <i>Insurance member ID</i>
             <b />
           </span>
@@ -170,14 +176,6 @@ function Crossing({ language }: { language: LanguageCode }) {
             <b />
           </span>
         </div>
-      </div>
-      <div key={asked.code} className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
-        <span>{asked.question}</span>
-        <em>{asked.said}</em>
-        <svg className="crossing-arrow" viewBox="0 0 150 74">
-          <path className="draws" d="M138 4C140 44 90 66 14 52" pathLength={1} />
-          <path className="appears" d="M30 38L12 52l20 13" />
-        </svg>
       </div>
     </div>
   );
