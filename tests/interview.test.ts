@@ -135,8 +135,8 @@ describe("interview agent", () => {
   it("asks for a name again when it was recorded in letters the office cannot read", async () => {
     script(callTools(answer("full_name", "يوسف حداد", "يوسف حداد")), callTools(answer("full_name", "Youssef Haddad", "يوسف حداد")), ask("؟", "dob"));
     const { session } = await turn(startSession(clinicForm()), "يوسف حداد");
-    // Not up to the agent: it has to call setField once more.
-    expect(choiceIn(1)).toEqual({ allowed_tools: { mode: "any", tools: ["setField"] } });
+    expect(toolResults(fake.requests[1]!)[0]).toMatchObject({ results: [{ saved: false, reason: "wrong_alphabet" }] });
+    expect(choiceIn(1)).toEqual({ allowed_tools: { mode: "validated", tools: ["setField"] } });
     expect(choiceIn(2)).toBe("none");
     expect(session.answers.full_name).toMatchObject({ value: "Youssef Haddad", respelled: true });
   });

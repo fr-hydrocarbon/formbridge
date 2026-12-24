@@ -187,14 +187,17 @@ describe("setField", () => {
     expect(set({ field_id: "interpreter", value: "No", user_quote: "no sé" }, {}, paper).ok).toBe(true);
   });
 
-  it("tells the agent when an answer is still in letters the office cannot read", () => {
-    const english = form([field({ id: "name", label: "Full name" })]);
-    const input = { field_id: "name", action: "answer", value: "يوسف حداد", user_quote: "يوسف حداد" } as const;
+  it("refuses letters that the office cannot read, however often they are sent, unless the form asks for them", () => {
     const talk = { personMessages: ["يوسف حداد"], language: "ar", asked: ["name"], used: [] };
-    const kept = setField(english, {}, talk, input);
-    expect(kept.ok && kept.note).toMatch(/alphabet/);
-    const arabic = { ...english, language: "ar" };
-    expect(setField(arabic, {}, talk, input)).toMatchObject({ ok: true, note: null });
+    const record = (label: string, language: string, before: Answers = {}) =>
+      setField(form([field({ id: "name", label })], { language }), before, talk, { field_id: "name", action: "answer", value: "يوسف حداد", user_quote: "يوسف حداد" });
+    expect(record("Applicant's name", "en")).toMatchObject({ ok: false, code: "wrong_alphabet" });
+    const stubborn: Answers = { name: { status: "answered", value: "يوسف حداد", quote: "يوسف حداد", via: "chat", respelled: false } };
+    expect(record("Applicant's name", "en", stubborn)).toMatchObject({ ok: false, code: "wrong_alphabet" });
+    expect(record("اسم الطالب", "ar")).toMatchObject({ ok: true, note: null });
+    for (const label of ["Full name in native alphabet", "Name (in Arabic)", "Name in Chinese characters", "Nombre en su alfabeto", "Nom en caractères d'origine"]) {
+      expect(record(label, label.startsWith("N") && !label.startsWith("Name") ? "fr" : "en"), label).toMatchObject({ ok: true });
+    }
   });
 
   it("flags a name moved into another alphabet", () => {

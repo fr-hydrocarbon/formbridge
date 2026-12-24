@@ -289,6 +289,10 @@ const WHICH_MONTH: InterviewReply = {
   stage: "asking",
 };
 
+/** The way the name stands on the made-up person's ID. */
+const inLatinLetters = (words: string) =>
+  PEOPLE.flatMap((p) => Object.values(p.facts)).find((fact) => [fact.says].flat().includes(words))?.expect?.[0] ?? "Sample answer";
+
 type OpenField = { id: string; label: string; options?: string[] };
 type Entry = { field_id: string; action: string; value: string; user_quote: string };
 type Outcome = { results?: { field_id: string; saved: boolean; reason?: string }[]; open_count?: number; next_open?: OpenField[]; open_fields?: OpenField[] };
@@ -306,10 +310,11 @@ function interviewReply(request: FakeRequest): FakeReply {
   const outcome = outcomeOf(results.at(-1)!);
   const rejected = outcome.results?.find((r) => !r.saved);
   if (rejected?.reason === "ambiguous_date") return say(WHICH_MONTH);
-  if (rejected?.reason === "bad_value") {
-    // "The same number as above": the question does not need an answer of its own.
+  if (rejected?.reason === "bad_value" || rejected?.reason === "wrong_alphabet") {
     const call = steps.find((s) => s.type === "function_call" && s.id === results.at(-1)!.call_id)!;
     const entry = entriesOf(call).find((e) => e.field_id === rejected.field_id)!;
+    if (rejected.reason === "wrong_alphabet") return record({ ...entry, value: inLatinLetters(entry.user_quote) });
+    // "The same number as above": the question does not need an answer of its own.
     return record({ ...entry, action: "not_applicable", value: "" });
   }
   const next = (outcome.next_open ?? outcome.open_fields)?.[0];

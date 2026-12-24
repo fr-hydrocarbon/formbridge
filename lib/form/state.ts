@@ -76,7 +76,7 @@ export type SetFieldResult =
   | { ok: true; answers: Answers; answer: Answer; note: string | null; /** The agent has to record this field once more. */ lookAgain: boolean }
   | {
       ok: false;
-      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value";
+      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value" | "wrong_alphabet";
       problem: string;
     };
 
@@ -187,6 +187,15 @@ export function setField(
   const result = normalizeValue(field, input.value);
   if (!result.ok) return { ok: false, code: "bad_value", problem: result.problem };
   if (!wasAsked && YES_OR_NO.has(normalizeForMatch(result.value))) return notAsked;
+  const isWords = ["text", "long_text", "address"].includes(field.type);
+  if (isWords && needsLatinLetters(result.value, field.label, form.language)) {
+    return {
+      ok: false,
+      code: "wrong_alphabet",
+      problem:
+        "This form is filled in with Latin letters, and the office may not be able to read others. Write a name or an address the way it would stand on an ID, and translate everything else. If you cannot do that, ask the person how they write it in Latin letters.",
+    };
+  }
 
   // "Four of us" is a number without digits, so the agent may write 4. "2 adults and 2 children" is a sum.
   const isAmount = ["money", "number"].includes(field.type) && digitsOf(input.user_quote) !== "";
@@ -207,8 +216,7 @@ export function setField(
     };
   }
 
-  const respelled =
-    ["text", "long_text", "address"].includes(field.type) && wasRespelled(result.value, input.user_quote);
+  const respelled = isWords && wasRespelled(result.value, input.user_quote);
   const answer: Answer = {
     status: "answered",
     value: result.value,
@@ -229,11 +237,7 @@ export function setField(
 
 /** Values that small models write down too quickly. The agent has to look at them once more. */
 function doubtAbout(field: FormField, value: string, formLanguage: string, language: string, personMessages: readonly string[]): string | null {
-  const isText = ["text", "long_text"].includes(field.type);
-  if ((isText || field.type === "address") && needsLatinLetters(value, formLanguage)) {
-    return "The office may not be able to read this alphabet. Call setField again with the value in the letters of the form. If the field asks for this alphabet, send it again unchanged.";
-  }
-  if (!isText) return null;
+  if (!["text", "long_text"].includes(field.type)) return null;
   const words = normalizeForMatch(value);
   // "losartán de 50 mg" written as "Losartán 50 mg" is still not a translation, so the words count, not the phrase.
   const said = personMessages.findLast((message) => {

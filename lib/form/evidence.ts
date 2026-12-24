@@ -106,9 +106,13 @@ const OTHER_THAN_LATIN = /[^\P{L}\p{Script=Latin}]/u;
 /** Languages whose forms are filled in with Latin letters. */
 const LATIN_FORM = /^(en|es|fr|pt|ht|de|it|vi|tl|fil|pl|ro|nl|tr|sw|so)\b/i;
 
+/** "Full name in native alphabet" on a visa form really wants the other letters. */
+const WANTS_ORIGINAL =
+  /(native|original|own|home|foreign|non[- ]?(latin|roman|english)) (alphabet|script|language|letters|writing|characters)|(arabic|chinese|japanese|korean|cyrillic|hebrew|greek) (characters|script|letters)|\bin (arabic|chinese|japanese|korean|cyrillic|russian|hindi|bengali|urdu|thai|hebrew|greek)\b|alfabeto|(caract[eè]res|caracteres|alphabet|idioma|langue) (d['’]origine|originales|originais|nativos?|original|maternelle)/iu;
+
 /** True when an answer for, say, an English form is still in Arabic or Chinese letters. */
-export const needsLatinLetters = (value: string, formLanguage: string): boolean =>
-  LATIN_FORM.test(formLanguage) && OTHER_THAN_LATIN.test(value);
+export const needsLatinLetters = (value: string, label: string, formLanguage: string): boolean =>
+  LATIN_FORM.test(formLanguage) && OTHER_THAN_LATIN.test(value) && !WANTS_ORIGINAL.test(label);
 
 /** True when a name written in one alphabet was put on the form in Latin letters. */
 export function wasRespelled(value: string, quote: string): boolean {
