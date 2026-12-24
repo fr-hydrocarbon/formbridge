@@ -4,6 +4,7 @@ import { extractPage, type PageImage } from "@/lib/ai/extract";
 import { explainFields } from "@/lib/ai/explain";
 import { MODELS, PAID_PRICES, paidPriceOf } from "@/lib/ai/models";
 import { ask, says, toModelSchema } from "@/lib/ai/run";
+import { scanPage, scanProblems } from "@/lib/ai/scan";
 import { verifyPage } from "@/lib/ai/verify";
 import { AppError } from "@/lib/errors";
 import { ExplanationBatchSchema, InterviewReplySchema, PageExtractionSchema, PageVerificationSchema, type Explanation } from "@/lib/form/schema";
@@ -423,6 +424,47 @@ describe("verification call", () => {
     );
     const { retriedBecause } = await verifyPage(image, fields, "en", signal());
     expect(retriedBecause).toContain("missing these ids");
+  });
+});
+
+describe("risk scan", () => {
+  const pay = "I agree to pay for any services that my insurance does not cover.";
+  const fields = [field({ id: "p1_pay", label: pay, type: "checkbox", consent: true })];
+  const flag = { quote: pay, kind: "pay", field_id: "p1_pay", english: "You pay when your insurance does not.", translated: "Usted paga lo que el seguro no pague." };
+  const lease = { quote: "Bring your lease", english: "Your lease", translated: "Su contrato de alquiler" };
+
+  it("sends the picture and the list, and returns flags with their question", async () => {
+    fake.respondWith(() => json({ flags: [flag], to_bring: [lease], deadlines: [] }));
+    const { finePrint, usage } = await scanPage(image, fields, "es", signal());
+    expect(finePrint.flags).toMatchObject([{ page: 1, kind: "pay", fieldId: "p1_pay" }]);
+    expect(finePrint.toBring).toEqual([{ page: 1, ...lease }]);
+    expect(usage).toMatchObject([{ component: "scan" }]);
+
+    const [request] = fake.requests;
+    expect(request!.model).toBe(MODELS.risk_scanner[0]);
+    expect(request!.input[0]!.content![0]).toMatchObject({ type: "image", data: "AQID" });
+    expect(wordsOf(request!.input[0])).toContain("Spanish");
+  });
+
+  it("asks again when a flag names a question that is not there", async () => {
+    fake.respondWith((_request, n) => json({ flags: [{ ...flag, field_id: n === 1 ? "p1_made_up" : "p1_pay" }], to_bring: [], deadlines: [] }));
+    const { finePrint } = await scanPage(image, fields, "es", signal());
+    expect(fake.requests).toHaveLength(2);
+    expect(asked(fake.requests[1]!)).toContain("p1_made_up");
+    expect(finePrint.flags[0]!.fieldId).toBe("p1_pay");
+  });
+
+  it("wants plain English and no empty texts", () => {
+    const hard = "Indicate the residential municipality corresponding to your documentation of identification.";
+    const scan = (english: string) => ({ flags: [{ ...flag, kind: "pay" as const, english }], to_bring: [], deadlines: [] });
+    expect(scanProblems(scan(flag.english), ["p1_pay"])).toEqual([]);
+    expect(scanProblems(scan(hard), ["p1_pay"]).join()).toContain("grade 6");
+    expect(scanProblems({ ...scan(flag.english), to_bring: [{ ...lease, translated: " " }] }, ["p1_pay"]).join()).toContain("1 entries have an empty");
+  });
+
+  it("fails instead of reporting that there is nothing to worry about", async () => {
+    fake.respondWith(() => text("The form looks fine to me."));
+    expect((await failure(scanPage(image, fields, "es", signal()))).code).toBe("malformed_output");
   });
 });
 

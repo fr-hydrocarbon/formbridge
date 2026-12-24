@@ -75,6 +75,17 @@ function report(failure: AppError): void {
   );
 }
 
+/** A part of the request that carries JSON next to a picture. What cannot be read is null, and the schema refuses it. */
+export function jsonPart(data: FormData, name: string): unknown {
+  const value = data.get(name);
+  if (typeof value !== "string") return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
 export async function readPageImage(data: FormData): Promise<PageImage> {
   const file = data.get("image");
   const page = Number(data.get("page"));

@@ -69,7 +69,7 @@ const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || 70_000;
  * asked again goes straight through. After this long without a sign of life, the next in line is
  * asked as well. Pages wait longest, because the best readers have few free requests a day.
  */
-const HEAD_START: Record<Role, number> = { first_reader: 20_000, second_reader: 20_000, explainer: 8_000, interviewer: 5_000 };
+const HEAD_START: Record<Role, number> = { first_reader: 20_000, second_reader: 20_000, explainer: 8_000, interviewer: 5_000, risk_scanner: 12_000 };
 const headStart = (role: Role) => Number(process.env.FORMBRIDGE_HEAD_START_MS) || HEAD_START[role];
 /** The interview keeps a person waiting, and its questions are small, so it goes round twice. */
 const lineFor = (role: Role): string[] => (role === "interviewer" ? [...MODELS[role], ...MODELS[role]] : [...MODELS[role]]);

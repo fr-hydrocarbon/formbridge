@@ -163,8 +163,44 @@ export type ExplanationBatch = z.infer<typeof ExplanationBatchSchema>;
 export type Explanation = { english: string; translated: string };
 
 // ---------------------------------------------------------------------------
+// E. Risk scan, one page at a time
+// ---------------------------------------------------------------------------
+
+/** What a person should stop at before signing, most serious first. No real office does the first four. */
+export const RISK_KINDS = ["secret", "gift_card", "pay_first", "pressure", "give_up", "pay", "swear", "permission", "duty"] as const;
+export type RiskKind = (typeof RISK_KINDS)[number];
+
+const quoteFromPage = z.string().describe("The printed words, copied exactly, in the language of the form. The shortest part that says it");
+const inTheirLanguage = z.string().describe("The same in the requested language");
+const ReminderSchema = z.object({
+  quote: quoteFromPage,
+  english: z.string().describe("The same in a few plain English words"),
+  translated: inTheirLanguage,
+});
+
+export const PageScanSchema = z.object({
+  flags: z.array(
+    z.object({
+      quote: quoteFromPage,
+      kind: z.enum(RISK_KINDS),
+      field_id: z.string().nullable().describe("The id of the listed field these words belong to. null if they stand alone"),
+      english: z.string().describe("What this means for the person. 1 or 2 short sentences in plain English"),
+      translated: inTheirLanguage,
+    }),
+  ),
+  to_bring: z.array(ReminderSchema).describe("Papers the page tells the person to bring, attach or send along. One entry for each paper"),
+  deadlines: z.array(ReminderSchema).describe("Until when the person has to do something, if the page says so"),
+});
+export type PageScan = z.infer<typeof PageScanSchema>;
+
+// ---------------------------------------------------------------------------
 // What the app keeps
 // ---------------------------------------------------------------------------
+
+export type Reminder = { page: number; quote: string; english: string; translated: string };
+export type Flag = Reminder & { kind: RiskKind; fieldId: string | null };
+/** What stands between the questions: what to be careful with, what to bring, and until when. */
+export type FinePrint = { flags: Flag[]; toBring: Reminder[]; deadlines: Reminder[] };
 
 export const FormFieldSchema = z.object({
   id: z.string().min(1).max(120),

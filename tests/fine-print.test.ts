@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { joinFinePrint, looksLikeScam, NOTHING, sortFlags, toFinePrint } from "@/lib/form/fine-print";
+import type { FinePrint, Flag, PageScan } from "@/lib/form/schema";
+import { field, form } from "./helpers/forms";
+
+const PAY = "I agree to pay for any services that my insurance does not cover.";
+const flag = (over: Partial<PageScan["flags"][number]> = {}): PageScan["flags"][number] => ({
+  quote: PAY,
+  kind: "pay",
+  field_id: "p1_pay",
+  english: "You pay when your insurance does not.",
+  translated: "Usted paga lo que el seguro no pague.",
+  ...over,
+});
+const scan = (over: Partial<PageScan> = {}): PageScan => ({ flags: [], to_bring: [], deadlines: [], ...over });
+const pay = field({ id: "p1_pay", label: PAY, type: "checkbox", consent: true });
+const boss = field({ id: "p1_boss", label: "Signature of the employer", type: "signature", filledBy: "someone_else" });
+const name = field({ id: "p1_name", label: "Full name" });
+const kept = (kind: Flag["kind"], over: Partial<Flag> = {}): Flag => ({
+  page: 1,
+  kind,
+  quote: kind,
+  english: "a",
+  translated: "b",
+  fieldId: null,
+  ...over,
+});
+const print = (...flags: Flag[]): FinePrint => ({ ...NOTHING, flags });
+
+describe("what the app keeps of a scan", () => {
+  it("knows which page and which question a flag belongs to", () => {
+    const { flags } = toFinePrint(scan({ flags: [flag()] }), [name, pay], 1);
+    expect(flags).toEqual([{ page: 1, kind: "pay", quote: PAY, english: flag().english, translated: flag().translated, fieldId: "p1_pay" }]);
+  });
+
+  it("finds the question by its words when the model forgot to name it, but never guesses", () => {
+    const idOf = (over: Parameters<typeof flag>[0]) => toFinePrint(scan({ flags: [flag(over)] }), [name, pay], 1).flags[0]!.fieldId;
+    expect(idOf({ field_id: null })).toBe("p1_pay");
+    expect(idOf({ field_id: "p9_made_up" })).toBe("p1_pay");
+    expect(idOf({ field_id: null, quote: "Late forms are not accepted." })).toBeNull();
+    expect(idOf({ field_id: null, quote: "Full name" })).toBeNull(); // Too short to be sure.
+  });
+
+  it("does not attach a flag to a question on another page", () => {
+    const elsewhere = field({ ...pay, id: "p2_pay", page: 2 });
+    expect(toFinePrint(scan({ flags: [flag({ field_id: "p2_pay" })] }), [elsewhere], 1).flags[0]!.fieldId).toBeNull();
+  });
+
+  it("leaves out what is not for the person, what is empty and what is said twice", () => {
+    const flags = [
+      flag(),
+      flag({ english: "The same again." }),
+      flag({ kind: "duty" }),
+      flag({ quote: "I certify this.", field_id: "p1_boss" }),
+      flag({ quote: "Something else that is long", translated: "  " }),
+    ];
+    expect(toFinePrint(scan({ flags }), [pay, boss], 1).flags.map((f) => f.kind)).toEqual(["pay", "duty"]);
+  });
+
+  it("keeps two papers that stand in one sentence", () => {
+    const quote = "Bring your lease and proof of income.";
+    const bring = [
+      { quote, english: "Your lease", translated: "Su contrato" },
+      { quote, english: "Proof of income", translated: "Prueba de ingresos" },
+      { quote, english: "your lease!", translated: "Su contrato" },
+    ];
+    const { toBring, deadlines } = toFinePrint(scan({ to_bring: bring, deadlines: [bring[0]!] }), [], 1);
+    expect(toBring.map((b) => b.english)).toEqual(["Your lease", "Proof of income"]);
+    expect(deadlines).toHaveLength(1);
+  });
+});
+
+describe("the fine print of the whole form", () => {
+  it("puts the most serious first", () => {
+    const all = joinFinePrint([print(kept("duty"), kept("pay")), print(kept("secret", { page: 2 }), kept("pay", { page: 2 }))]);
+    expect(all.flags.map((f) => `${f.kind} ${f.page}`)).toEqual(["secret 2", "pay 1", "pay 2", "duty 1"]);
+  });
+
+  it("shows a flag beside its question only if the person has to act there", () => {
+    const paper = form([name, pay, boss]);
+    const onPay = kept("pay", { fieldId: "p1_pay" });
+    const onName = kept("permission", { fieldId: "p1_name" });
+    const { byField, loose } = sortFlags(paper, print(onPay, onName, kept("pressure")));
+    expect([...byField]).toEqual([["p1_pay", [onPay]]]);
+    expect(loose.map((f) => f.kind)).toEqual(["permission", "pressure"]);
+  });
+});
+
+describe("the scam warning", () => {
+  it("comes with anything that no real office asks for", () => {
+    for (const kind of ["secret", "gift_card", "pay_first"] as const) expect(looksLikeScam(print(kept("pay"), kept(kind)))).toBe(true);
+  });
+
+  it("stays away from forms that only have a deadline, a cost or a promise", () => {
+    const usual = (["pressure", "give_up", "pay", "swear", "permission", "duty"] as const).map((kind) => kept(kind));
+    expect(looksLikeScam(print(...usual))).toBe(false);
+    expect(looksLikeScam(NOTHING)).toBe(false);
+  });
+});

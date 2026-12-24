@@ -1,6 +1,6 @@
 /** Which model does what, and what it would cost. Kept in one place so the README and the code agree. */
 
-export type Role = "first_reader" | "second_reader" | "interviewer" | "explainer";
+export type Role = "first_reader" | "second_reader" | "interviewer" | "explainer" | "risk_scanner";
 
 /**
  * Each job has a first choice and stand-bys. Google counts free requests for each model
@@ -21,6 +21,7 @@ export const MODELS: Readonly<Record<Role, readonly string[]>> = {
   second_reader: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"],
   interviewer: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
   explainer: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
+  risk_scanner: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
 };
 
 /** "gemini-3.1-flash-lite" as Google writes it: Gemini 3.1 Flash-Lite. */
@@ -49,7 +50,7 @@ export const PAID_PRICES: Readonly<Record<string, Price>> = {
   "gemini-3.1-flash-lite": { input: 0.25, cached: 0.025, output: 1.5 },
 };
 
-export type Component = "extract" | "verify" | "interview" | "explain";
+export type Component = "extract" | "verify" | "interview" | "explain" | "scan";
 
 export type UsageRecord = {
   component: Component;

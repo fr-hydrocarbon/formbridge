@@ -1,0 +1,71 @@
+import { normalizeForMatch } from "./evidence";
+import { RISK_KINDS, type FinePrint, type Flag, type FormDoc, type FormField, type PageScan, type Reminder, type RiskKind } from "./schema";
+import { handsOff } from "./state";
+
+/**
+ * Rules about the risk scan that do not depend on a model. The scan adds reasons and finds
+ * sentences between the questions. It cannot take anything off the list of what only the
+ * person may do: that list comes from the form itself, in state.ts.
+ */
+
+const LONGEST = 1200;
+const tidy = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, LONGEST);
+
+/** Turns the answer about one page into what the app keeps. What cannot be used is left out. */
+export function toFinePrint(scan: PageScan, fields: readonly FormField[], page: number): FinePrint {
+  const own = fields.filter((f) => f.page === page);
+  const seen = new Set<string>();
+  const isNew = (key: string) => !seen.has(key) && Boolean(seen.add(key));
+  const flags = scan.flags.flatMap((raw): Flag[] => {
+    const [quote, english, translated] = [tidy(raw.quote), tidy(raw.english), tidy(raw.translated)];
+    const field = own.find((f) => f.id === raw.field_id) ?? fieldWith(quote, own);
+    if (!quote || !english || !translated || field?.filledBy === "someone_else") return [];
+    if (!isNew(`${raw.kind}|${normalizeForMatch(quote)}`)) return [];
+    return [{ page, kind: raw.kind, quote, english, translated, fieldId: field?.id ?? null }];
+  });
+  const reminders = (list: PageScan["to_bring"], name: string) =>
+    list.flatMap((raw): Reminder[] => {
+      const [quote, english, translated] = [tidy(raw.quote), tidy(raw.english), tidy(raw.translated)];
+      return quote && english && translated && isNew(`${name}|${normalizeForMatch(english)}`) ? [{ page, quote, english, translated }] : [];
+    });
+  return { flags, toBring: reminders(scan.to_bring, "bring"), deadlines: reminders(scan.deadlines, "until") };
+}
+
+/** The words of a tick box belong to that box, also if the model forgot to say so. */
+function fieldWith(quote: string, fields: readonly FormField[]): FormField | undefined {
+  const words = normalizeForMatch(quote);
+  if (words.length < 12) return undefined; // "Date" and "Signature" are on every page.
+  const matches = fields.filter((f) => normalizeForMatch(f.label).includes(words));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export const NOTHING: FinePrint = { flags: [], toBring: [], deadlines: [] };
+
+/** All pages together, the most serious first. */
+export function joinFinePrint(pages: readonly FinePrint[]): FinePrint {
+  const rank = (flag: Flag) => RISK_KINDS.indexOf(flag.kind);
+  return {
+    flags: pages.flatMap((p) => p.flags).sort((a, b) => rank(a) - rank(b) || a.page - b.page),
+    toBring: pages.flatMap((p) => p.toBring),
+    deadlines: pages.flatMap((p) => p.deadlines),
+  };
+}
+
+/**
+ * A real office asks for none of these. Pressure alone is no proof, because honest forms have
+ * deadlines too. The model names what it sees, and this rule decides about the warning.
+ */
+const NEVER_ASKED: readonly RiskKind[] = ["secret", "gift_card", "pay_first"];
+export const looksLikeScam = ({ flags }: FinePrint) => flags.some((flag) => NEVER_ASKED.includes(flag.kind));
+
+/** Flags that go with something only the person may do, and flags that need a place of their own. */
+export function sortFlags(form: FormDoc, { flags }: FinePrint): { byField: Map<string, Flag[]>; loose: Flag[] } {
+  const theirs = new Set(form.fields.filter((f) => handsOff(f) !== null).map((f) => f.id));
+  const byField = new Map<string, Flag[]>();
+  const loose: Flag[] = [];
+  for (const flag of flags) {
+    if (flag.fieldId && theirs.has(flag.fieldId)) byField.set(flag.fieldId, [...(byField.get(flag.fieldId) ?? []), flag]);
+    else loose.push(flag);
+  }
+  return { byField, loose };
+}

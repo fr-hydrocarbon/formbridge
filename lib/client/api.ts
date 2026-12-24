@@ -2,7 +2,7 @@ import type { InterviewEvent } from "@/lib/ai/interview";
 import type { UsageRecord } from "@/lib/ai/models";
 import { AppError, ERROR_CODES, type ErrorCode } from "@/lib/errors";
 import type { PageCheck, PageRead } from "@/lib/form/merge";
-import type { Answers, Explanation, FormDoc, FormField, InterviewReply } from "@/lib/form/schema";
+import type { Answers, Explanation, FinePrint, FormDoc, FormField, InterviewReply } from "@/lib/form/schema";
 import type { LanguageCode } from "@/lib/i18n/languages";
 import type { PageDraft } from "./pages";
 
@@ -123,6 +123,24 @@ export async function explain(
     if (line.type === "result") failed = line.failed as string[];
   });
   return failed;
+}
+
+/** The fine print of one page. */
+export async function scan(
+  page: PageDraft,
+  number: number,
+  pageCount: number,
+  fields: readonly FormField[],
+  language: LanguageCode,
+  signal: AbortSignal,
+): Promise<{ finePrint: FinePrint; usage: UsageRecord[] }> {
+  const data = pageData(page, number, pageCount);
+  data.set("list", JSON.stringify({ language, fields }));
+  let result: { finePrint: FinePrint; usage: UsageRecord[] } | null = null;
+  await streamLines("/api/scan", data, signal, (line) => {
+    if (line.type === "result") result = line as unknown as { finePrint: FinePrint; usage: UsageRecord[] };
+  });
+  return result!;
 }
 
 export type Edit = { fieldId: string; value: string | null };
