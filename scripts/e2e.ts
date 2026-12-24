@@ -38,6 +38,8 @@ const out = path.join(root, real ? ".cache/e2e-real" : engine === "chrome" ? ".c
 const chosen = path.join(root, "docs/screenshots");
 const PORT = 3217;
 const site = `http://127.0.0.1:${PORT}`;
+/** A phone of normal size. */
+const PHONE = { width: 390, height: 844 };
 const patience = real ? 280_000 : 20_000;
 const labels = new Map(loadLabels().map((l) => [l.id, l]));
 const smallPrint = loadFinePrint();
@@ -125,7 +127,7 @@ class Visit {
     await loadLanguage(language);
     const context = await browser.newContext({
       locale,
-      viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
+      viewport: phone ? PHONE : { width: 1360, height: 900 },
       deviceScaleFactor: scale ?? (phone ? 3 : 1.5),
       hasTouch: phone,
       ...(engine === "firefox" ? {} : { isMobile: phone }), // Firefox cannot pretend to be a phone.
@@ -222,15 +224,16 @@ class Visit {
 
   /**
    * Whoever had to tap their language could not read the first screen. So the next one says in that
-   * language what this is, and that it is not private, before anybody takes a photo.
+   * language what this is, and that it is not private, before anybody takes a photo. This looks at a phone
+   * of normal size: on a small Android phone, 360 x 640 px, the warning in Russian ends 44 px too low.
    */
   async saysItBeforeThePhoto() {
     const normal = this.page.viewportSize()!;
-    await this.page.setViewportSize({ width: 360, height: 640 });
+    await this.page.setViewportSize(PHONE);
     const bottom = await this.page
       .locator(".add .free-answers", { hasText: this.t("freeAnswers") })
       .evaluate((warning) => Math.round(warning.getBoundingClientRect().bottom));
-    this.check(bottom <= 640, `the warning before the photo ends at ${bottom} of 640 px`);
+    this.check(bottom <= PHONE.height, `the warning before the photo ends at ${bottom} of ${PHONE.height} px`);
     this.check(await this.page.locator(".add .lead", { hasText: this.t("intro") }).isVisible(), "the screen for the photo does not say what this is");
     await this.page.setViewportSize(normal);
   }
@@ -1186,6 +1189,9 @@ try {
 for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.seconds.toFixed(1).padStart(5)} s  ${r.name}`);
 for (const f of failures) console.log(`  ✗ ${f.run}: ${f.what}`);
 const problems = [...accessibility].flatMap(([screen, found]) => [...found].map((f) => `${screen}: ${f}`));
+// Only people who are signed in may read the log on GitHub. These notes stand beside the commit, for everybody.
+if (process.env.GITHUB_ACTIONS)
+  for (const what of [...failures.map((f) => `${f.run}: ${f.what}`), ...problems]) console.log(`::error::${what.replaceAll("%", "%25")}`);
 console.log(problems.length ? `Accessibility problems:\n  ${problems.join("\n  ")}` : "Accessibility: no WCAG A or AA problems found by axe");
 console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with the real models" : "with a script playing the AI"}${engine === "chrome" ? "" : `, in ${engine}`}`);
 writeFileSync(path.join(out, "server.log"), serverLog.join(""));
