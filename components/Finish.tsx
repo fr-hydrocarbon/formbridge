@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { downloadFilledForm } from "@/lib/client/download";
+import { useEffect, useState, type FormEvent } from "react";
+import { downloadFilledForm, prepareDownload } from "@/lib/client/download";
 import type { PageDraft } from "@/lib/client/pages";
 import { asAppError } from "@/lib/client/reader";
 import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
@@ -41,6 +41,10 @@ export function Finish({
   const [notPlaced, setNotPlaced] = useState<ReadonlySet<string>>(new Set());
   const report = validateForm(form, answers);
   const complete = report.openRequired.length + report.openOptional.length === 0;
+
+  useEffect(() => {
+    prepareDownload().catch(() => {}); // Only a head start. The button tries again and says what is wrong.
+  }, []);
 
   const download = async () => {
     setMaking(true);

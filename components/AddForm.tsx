@@ -12,7 +12,9 @@ import { CameraIcon, FileIcon, TrashIcon, TurnIcon } from "./icons";
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,application/pdf";
 
 async function fetchSample(file: string): Promise<Uint8Array> {
-  const response = await fetch(`/samples/${file}`);
+  const response = await fetch(`/samples/${file}`).catch((error: unknown) => {
+    throw new AppError("offline", null, { cause: error });
+  });
   if (!response.ok) throw new Error(`sample ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
 }

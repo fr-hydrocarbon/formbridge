@@ -1,8 +1,26 @@
+import { AppError } from "@/lib/errors";
 import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, interfaceLanguage, sheetWords } from "@/lib/i18n/strings";
 import type { PageDraft } from "./pages";
 import { paintInBrowser } from "./painter";
+
+const load = () => Promise.all([import("@/lib/pdf/build"), fetchBytes("/fonts/NotoSans-Regular.ttf"), fetchBytes("/fonts/NotoSans-Bold.ttf")]);
+let tools: ReturnType<typeof load> | null = null;
+
+/**
+ * Fetches what is needed to make the PDF. The last screen calls this when it opens, so the first
+ * screens stay light on a slow phone, and the PDF can still be made if the connection breaks.
+ */
+export async function prepareDownload(): ReturnType<typeof load> {
+  tools ??= load();
+  try {
+    return await tools;
+  } catch (error) {
+    tools = null; // So that the next try asks again.
+    throw new AppError("offline", null, { cause: error });
+  }
+}
 
 /** Makes the finished PDF on this device and hands it to the browser as a download. */
 export async function downloadFilledForm(options: {
@@ -13,12 +31,7 @@ export async function downloadFilledForm(options: {
   language: LanguageCode;
 }): Promise<{ notPlaced: string[] }> {
   const { pages, form, answers, explanations, language } = options;
-  // Loaded only now, so the first screens stay light on a slow phone.
-  const [{ buildFilledPdf }, regular, bold] = await Promise.all([
-    import("@/lib/pdf/build"),
-    fetchBytes("/fonts/NotoSans-Regular.ttf"),
-    fetchBytes("/fonts/NotoSans-Bold.ttf"),
-  ]);
+  const [{ buildFilledPdf }, regular, bold] = await prepareDownload();
   const { bytes, notPlaced } = await buildFilledPdf({
     pages: pages.map((p) => ({ image: { bytes: p.bytes, type: p.type, width: p.width, height: p.height }, pdf: p.pdf })),
     form,

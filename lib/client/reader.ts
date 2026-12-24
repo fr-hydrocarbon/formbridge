@@ -110,5 +110,8 @@ export async function readForm(
   };
 }
 
-export const asAppError = (error: unknown): AppError =>
-  error instanceof AppError ? error : new AppError("unexpected", null, { cause: error });
+export function asAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  console.error(error); // This is a bug of ours. The person only reads that something went wrong.
+  return new AppError("unexpected", null, { cause: error });
+}

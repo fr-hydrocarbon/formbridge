@@ -51,7 +51,7 @@ export async function pagesFromFile(file: File, roomFor: number): Promise<PageDr
 
   const picture = await openPicture(file, bytes);
   try {
-    const canvas = drawSmaller(picture, fitForModel(picture));
+    const canvas = drawSmaller(picture.source, picture, fitForModel(picture));
     return [await draftFromCanvas(file.name, canvas, probe?.type === "image/png", null)];
   } finally {
     picture.close();
@@ -67,17 +67,49 @@ export function pagesFromSample(name: string, pdf: Uint8Array, images: readonly 
   });
 }
 
-async function openPicture(file: Blob, bytes: Uint8Array): Promise<ImageBitmap> {
+type Picture = Size & { source: CanvasImageSource; close: () => void };
+
+/** Opens a picture the right way up: the camera may only have noted how the phone was held. */
+async function openPicture(file: Blob, bytes: Uint8Array): Promise<Picture> {
   try {
-    // "from-image" applies the camera's orientation note, so the pixels end up upright.
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
+    const source = await createImageBitmap(file, { imageOrientation: "from-image" });
+    return { source, width: source.width, height: source.height, close: () => source.close() };
+  } catch (error) {
+    // Older browsers do not know the word "from-image" and say so with a TypeError. For a damaged file it is another
+    // error. And Safari may show an iPhone photo that it does not open here.
+    const picture = error instanceof TypeError || isHeic(bytes) ? await openAsElement(file) : null;
+    if (picture) return picture;
     throw new AppError(isHeic(bytes) ? "heic_photo" : "broken_file");
   }
 }
 
+/** The slower way, for older browsers. A picture on a page has been turned upright by all of them since 2020. */
+async function openAsElement(file: Blob): Promise<Picture | null> {
+  const url = URL.createObjectURL(file);
+  const close = () => URL.revokeObjectURL(url);
+  try {
+    const source = new Image();
+    source.src = url;
+    await source.decode();
+    return { source, width: source.naturalWidth, height: source.naturalHeight, close };
+  } catch {
+    close();
+    return null;
+  }
+}
+
 async function pagesFromPdf(name: string, bytes: Uint8Array, roomFor: number): Promise<PageDraft[]> {
-  const pdfjs = await import("pdfjs-dist");
+  // The normal build needs functions that only the newest browsers have. This one brings most of
+  // them along, but not this one from 2024. scripts/copy-assets.ts does the same for the worker.
+  Promise.withResolvers ??= function <T>(this: PromiseConstructor) {
+    let resolve!: PromiseWithResolvers<T>["resolve"];
+    let reject!: PromiseWithResolvers<T>["reject"];
+    const promise = new this<T>((yes, no) => ([resolve, reject] = [yes, no]));
+    return { promise, resolve, reject };
+  };
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs").catch((error: unknown) => {
+    throw new AppError("offline", null, { cause: error });
+  });
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
   // pdf.js takes ownership of the buffer it is given, so it gets a copy.
   const task = pdfjs.getDocument({
@@ -131,9 +163,9 @@ function newCanvas({ width, height }: Size): HTMLCanvasElement {
 }
 
 /** Halves the picture until it is close, then does the last step. One big jump loses thin lines. */
-function drawSmaller(picture: ImageBitmap, target: Size): HTMLCanvasElement {
-  let source: CanvasImageSource = picture;
-  let size: Size = { width: picture.width, height: picture.height };
+function drawSmaller(picture: CanvasImageSource, { width, height }: Size, target: Size): HTMLCanvasElement {
+  let source = picture;
+  let size: Size = { width, height };
   while (size.width > target.width * 2) {
     const half = { width: Math.round(size.width / 2), height: Math.round(size.height / 2) };
     source = drawAt(source, half);
