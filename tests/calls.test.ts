@@ -493,6 +493,7 @@ describe("risk scan", () => {
 });
 
 describe("explanations", () => {
+  const about = { title: "Change of Address", issuer: "Northgate Credit Union" };
   const fields = Array.from({ length: 30 }, (_, i) => field({ id: `p1_f${i}`, label: `Label ${i}` }));
   const idsIn = (request: FakeRequest) =>
     (JSON.parse(request.input[0]!.content![0]!.text!) as { fields: { id: string }[] }).fields.map((f) => f.id);
@@ -509,18 +510,20 @@ describe("explanations", () => {
       return reply(idsIn(request));
     });
     const got: Record<string, Explanation> = {};
-    const { failed } = await explainFields(fields, "es", signal(), (batch) => Object.assign(got, batch));
+    const { failed } = await explainFields(about, fields, "es", signal(), (batch) => Object.assign(got, batch));
     expect(failed).toEqual([]);
     expect(Object.keys(got)).toHaveLength(30);
     expect(fake.requests).toHaveLength(3);
     expect(most).toBe(3);
+    // Every group has to know which form it is about, or a credit union gets an insurance card.
+    for (const request of fake.requests) expect(JSON.parse(wordsOf(request.input[0]))).toMatchObject({ form: about.title, issued_by: about.issuer });
     expect(fake.requests[0]!.model).toBe(MODELS.explainer[0]);
   });
 
   it("keeps the good groups when one group fails", async () => {
     fake.respondWith((request) => (idsIn(request).includes("p1_f0") ? text("no") : reply(idsIn(request))));
     const got: Record<string, Explanation> = {};
-    const { failed } = await explainFields(fields, "es", signal(), (batch) => Object.assign(got, batch));
+    const { failed } = await explainFields(about, fields, "es", signal(), (batch) => Object.assign(got, batch));
     expect(failed).toHaveLength(12);
     expect(Object.keys(got)).toHaveLength(18);
   });
@@ -529,7 +532,7 @@ describe("explanations", () => {
     const hard = "Indicate the residential municipality corresponding to your documentation of identification.";
     fake.respondWith((_request, n) => reply(["p1_f0"], n === 1 ? hard : undefined));
     const got: Record<string, Explanation> = {};
-    await explainFields([fields[0]!], "es", signal(), (batch) => Object.assign(got, batch));
+    await explainFields(about, [fields[0]!], "es", signal(), (batch) => Object.assign(got, batch));
     expect(fake.requests).toHaveLength(2);
     expect(asked(fake.requests[1]!)).toContain("grade 6");
     expect(got.p1_f0!.english).toBe("Write your name here.");

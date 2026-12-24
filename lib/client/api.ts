@@ -112,13 +112,14 @@ export async function verify(
 }
 
 export async function explain(
+  { title, issuer }: Pick<FormDoc, "title" | "issuer">,
   fields: readonly FormField[],
   language: LanguageCode,
   signal: AbortSignal,
   onBatch: (explanations: Record<string, Explanation>, usage: UsageRecord[]) => void,
 ): Promise<string[]> {
   let failed: string[] = [];
-  await streamLines("/api/explain", { fields, language }, signal, (line) => {
+  await streamLines("/api/explain", { about: { title, issuer }, fields, language }, signal, (line) => {
     if (line.type === "batch") onBatch(line.explanations as Record<string, Explanation>, line.usage as UsageRecord[]);
     if (line.type === "result") failed = line.failed as string[];
   });

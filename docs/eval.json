@@ -102,7 +102,7 @@
    "explanations": {
     "count": 31,
     "failed": 0,
-    "grade": 2.5897478507155935,
+    "grade": 2.8191422851731422,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -124,8 +124,8 @@
     "seconds": 5.084
    },
    "secondsToRead": 93.559,
-   "secondsToExplain": 5.566,
-   "paidPriceUsd": 0.0357792,
+   "secondsToExplain": 5.431,
+   "paidPriceUsd": 0.03594945,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -239,8 +239,8 @@
    "explanations": {
     "count": 25,
     "failed": 0,
-    "grade": 3.4834945165945186,
-    "aboveGrade8": 1
+    "grade": 3.345608912525384,
+    "aboveGrade8": 0
    },
    "finePrint": {
     "clauses": 0,
@@ -261,8 +261,8 @@
     "seconds": 6.051
    },
    "secondsToRead": 48.423,
-   "secondsToExplain": 9.194,
-   "paidPriceUsd": 0.02143495,
+   "secondsToExplain": 11.226,
+   "paidPriceUsd": 0.022449,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -379,8 +379,8 @@
    "explanations": {
     "count": 19,
     "failed": 0,
-    "grade": 3.6180347715935426,
-    "aboveGrade8": 1
+    "grade": 3.1782480867721157,
+    "aboveGrade8": 0
    },
    "finePrint": {
     "clauses": 3,
@@ -401,8 +401,8 @@
     "seconds": 9.955
    },
    "secondsToRead": 49.42,
-   "secondsToExplain": 2.521,
-   "paidPriceUsd": 0.05548900000000001,
+   "secondsToExplain": 2.762,
+   "paidPriceUsd": 0.05416410000000001,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -411,7 +411,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 2
+     "gemini-3.1-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -507,8 +507,8 @@
    "explanations": {
     "count": 26,
     "failed": 0,
-    "grade": 4.62904657001198,
-    "aboveGrade8": 1
+    "grade": 3.3469364678810387,
+    "aboveGrade8": 2
    },
    "finePrint": {
     "clauses": 0,
@@ -531,8 +531,8 @@
     "seconds": 843.319
    },
    "secondsToRead": 66.191,
-   "secondsToExplain": 3.363,
-   "paidPriceUsd": 0.03696384999999999,
+   "secondsToExplain": 3.689,
+   "paidPriceUsd": 0.037356099999999996,
    "answers": {
     "extract": {
      "gemini-helium": 1,
@@ -638,8 +638,8 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 3.3358362849271956,
-    "aboveGrade8": 1
+    "grade": 4.0104804160486,
+    "aboveGrade8": 2
    },
    "finePrint": {
     "clauses": 2,
@@ -660,8 +660,8 @@
     "seconds": 5.083
    },
    "secondsToRead": 186.265,
-   "secondsToExplain": 3.466,
-   "paidPriceUsd": 0.101081,
+   "secondsToExplain": 3.317,
+   "paidPriceUsd": 0.10088250000000001,
    "answers": {
     "extract": {
      "gemini-helium": 2
@@ -670,7 +670,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 2
+     "gemini-3.1-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -782,8 +782,8 @@
    "explanations": {
     "count": 21,
     "failed": 0,
-    "grade": 3.9179444122051614,
-    "aboveGrade8": 1
+    "grade": 3.602220398648971,
+    "aboveGrade8": 0
    },
    "finePrint": {
     "clauses": 3,
@@ -804,8 +804,8 @@
     "seconds": 4.603
    },
    "secondsToRead": 34.963,
-   "secondsToExplain": 4.897,
-   "paidPriceUsd": 0.019718899999999998,
+   "secondsToExplain": 7.34,
+   "paidPriceUsd": 0.019561099999999998,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -814,8 +814,8 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 1,
-     "gemini-3.1-flash-lite": 1
+     "gemini-3.1-flash-lite": 1,
+     "gemini-3.5-flash-lite": 1
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -918,7 +918,7 @@
    "explanations": {
     "count": 20,
     "failed": 0,
-    "grade": 2.777499267399269,
+    "grade": 2.3804793539793545,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -940,8 +940,8 @@
     "seconds": 4.481
    },
    "secondsToRead": 75.168,
-   "secondsToExplain": 10.031,
-   "paidPriceUsd": 0.01919685,
+   "secondsToExplain": 6.892,
+   "paidPriceUsd": 0.0191854,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 3
@@ -950,8 +950,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 1,
-     "gemini-3.1-flash-lite": 1
+     "gemini-3.1-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1087,7 +1086,7 @@
    "explanations": {
     "count": 57,
     "failed": 0,
-    "grade": 3.1273261455712187,
+    "grade": 3.4194185631235507,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1109,8 +1108,8 @@
     "seconds": 4.17
    },
    "secondsToRead": 48.027,
-   "secondsToExplain": 3.51,
-   "paidPriceUsd": 0.043857799999999995,
+   "secondsToExplain": 11.646,
+   "paidPriceUsd": 0.045584150000000004,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 2
@@ -1119,7 +1118,8 @@
      "gemini-3.5-flash-lite": 2
     },
     "explain": {
-     "gemini-3.1-flash-lite": 5
+     "gemini-3.5-flash-lite": 3,
+     "gemini-3.1-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 2
@@ -1225,7 +1225,7 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 1.770306272674695,
+    "grade": 2.3657909262454733,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1247,8 +1247,8 @@
     "seconds": 3.724
    },
    "secondsToRead": 23.338,
-   "secondsToExplain": 12.07,
-   "paidPriceUsd": 0.018712950000000002,
+   "secondsToExplain": 3.192,
+   "paidPriceUsd": 0.0178729,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -1257,7 +1257,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 2
+     "gemini-3.1-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1353,7 +1353,7 @@
    "explanations": {
     "count": 13,
     "failed": 0,
-    "grade": 1.5280557451598187,
+    "grade": 1.6902459230061049,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1375,8 +1375,8 @@
     "seconds": 3.645
    },
    "secondsToRead": 21.761,
-   "secondsToExplain": 6.167,
-   "paidPriceUsd": 0.039162350000000005,
+   "secondsToExplain": 3.186,
+   "paidPriceUsd": 0.03944135000000001,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -1410,7 +1410,7 @@
    "wrong": [],
    "secondsPerTurn": 9.39555,
    "paidPriceUsd": 0.06225291999999999,
-   "fromCache": false
+   "fromCache": true
   },
   {
    "form": "medicare-l564",
@@ -1442,7 +1442,7 @@
    ],
    "secondsPerTurn": 8.597833333333334,
    "paidPriceUsd": 0.02267588,
-   "fromCache": false
+   "fromCache": true
   },
   {
    "form": "address-change",
@@ -1457,7 +1457,7 @@
    "wrong": [],
    "secondsPerTurn": 5.61625,
    "paidPriceUsd": 0.0078838,
-   "fromCache": false
+   "fromCache": true
   },
   {
    "form": "school-bus",
@@ -1472,7 +1472,7 @@
    "wrong": [],
    "secondsPerTurn": 4.424235294117647,
    "paidPriceUsd": 0.050190989999999984,
-   "fromCache": false
+   "fromCache": true
   },
   {
    "form": "rent-help",
@@ -1487,7 +1487,7 @@
    "wrong": [],
    "secondsPerTurn": 5.496352941176471,
    "paidPriceUsd": 0.052871449999999987,
-   "fromCache": false
+   "fromCache": true
   }
  ],
  "refusals": [

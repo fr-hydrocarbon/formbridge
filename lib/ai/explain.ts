@@ -1,5 +1,5 @@
 import "server-only";
-import { ExplanationBatchSchema, type Explanation, type ExplanationBatch, type FormField } from "@/lib/form/schema";
+import { ExplanationBatchSchema, type Explanation, type ExplanationBatch, type FormDoc, type FormField } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
 import { averageGrade } from "@/lib/text/readability";
@@ -17,12 +17,15 @@ const CALLS_AT_ONCE = 3;
 const GRADE_LIMIT = 8;
 
 type Stored = { value: ExplanationBatch; usage: UsageRecord[] };
+/** What the paper says about itself. Without it, nobody can tell which member number is meant. */
+export type AboutForm = Pick<FormDoc, "title" | "issuer">;
 
 /**
  * Component D. Fields are split into small groups that run side by side, and each group is
  * handed over as soon as it is ready. One failed group does not lose the others.
  */
 export async function explainFields(
+  about: AboutForm,
   fields: readonly FormField[],
   language: LanguageCode,
   signal: AbortSignal,
@@ -38,7 +41,7 @@ export async function explainFields(
     while (next < groups.length) {
       const group = groups[next++]!;
       try {
-        const { value, usage } = await explainGroup(group, language, signal);
+        const { value, usage } = await explainGroup(about, group, language, signal);
         const byId: Record<string, Explanation> = {};
         for (const e of value.explanations) byId[e.id] = { english: e.english.trim(), translated: e.translated.trim() };
         onBatch(byId, usage);
@@ -52,8 +55,10 @@ export async function explainFields(
   return { failed, firstError };
 }
 
-async function explainGroup(group: readonly FormField[], language: LanguageCode, signal: AbortSignal): Promise<Stored> {
+async function explainGroup(about: AboutForm, group: readonly FormField[], language: LanguageCode, signal: AbortSignal): Promise<Stored> {
   const request = JSON.stringify({
+    form: about.title,
+    issued_by: about.issuer,
     language: LANGUAGES[language].prompt,
     fields: group.map((f) => ({
       id: f.id,

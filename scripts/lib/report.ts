@@ -213,7 +213,7 @@ export function writeReport(result: EvalResult): string {
           dollars(f.paidPriceUsd),
         ]),
       ),
-      `Time to read is the wait before the review screen: median ${head.timeToRead}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
+      `Time to read is the wait before the review screen: median ${head.timeToRead}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers, the explanations and the risk scan would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
       "Who answered. The first model in each row is the first choice, the others are stand-bys. They step in when it is busy, or when it has not begun to answer after some seconds:",
       table(["Component", "Answers"], [
         answersOf(forms, "extract", "first_reader", "First reader"),

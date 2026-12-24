@@ -150,7 +150,7 @@ async function readForm(label: Label): Promise<Reading> {
 
   const explained: Record<string, Explanation> = {};
   const explaining: UsageRecord[] = [];
-  const { failed } = await explainFields([...form.fields, ...missed], "es", signal(), (batch, used) => {
+  const { failed } = await explainFields(form, [...form.fields, ...missed], "es", signal(), (batch, used) => {
     Object.assign(explained, batch);
     explaining.push(...used);
   });

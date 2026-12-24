@@ -41,17 +41,17 @@ The line finder was built with these forms, so the two numbers about crosses and
 | Form | Kind | Fields found | Invented | Flagged | Crosses and lines hit | Time to read | Paid price |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | clinic-intake, en, 1 p. | clean scan | 28/28 (100.0%) | 3 | 0 of 31 | 37/37 (100.0%) | 94 s | $0.036 |
-| medicare-l564 (real), en, 1 p. | clean scan | 24/25 (96.0%) | 1 | 0 of 25 | 27/27 (100.0%) | 49 s | $0.022 |
-| tax-w4 (real), en, 1 p. | PDF | 18/19 (94.7%) | 1 | 0 of 19 | 18/18 (100.0%) | 50 s | $0.056 |
-| medicare-l564-spanish (real), es, 3 p. | PDF | 26/26 (100.0%) | 0 | 0 of 26 | 28/28 (100.0%) | 67 s | $0.037 |
-| school-arabic, ar, 1 p. | clean scan | 22/22 (100.0%) | 0 | 0 of 22 | 24/24 (100.0%) | 187 s | $0.102 |
+| medicare-l564 (real), en, 1 p. | clean scan | 24/25 (96.0%) | 1 | 0 of 25 | 27/27 (100.0%) | 49 s | $0.023 |
+| tax-w4 (real), en, 1 p. | PDF | 18/19 (94.7%) | 1 | 0 of 19 | 18/18 (100.0%) | 50 s | $0.055 |
+| medicare-l564-spanish (real), es, 3 p. | PDF | 26/26 (100.0%) | 0 | 0 of 26 | 28/28 (100.0%) | 67 s | $0.038 |
+| school-arabic, ar, 1 p. | clean scan | 22/22 (100.0%) | 0 | 0 of 22 | 24/24 (100.0%) | 187 s | $0.101 |
 | rent-help, en, 1 p. | phone photo | 21/21 (100.0%) | 0 | 0 of 21 | 25/26 (96.1%) | 35 s | $0.020 |
 | school-bus, en, 1 p. | phone photo, turned | 20/20 (100.0%) | 0 | 0 of 20 | 25/25 (100.0%) | 76 s | $0.020 |
-| food-benefits, en, 2 p. | PDF with tables | 57/57 (100.0%) | 0 | 0 of 57 | 58/58 (100.0%) | 49 s | $0.044 |
-| address-change, en, 1 p. | handwritten | 20/20 (100.0%) | 2 | 0 of 22 | 4/4 (100.0%) | 24 s | $0.019 |
+| food-benefits, en, 2 p. | PDF with tables | 57/57 (100.0%) | 0 | 0 of 57 | 58/58 (100.0%) | 49 s | $0.046 |
+| address-change, en, 1 p. | handwritten | 20/20 (100.0%) | 2 | 0 of 22 | 4/4 (100.0%) | 24 s | $0.018 |
 | prize-scam, en, 1 p. | scam form | 13/13 (100.0%) | 0 | 0 of 13 | 11/11 (100.0%) | 22 s | $0.040 |
 
-Time to read is the wait before the review screen: median 49 s, slowest 187 s. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most 13 s. The run cost nothing. On the paid plan both readers and the explanations would cost: median $0.037 for each form, total $0.392.
+Time to read is the wait before the review screen: median 49 s, slowest 187 s. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most 12 s. The run cost nothing. On the paid plan both readers, the explanations and the risk scan would cost: median $0.037 for each form, total $0.393.
 
 Who answered. The first model in each row is the first choice, the others are stand-bys. They step in when it is busy, or when it has not begun to answer after some seconds:
 
@@ -59,12 +59,12 @@ Who answered. The first model in each row is the first choice, the others are st
 | --- | ---: |
 | First reader | Gemini Helium: 5, Gemini 4 Hydrogen: 0, Gemini 3.1 Flash-Lite: 11 |
 | Second reader | Gemini 3.5 Flash-Lite: 10, Gemini 3.8 Flash: 0, Gemini 3.6 Flash: 1 |
-| Explanations | Gemini 3.1 Flash-Lite: 17, Gemini 3.5 Flash-Lite: 9 |
+| Explanations | Gemini 3.1 Flash-Lite: 21, Gemini 3.5 Flash-Lite: 5 |
 | Risk scan | Gemini 3.5 Flash-Lite: 10, Gemini 3.1 Flash-Lite: 3 |
 
 ## Explanations
 
-256 English explanations. Average Flesch-Kincaid grade 3.2, target 6. Above grade 8: 5. Not delivered: 0. The formula only works for English, so the translations are not graded.
+256 English explanations. Average Flesch-Kincaid grade 3.2, target 6. Above grade 8: 4. Not delivered: 0. The formula only works for English, so the translations are not graded.
 
 ## Fine print
 

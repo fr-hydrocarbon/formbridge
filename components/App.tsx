@@ -89,9 +89,9 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     goTo("add");
   };
 
-  const explainAll = async (fields: readonly FormField[], signal: AbortSignal) => {
+  const explainAll = async (about: FormDoc, fields: readonly FormField[], signal: AbortSignal) => {
     try {
-      await explain(fields, language, signal, (batch, used) => {
+      await explain(about, fields, language, signal, (batch, used) => {
         setExplanations((now) => ({ ...now, ...batch }));
         addUsage(used);
       });
@@ -142,7 +142,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       setDecoys(result.decoys);
       addUsage(result.usage);
       swapTo("review");
-      void explainAll([...result.form.fields, ...result.missed], controller.signal);
+      void explainAll(result.form, [...result.form.fields, ...result.missed], controller.signal);
       scanPages(result.pages, result.pages.map((_, i) => i + 1), result.form.fields, controller.signal);
     } catch {
       // Each page shows its own reason on the reading screen.
