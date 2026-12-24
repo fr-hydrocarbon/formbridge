@@ -70,7 +70,7 @@ What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scrip
 
 Five made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic, English, French and Chinese. The agent was improved by watching the first three. The other two were written after that and were never used to improve it.
 
-The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. TODO: a person checks them against the pages.
+The test set is [10 forms with 251 labelled fields](samples/README.md). Three are real US federal forms. The other seven were drawn for this project. Their phone photos and handwriting are **simulated**, which is easier than real life. The labels were written with an AI coding assistant. A person checked them on the pages before the final measurement, and [ten places were corrected](samples/README.md#how-the-labels-were-made).
 
 ### Where the ink lands
 

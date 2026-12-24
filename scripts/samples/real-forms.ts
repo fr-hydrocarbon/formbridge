@@ -4,8 +4,9 @@ import type { TruthField } from "./paper";
 /**
  * Hand-written ground truth for three real US federal forms. Works of the US government
  * are in the public domain (17 U.S.C. 105). Labels were typed in from the printed page.
- * Box positions come from the fillable fields in the official PDF files, except the W-4
- * signature line, which has none and was measured on the page.
+ * Box positions come from the fillable fields in the official PDF files. Two were measured on
+ * the page: the W-4 signature line, which has no such field, and the yes and no circles of the
+ * English Medicare form, whose fields are 5 mm wide around a printed circle of 3 mm.
  */
 export type RealForm = { id: string; language: string; title: string; source: string; page: number; fields: TruthField[] };
 
@@ -65,18 +66,18 @@ export function medicareEnglish(): RealForm {
   f.add("zip", "ZIP code", "text", box(0.7696, 0.332, 0.8982, 0.3512), { also: ["number", "id_number", "address"], cells: 5 });
 
   f.part("Section B: To be completed by employer", "someone_else");
-  f.yesNo("covered", "Is (or was) the applicant covered under an employer group health plan?", yn, box(0.8186, 0.4211, 0.8422, 0.4393), box(0.8841, 0.4211, 0.9076, 0.4393));
+  f.yesNo("covered", "Is (or was) the applicant covered under an employer group health plan?", yn, box(0.8228, 0.4245, 0.8374, 0.4358), box(0.8879, 0.4245, 0.9032, 0.4358));
   f.add("coverage_started", "If yes, give the date the applicant's coverage started (mm/yyyy)", "date", box(0.5748, 0.4385, 0.7356, 0.4579), { cells: 6 });
-  f.yesNo("coverage_end", "Did the coverage end?", yn, box(0.8186, 0.4665, 0.8422, 0.4847), box(0.8841, 0.4665, 0.9087, 0.4847));
+  f.yesNo("coverage_end", "Did the coverage end?", yn, box(0.8228, 0.4699, 0.8374, 0.4815), box(0.8879, 0.4699, 0.9031, 0.4815));
   f.add("coverage_ended", "If yes, give the date the applicant's coverage ended (mm/yyyy)", "date", box(0.5684, 0.485, 0.7292, 0.5044), { cells: 6 });
   f.add("worked_from", "When did the employee work for your company? From (mm/yyyy)", "date", box(0.2031, 0.5286, 0.3637, 0.5482), { cells: 6 });
   f.add("worked_to", "When did the employee work for your company? To (mm/yyyy)", "date", box(0.5176, 0.5286, 0.6782, 0.5482), { cells: 6 });
-  f.yesNo("still_employed", "Still employed?", yn, box(0.8186, 0.5299, 0.8422, 0.5481), box(0.8841, 0.5299, 0.9076, 0.5481));
+  f.yesNo("still_employed", "Still employed?", yn, box(0.8228, 0.5334, 0.8374, 0.5447), box(0.8879, 0.5334, 0.9032, 0.5447));
   const payer = "If you're a large group health plan and the applicant is disabled, list all months your group health plan was primary payer.";
   f.add("payer_from", `${payer} From (mm/yyyy)`, "date", box(0.2051, 0.5891, 0.3657, 0.6085), { cells: 6 });
   f.add("payer_to", `${payer} To (mm/yyyy)`, "date", box(0.5237, 0.5891, 0.6843, 0.6095), { cells: 6 });
-  f.yesNo("hours_bank", "Is (or was) the applicant covered under an Hours Bank Arrangement?", yn, box(0.8186, 0.6526, 0.8422, 0.6708), box(0.8841, 0.6531, 0.9075, 0.6712));
-  f.yesNo("hours_left", "If yes, does the applicant have hours left in reserve?", yn, box(0.8186, 0.6736, 0.8427, 0.6918), box(0.8841, 0.6732, 0.9086, 0.6914));
+  f.yesNo("hours_bank", "Is (or was) the applicant covered under an Hours Bank Arrangement?", yn, box(0.8228, 0.6563, 0.8374, 0.668), box(0.8882, 0.6563, 0.9031, 0.668));
+  f.yesNo("hours_left", "If yes, does the applicant have hours left in reserve?", yn, box(0.8228, 0.6767, 0.8374, 0.688), box(0.8881, 0.6767, 0.9032, 0.688));
   f.add("hours_ended", "Date reserve hours ended or will be used? (mm/yyyy)", "date", box(0.488, 0.7035, 0.6486, 0.723), { cells: 6 });
   f.add("official_signature", "Signature of company official", "signature", box(0.0594, 0.7829, 0.7044, 0.8063));
   f.add("official_date", "Date signed (mm/dd/yyyy)", "signature", box(0.7096, 0.7861, 0.9285, 0.8055), { also: ["date"], cells: 8 });

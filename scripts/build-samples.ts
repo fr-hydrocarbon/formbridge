@@ -13,7 +13,7 @@ import type { Box } from "@/lib/form/schema";
 import type { Sample } from "@/lib/samples";
 import { pdfToPages } from "./lib/node-pages";
 import { addressChange, clinicIntake, foodBenefits, prizeScam, rentHelp, schoolArabic, schoolBus } from "./samples/made-forms";
-import { BASE_CSS, type Line, type MadeForm, type TruthField } from "./samples/paper";
+import { BASE_CSS, type Corner, type Line, type MadeForm, type TruthField } from "./samples/paper";
 import { medicareEnglish, medicareSpanish, taxW4, type RealForm } from "./samples/real-forms";
 
 const root = path.resolve(import.meta.dirname, "../samples");
@@ -41,8 +41,8 @@ const gallery: Sample[] = [];
 const html = (form: MadeForm, body: string, extraCss = "") =>
   `<!doctype html><html lang="${form.language}"><meta charset="utf-8"><style>${BASE_CSS}${form.css}${extraCss}</style><body>${body}</body></html>`;
 
-/** Reads the position of every answer space from the page as drawn, tilt and all. */
-async function measure(page: Page, fields: TruthField[], frame: string): Promise<TruthField[]> {
+/** Reads the position of every answer space from the page as drawn, tilt and all. On a slanted page it adds the true outlines. */
+async function measure(page: Page, fields: TruthField[], frame: string, slanted = false): Promise<TruthField[]> {
   // tsx wraps named functions in a helper that does not exist inside the page.
   await page.evaluate("globalThis.__name = (f) => f");
   const found = await page.evaluate((selector) => {
@@ -57,33 +57,49 @@ async function measure(page: Page, fields: TruthField[], frame: string): Promise
       return own ? [...document.querySelectorAll(".page")].indexOf(own) : 0;
     };
     // A dot without any size, put into a corner for a moment, shows where that corner is on a tilted page.
-    const corner = (element: HTMLElement, side: "left" | "right") => {
+    const corner = (element: HTMLElement, side: "left" | "right", edge: "top" | "bottom" = "bottom") => {
       const dot = document.createElement("i");
-      dot.style.cssText = `position:absolute;${side}:0;bottom:0;width:0;height:0;margin:0;border:0`;
+      dot.style.cssText = `position:absolute;${side}:0;${edge}:0;width:0;height:0;margin:0;border:0`;
+      const before = element.style.position;
+      element.style.position = "relative";
       element.append(dot);
       const { x1, y1 } = at(dot, pageOf(element));
       dot.remove();
-      return [x1, y1] as const;
+      element.style.position = before;
+      return { x: x1, y: y1 };
     };
+    const outline = (e: HTMLElement) => [corner(e, "left", "top"), corner(e, "right", "top"), corner(e, "right"), corner(e, "left")];
     const boxes: Record<string, Box> = {};
     const lines: Record<string, Line> = {};
+    const outlines: Record<string, Corner[]> = {};
     for (const e of document.querySelectorAll<HTMLElement>("[data-field]")) {
       boxes[e.dataset.field!] = at(e, pageOf(e));
+      outlines[e.dataset.field!] = outline(e);
       if (!e.matches(".space")) continue;
-      const [[x1, y1], [x2, y2]] = [corner(e, "left"), corner(e, "right")];
-      if (Math.abs(y1 - y2) > 0.0005) lines[e.dataset.field!] = { x1, y1, x2, y2 };
+      const [from, to] = [corner(e, "left"), corner(e, "right")];
+      if (Math.abs(from.y - to.y) > 0.0005) lines[e.dataset.field!] = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
     }
-    for (const e of document.querySelectorAll<HTMLElement>("[data-option]")) boxes[e.dataset.option!] = at(e, pageOf(e));
-    return { boxes, lines };
+    for (const e of document.querySelectorAll<HTMLElement>("[data-option]")) {
+      boxes[e.dataset.option!] = at(e, pageOf(e));
+      outlines[e.dataset.option!] = outline(e);
+    }
+    return { boxes, lines, outlines };
   }, frame);
-  const tidy = <T extends Box | Line>(box: T | undefined): T | null =>
+  const tidy = <T extends Box | Line | Corner>(box: T | undefined): T | null =>
     box ? (Object.fromEntries(Object.entries(box).map(([k, v]) => [k, Number(v.toFixed(4))])) as T) : null;
+  const outline = (id: string) => found.outlines[id]!.map((c) => tidy(c)!);
   return fields.map((f) => {
     const own = tidy(found.boxes[f.id]);
     const line = tidy(found.lines[f.id]);
     if (!own) throw new Error(`${f.id} is in the truth but not on the page`);
     if (own.y2 > 1 || own.x2 > 1 || own.x1 < 0 || own.y1 < 0) throw new Error(`${f.id} runs off the page`);
-    return { ...f, box: own, ...(line ? { line } : {}), option_boxes: f.options.map((_, i) => tidy(found.boxes[`${f.id}:${i}`])) };
+    return {
+      ...f,
+      box: own,
+      ...(line ? { line } : {}),
+      option_boxes: f.options.map((_, i) => tidy(found.boxes[`${f.id}:${i}`])),
+      ...(slanted ? { outline: outline(f.id), option_outlines: f.options.map((_, i) => outline(`${f.id}:${i}`)) } : {}),
+    };
   });
 }
 
@@ -119,13 +135,13 @@ async function withNoise(png: Buffer, sigma: number, quality: number): Promise<B
   return sharp(png).flatten({ background: "#fff" }).blur(0.45).composite([{ input: noise, blend: "soft-light" }]).jpeg({ quality }).toBuffer();
 }
 
-async function shoot(browser: Browser, form: MadeForm, viewport: { width: number; height: number }, body: string, css: string) {
+async function shoot(browser: Browser, form: MadeForm, viewport: { width: number; height: number }, body: string, css: string, slanted = false) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const page = await context.newPage();
   await page.setContent(html(form, body, css));
   await page.evaluate(() => document.fonts.ready);
   const png = await page.screenshot({ type: "png" });
-  const fields = await measure(page, form.fields, "body");
+  const fields = await measure(page, form.fields, "body", slanted);
   await context.close();
   return { png, fields };
 }
@@ -143,7 +159,7 @@ async function cleanScan(browser: Browser, form: MadeForm, kind: Label["kind"]) 
 async function phonePhoto(browser: Browser, form: MadeForm, look: { css: string; overlay: string; sideways: boolean }) {
   const css = `body{width:${PHOTO.width}px;height:${PHOTO.height}px;overflow:hidden;background:repeating-linear-gradient(92deg,#6d4a30 0 7px,#75523a 7px 15px,#66452c 15px 21px);display:grid;place-items:center;perspective:1900px}.page{flex:none;background:#fbfaf5;box-shadow:0 14px 50px #0009}${look.css}`;
   const body = `${page1(form)}${look.overlay}`;
-  const shot = await shoot(browser, form, PHOTO, body, css);
+  const shot = await shoot(browser, form, PHOTO, body, css, true);
   let png: Buffer = shot.png;
   let fields = shot.fields;
   if (look.sideways) {
@@ -152,7 +168,15 @@ async function phonePhoto(browser: Browser, form: MadeForm, look: { css: string;
     const turn = (b: Box | null): Box | null =>
       b && { x1: b.y1, y1: Number((1 - b.x2).toFixed(4)), x2: b.y2, y2: Number((1 - b.x1).toFixed(4)) };
     const turnLine = (l: Line): Line => ({ x1: l.y1, y1: Number((1 - l.x1).toFixed(4)), x2: l.y2, y2: Number((1 - l.x2).toFixed(4)) });
-    fields = fields.map((f) => ({ ...f, box: turn(f.box), ...(f.line ? { line: turnLine(f.line) } : {}), option_boxes: f.option_boxes.map(turn) }));
+    const turnCorner = (c: Corner): Corner => ({ x: c.y, y: Number((1 - c.x).toFixed(4)) });
+    fields = fields.map((f) => ({
+      ...f,
+      box: turn(f.box),
+      ...(f.line ? { line: turnLine(f.line) } : {}),
+      option_boxes: f.option_boxes.map(turn),
+      outline: f.outline!.map(turnCorner),
+      option_outlines: f.option_outlines!.map((o) => o.map(turnCorner)),
+    }));
   }
   const file = `${form.id}-photo.jpg`;
   await savePicture(file, await withNoise(png, 13, 80));

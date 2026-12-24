@@ -118,6 +118,20 @@ describe("places on the page", () => {
     expect(turned!.line!.x2).toBeCloseTo(0.5, 10);
   });
 
+  it("turns the outlines with the page, so that they stay on their boxes", () => {
+    const outline = [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.1 }, { x: 0.5, y: 0.13 }, { x: 0.1, y: 0.13 }];
+    const flat = truth({ id: "a", label: "A", outline, option_outlines: [outline] });
+    for (const degrees of [90, 180, 270] as const) {
+      const [turned] = turnFields([flat], degrees);
+      for (const corners of [turned!.outline!, turned!.option_outlines![0]!]) {
+        expect(Math.min(...corners.map((c) => c.x))).toBeCloseTo(turned!.box!.x1, 10);
+        expect(Math.max(...corners.map((c) => c.x))).toBeCloseTo(turned!.box!.x2, 10);
+        expect(Math.min(...corners.map((c) => c.y))).toBeCloseTo(turned!.box!.y1, 10);
+        expect(Math.max(...corners.map((c) => c.y))).toBeCloseTo(turned!.box!.y2, 10);
+      }
+    }
+  });
+
   it("knows whether something is roughly in the right place", () => {
     expect(lands(box(0.1, 0.1, 0.3, 0.12), box(0.1, 0.1, 0.5, 0.13))).toBe(true);
     expect(lands(box(0.1, 0.2, 0.3, 0.22), box(0.1, 0.1, 0.5, 0.13))).toBe(false);
@@ -309,6 +323,32 @@ describe("ground truth", () => {
       label.fields.map((f) => field({ id: f.id, page: f.page, label: f.label, box: f.box, options: f.options.map((o) => ({ label: o, box: null })) })),
     );
     for (const f of label.fields) expect(pairs.get(f.id)?.id).toBe(f.id);
+  });
+
+  it("keeps every tick target as small as the printed box, or a cross beside it would count as a hit", () => {
+    for (const label of labels) {
+      for (const f of label.fields) {
+        for (const b of f.type === "checkbox" ? [f.box!] : f.option_boxes) {
+          // 4 mm on a letter-size page. The largest printed box is 3.6 mm wide.
+          expect(Math.max(b!.x2 - b!.x1, b!.y2 - b!.y1), `${label.id} ${f.id}`).toBeLessThan(4 / 215.9);
+        }
+      }
+    }
+  });
+
+  it("has the true outline of every space on the slanted photos, inside its box", () => {
+    for (const label of labels.filter((l) => l.kind === "phone_photo")) {
+      for (const f of label.fields) {
+        expect(f.outline).toHaveLength(4);
+        expect(f.option_outlines).toHaveLength(f.options.length);
+        for (const { x, y } of f.outline!) {
+          expect(x).toBeGreaterThanOrEqual(f.box!.x1 - 0.0005);
+          expect(x).toBeLessThanOrEqual(f.box!.x2 + 0.0005);
+          expect(y).toBeGreaterThanOrEqual(f.box!.y1 - 0.0005);
+          expect(y).toBeLessThanOrEqual(f.box!.y2 + 0.0005);
+        }
+      }
+    }
   });
 
   it("only gives the made-up people facts for fields that exist and that they may answer", () => {

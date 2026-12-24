@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import type { Box } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
-import type { Line, TruthField } from "../samples/paper";
+import type { Corner, Line, TruthField } from "../samples/paper";
 import { fileToPages, type NodePage } from "./node-pages";
 
 /** Ground truth for the sample forms, and the exact page pictures the app would send. */
@@ -55,12 +55,20 @@ function turnLine({ x1, y1, x2, y2 }: Line, degrees: Degrees): Line {
   return { x1: y1, y1: 1 - x1, x2: y2, y2: 1 - x2 };
 }
 
+function turnCorner({ x, y }: Corner, degrees: Degrees): Corner {
+  if (degrees === 90) return { x: 1 - y, y: x };
+  if (degrees === 180) return { x: 1 - x, y: 1 - y };
+  return { x: y, y: 1 - x };
+}
+
 export const turnFields = (fields: readonly TruthField[], degrees: Degrees): TruthField[] =>
   fields.map((f) => ({
     ...f,
     box: f.box && turnBox(f.box, degrees),
     line: f.line && turnLine(f.line, degrees),
     option_boxes: f.option_boxes.map((b) => b && turnBox(b, degrees)),
+    outline: f.outline?.map((c) => turnCorner(c, degrees)),
+    option_outlines: f.option_outlines?.map((o) => o.map((c) => turnCorner(c, degrees))),
   }));
 
 export async function turnPicture(page: NodePage, degrees: Degrees): Promise<NodePage> {

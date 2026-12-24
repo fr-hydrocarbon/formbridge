@@ -24,10 +24,17 @@ The two phone photos are pages drawn in perspective with glare, shadow and noise
 ## How the labels were made
 
 - Made-up forms: each question is written once in [`made-forms.ts`](../scripts/samples/made-forms.ts), and that line makes both the printed form and its label. Positions are measured on the finished page.
-- Real forms: the labels were typed in from the printed page in [`real-forms.ts`](../scripts/samples/real-forms.ts). Positions come from the fillable fields in the official files.
-- `npx tsx scripts/show-labels.ts` draws every label over its page, to check them by eye.
+- Real forms: the labels were typed in from the printed page in [`real-forms.ts`](../scripts/samples/real-forms.ts). Positions come from the fillable fields in the official files, or were measured on the page where those do not fit the print.
+- `npx tsx scripts/show-labels.ts` draws one sheet for each page, with every label numbered on the page and listed beside it.
 
-**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before any model had read the forms. The app is measured against them, so a person has to check them too. TODO: name and date of that check.
+![One of these sheets: the rent help form with its 21 labelled spaces](label-sheet.jpg)
+
+**Who labelled them:** the labels were written with Claude Code, the coding assistant used for this project, before any model had read the forms.
+
+**Who checked them:** the app is measured against the labels, so a person had to look at them too. On 24 December 2026, before the final measurement, the maker of this project went through the 11 pages that have fields, with the labels drawn on them. Nine pages were fine. The two photos were not. Claude Code then compared all 251 labels with the print once more: wording, type, required mark, choices, who fills it in, handwriting, and place. This came out of it:
+
+- `rent-help` and `school-bus`: the labels were right, the drawing was wrong. It showed the straight box around each slanted space. The sheets now show the true outline, and the sideways photo upright.
+- `medicare-l564`: the ten places for yes and no were 5 mm wide, around printed circles of 3 mm. They now fit the print. This makes the test harder, because a cross beside the circle no longer counts.
 
 **Corrected after the first real readings.** On 23 December 2026 the first readings differed from the labels in a few places, and each place was looked up on the page. Where the model was wrong, the label stayed. Where the label was wrong, it was corrected:
 
