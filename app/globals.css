@@ -34,6 +34,8 @@
 html {
   font-size: 112.5%;
   -webkit-text-size-adjust: 100%;
+  /* Pulling the page down on a phone would reload it, and nothing is stored: every answer would be gone. */
+  overscroll-behavior-y: contain;
 }
 body {
   margin: 0;
@@ -156,7 +158,9 @@ button:disabled {
 }
 .header-actions {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 0.25rem;
 }
 .header-button {
   white-space: nowrap;
@@ -635,7 +639,7 @@ button:disabled {
 }
 .samples ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr));
   gap: 0.8rem;
   margin-top: 0.9rem;
 }
@@ -920,6 +924,9 @@ button:disabled {
 .field-body {
   display: grid;
   gap: 0.3rem;
+}
+.field-body * {
+  overflow-wrap: anywhere; /* An email address is one long word. */
 }
 .field-label {
   font-weight: 650;
@@ -1401,6 +1408,12 @@ button:disabled {
   }
   .test-mode {
     font-size: 0.66rem;
+  }
+}
+@media (max-width: 400px) {
+  .header-button {
+    padding-inline: 0.45rem;
+    font-size: 0.92rem;
   }
 }
 @media (max-width: 480px) {

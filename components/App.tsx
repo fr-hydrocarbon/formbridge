@@ -18,13 +18,11 @@ import { Interview } from "./Interview";
 import { ReadingScreen } from "./ReadingScreen";
 import { Review } from "./Review";
 import { useInterview } from "./useInterview";
+import { useSteps, type Step } from "./useSteps";
 import { Welcome } from "./Welcome";
-
-type Step = "welcome" | "add" | "reading" | "review" | "interview" | "finish";
 
 /** Everything lives in this tab. Closing it, or "Start over", removes the form and the answers. */
 export function App({ samples }: { samples: readonly Sample[] }) {
-  const [step, setStep] = useState<Step>("welcome");
   const [language, setLanguage] = useState<LanguageCode>("en");
   /** The language that was tapped, while its texts are on the way. */
   const [opening, setOpening] = useState<LanguageCode | null>(null);
@@ -73,10 +71,10 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasWork]);
 
-  const goTo = (next: Step) => {
-    setStep(next);
-    window.scrollTo({ top: 0 });
-  };
+  const { step, goTo, swapTo, goBack, startAgain } = useSteps((from, to) => {
+    if (from === "reading") work.current?.abort();
+    if (to === "interview") talk.goOn(); // Answers may have been changed on the last screen.
+  });
 
   const chooseLanguage = async (code: LanguageCode) => {
     hasChosen.current = true;
@@ -107,7 +105,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setAnswers({});
     setExplanations({});
     setProgress(Object.fromEntries(drafts.map((_, i) => [i + 1, { stage: "waiting", found: 0, error: null }])));
-    goTo("reading");
+    if (step === "reading") swapTo("reading");
+    else goTo("reading");
     try {
       const result = await readForm(drafts, controller.signal, (page, change) =>
         setProgress((now) => ({
@@ -121,7 +120,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       setMissed(result.missed);
       setDecoys(result.decoys);
       addUsage(result.usage);
-      goTo("review");
+      swapTo("review");
       void explainAll([...result.form.fields, ...result.missed], controller.signal);
     } catch {
       // Each page shows its own reason on the reading screen.
@@ -139,7 +138,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setExplanations({});
     setAnswers({});
     setUsage([]);
-    goTo("welcome");
+    startAgain();
   };
 
   const startQuestions = () => {
@@ -150,18 +149,14 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     talk.begin();
   };
 
-  const back: Partial<Record<Step, () => void>> = {
-    add: () => goTo("welcome"),
-    review: () => goTo("add"),
-    interview: () => goTo("review"),
-  };
+  const canGoBack: readonly Step[] = ["add", "review", "interview"];
   const common = { t, language };
 
   return (
     <div className="app" lang={shown} dir={LANGUAGES[shown].dir}>
       <Header
         {...common}
-        onLanguage={step === "add" ? () => goTo("welcome") : null}
+        onLanguage={step === "add" ? goBack : null}
         onStartOver={step === "welcome" ? null : startOver}
       />
       <Banner language={language} />
@@ -171,9 +166,9 @@ export function App({ samples }: { samples: readonly Sample[] }) {
         </p>
       )}
 
-      {back[step] && (
+      {canGoBack.includes(step) && (
         <p className="back">
-          <button type="button" className="link" onClick={back[step]}>
+          <button type="button" className="link" onClick={goBack}>
             {t("goBack")}
           </button>
         </p>
@@ -199,7 +194,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           pages={pages}
           progress={progress}
           onRetry={() => void read(pages)}
-          onBack={() => goTo("add")}
+          onBack={goBack}
           onRemovePage={(index) => {
             const rest = pages.filter((_, i) => i !== index);
             setPages(rest);
@@ -242,10 +237,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           usage={usage}
           isFree={service.free}
           onEdit={talk.edit}
-          onBack={() => {
-            goTo("interview");
-            talk.goOn();
-          }}
+          onBack={goBack}
         />
       )}
     </div>
