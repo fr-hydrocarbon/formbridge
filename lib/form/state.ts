@@ -25,7 +25,10 @@ export function handsOff(field: FormField): HandsOff | null {
 
 /** Something is, or may be, written in this space already. Ink on top of it would make both unreadable. */
 export const isTaken = ({ existingValue, check }: FormField): boolean =>
-  existingValue !== null || (check?.verdict === "disagree" && check.differences.includes("existing_value") && check.seenValue !== null);
+  isWriting(existingValue) || (check?.verdict === "disagree" && check.differences.includes("existing_value") && isWriting(check.seenValue));
+
+/** A printed "$" or "/  /" is not an answer. It is there to be written around. */
+const isWriting = (seen: string | null) => /[\p{L}\p{N}]/u.test(seen ?? "");
 
 /** Fields the interview may fill, in reading order. */
 export function askable(form: FormDoc): FormField[] {

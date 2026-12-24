@@ -229,10 +229,20 @@ describe("filled PDF", () => {
       field({ id: "same", existingValue: "xk-4471 9920" }),
       // Only the second reader saw something here. It may be right.
       field({ id: "maybe", check: { ...doubted, differences: [...doubted.differences], seenOptions: [] } }),
+      // A person has looked, and it is empty after all.
+      field({ id: "looked", check: { ...doubted, verdict: "decided", differences: [], seenOptions: [] } }),
+      field({ id: "price", type: "money", existingValue: "$" }),
       field({ id: "free" }),
     ];
-    const { bytes, notPlaced } = await build(fields, { other: answered("XK 4471 9920"), same: answered("XK 4471 9920"), maybe: answered("Haddad"), free: answered("Ana") });
-    expect((await read(bytes)).map((t) => t.text)).toEqual(["Ana"]);
+    const { bytes, notPlaced } = await build(fields, {
+      other: answered("XK 4471 9920"),
+      same: answered("XK 4471 9920"),
+      maybe: answered("Haddad"),
+      looked: answered("Rosa"),
+      price: answered("120"),
+      free: answered("Ana"),
+    });
+    expect((await read(bytes)).map((t) => t.text).sort()).toEqual(["120", "Ana", "Rosa"]);
     expect(Object.fromEntries(notPlaced)).toEqual({ other: "taken", maybe: "taken" });
     expect((await read(bytes, 2)).filter((t) => t.text.includes("[writeByHand]"))).toHaveLength(2);
   });
