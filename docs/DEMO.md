@@ -1,39 +1,58 @@
 # Demo video, 2:30 to 2:50
 
-The script follows the app as it is built. Lines marked **TODO** need something that does not exist yet: a real run, a link, or a decision.
+A script films the app: [`scripts/film-demo.ts`](../scripts/film-demo.ts) uses it like a person would, with a pointer that can be seen. Waiting is cut out, and the film says so. A person only has to speak over it.
 
-## Before recording
+Everything on screen is real: the app, the AI's answers and the finished PDF. The person, María López Rivera, is made up.
 
-1. Put the key in `.env.local`, run `npm run eval -- --ship`, and check that the review screen opens fast for the samples. Record on a day when enough free requests are left: the eval uses many of them, and one interview takes about 40. They come back at midnight in California.
-2. **Pick the form for 0:15.** It has to be one where the two readers really disagreed. Look under *Flagged* in `docs/eval.md`. The handwritten `address-change` and the glare photo `rent-help` are the likely ones. If they never disagree, show a field marked *Hard to read*, or say that they agreed. Do not stage a disagreement. **TODO**
-3. Browser at 1920 × 1080, zoom 110%, no bookmarks bar, notifications off. Check that there is no *Test mode* label in the corner. If there is, the app is talking to the test script.
-4. Do the interview once before recording, with the same answers, to know the questions.
-5. For 0:15 to 0:30, use a new photo of the printed clinic form, not the sample. The samples open at once because their answers are stored, so the two readers would not be visible. A new photo is really read, which takes up to a minute or two. Film it all and cut the wait.
+## 1. Film it
 
-## Script
+```bash
+npm run build
+npm run film                       # rehearsal: a script plays the AI, and the film shows the Test mode label
+npm run film -- --real             # the film to publish. Uses about 45 free requests
+npm run film -- --real numbers     # films only this scene again, and puts the film together anew
+```
 
-| Time | On screen | Say |
+There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. Only `clinic` needs the AI. The others use the stored answers of the last measurement. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
+
+| File | For |
+| --- | --- |
+| `formbridge-demo.mp4` | The film with captions, 1920 × 1080, without sound |
+| `formbridge-demo-to-speak.txt` | What to say, with the time of each sentence |
+| `formbridge-demo.srt` | The captions once more, to upload to YouTube |
+
+Film on a day with enough free requests left. They come back at midnight in California. The script makes the photo itself: the printed clinic form on a table, seen at an angle. It is not one of the samples, so both readers really read it, in every take.
+
+**Look at it before publishing.** The AI answers a little differently each time. If the two readers disagreed about the photo, the film shows that decision. If they agreed, it says so. A disagreement is never staged: `doubt` opens a sample where the last measurement had one, and stops if there is none.
+
+## 2. Speak over it
+
+Play the film and read the sentences from the text file aloud while you record. Any app for voice recordings will do. Speak slowly. The caption changes when the next sentence is due.
+
+## 3. Check the result
+
+- 2:30 to 2:50 long
+- Every number is in the README
+- The banner *This is not legal, medical, or immigration advice* is visible
+- No *Test mode* label. If there is one, this was a rehearsal
+- No real names, numbers or documents
+
+## What the film shows
+
+| Scene | On screen | Shows |
 | --- | --- | --- |
-| **0:00–0:15** | A phone or hand holding the printed clinic form. Slow zoom on *Member ID number* and *I agree to pay for any services…* | “This is a form from a clinic. If you read slowly, or you are still learning English, this page can stand between you and a doctor. In a KFF survey, 34% of adults with limited English said that made health forms hard to fill out.” |
-| **0:15–0:22** | FormBridge. Click **Español**. Add the photo. Tick the box that the form holds nothing private. Click **Leer mi formulario** | “FormBridge starts with a photo and your language.” |
-| **0:22–0:30** | The two lanes on the reading screen: *Primer lector*, *Segundo lector* | “One AI model reads every question. A second one reads the page again, without seeing the first one's answers. Then the code compares.” |
-| **0:30–0:45** | Review screen. The disagreement: two readings side by side. Click **Usar esta** on the right one | “Here they disagree. The app does not pick. You look at your paper, and you decide.” **TODO: describe the real one** |
-| **0:45–0:58** | Interview. Type `María López Rivera`. Two answers appear in blue on the paper | “The interview agent asks one question at a time, in Spanish. One sentence can answer two questions, and you see them land on your own paper.” |
-| **0:58–1:12** | Asked for the birth date, type `3/4/1988`. The agent asks which month. Tap **3 de abril** | “Third of April or fourth of March? In a form that is a different person. The code refuses to guess, so the agent has to ask.” |
-| **1:12–1:30** | Type the address in one line. Then `asma y presión alta`: two boxes are ticked in English | “She answers in Spanish. The form is filled in English. And nothing gets in without her words: every answer keeps the quote it came from.” |
-| **1:30–1:45** | Open **¿Qué significa esto?** on *Member ID number*. Both languages are visible | “Every question has a short explanation, in Spanish and in English, so a helper can follow too.” |
-| **1:45–2:05** | The pink list: *I agree to pay for any services…*. Then cut to the scam form: password and gift cards in pink, and the note about text aimed at AI | “Some things only you can do. FormBridge will not sign or agree for you. It will not take a password or a gift card number either. And when a form tries to give orders to the AI, you are told.” |
-| **2:05–2:18** | **Descargar el formulario**. The PDF: answers in place, signature line empty. Then the Spanish answer sheet | “The result is her own form, ready to print and sign, and a sheet in Spanish that explains what is left. It is made on her device. Nothing is sent to the office.” |
-| **2:18–2:30** | Results from the README | “On 10 test forms it found **TODO** of 251 questions, and read a page in about **TODO** seconds. What it got wrong is in the README too.” |
-| **2:30–2:45** | Repository link and demo link | “FormBridge. Paper forms, in your language. It runs on free AI models.” **TODO: links** |
-
-## Rules for the recording
-
-- Use only numbers that are in the README, with their source on screen.
-- Use the made-up person María López Rivera. No real names, numbers or documents.
-- Waiting time may be cut, but then say so on screen: “cut: 40 seconds”.
-- Keep the banner *This is not legal, medical, or immigration advice* visible at least once.
-- Add captions. Part of the audience is the audience of the app.
+| paper | The clinic form on a table, closer and closer to *Member ID number* and *I agree to pay…* | The problem, with one number from KFF |
+| clinic | Spanish is chosen, a photo is added, the promise that it holds nothing private | How it starts |
+| | Two readers at work, one after the other | Two models, and the second does not see the first one's answers |
+| | The review screen, with a number at each space | What was found, and where the answers will go |
+| | One sentence, two answers on the paper. Then 3/4/1988, which can be two dates | The interview, and a rule that the code enforces |
+| | An explanation in two languages | Help for a helper who does not speak Spanish |
+| | "asma y presión alta" becomes two ticks on an English form | Every answer keeps the person's own words as proof |
+| | The pink list | What only a person may do |
+| | The finished PDF and the sheet in Spanish | The result |
+| doubt | A form that is partly filled in by hand, with two different readings side by side | What happens when the AI is wrong, and who decides |
+| scam | The scam form: gift cards, a password, orders to the AI | What the app refuses |
+| numbers | Results from `docs/eval.json`, then the address of the repository | Numbers that are not rounded up |
 
 ## Four screenshots
 

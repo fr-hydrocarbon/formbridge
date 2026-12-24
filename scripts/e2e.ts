@@ -25,9 +25,9 @@ import { errorText, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
 import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
-import { MARIA, ROSA, sayingFor, YOUSSEF, type Person } from "./lib/people";
-import { similarity } from "./lib/scoring";
+import { MARIA, ROSA, YOUSSEF, type Person } from "./lib/people";
 import { createStandIn } from "./lib/stand-in";
+import { answersOf, rightButton } from "./lib/visitor";
 
 const real = process.argv.includes("--real");
 const withPictures = process.argv.includes("--pictures");
@@ -163,6 +163,10 @@ class Visit {
 
   /** Rules that decide whether people with poor sight or a screen reader can use this screen. */
   async accessible(screen: string) {
+    const corrected = await this.page
+      .locator('textarea, input[type="text"], input:not([type])')
+      .evaluateAll((all) => all.filter((e) => e.getAttribute("spellcheck") !== "false" || e.getAttribute("autocorrect") !== "off").length);
+    this.check(corrected === 0, `the browser may change what people type on ${screen}`);
     await this.page.evaluate(axe);
     const found = await this.page.evaluate(async () => {
       const { violations } = await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[]; failureSummary: string }[] }[] }> } }).axe.run({
@@ -236,21 +240,13 @@ class Visit {
   /** Looks at each open decision and picks the reading that matches the paper, as a person would. */
   async decide(label: Label) {
     const open = this.page.locator(".decision");
-    for (let guard = 0; guard < 60 && (await open.count()) > 0; guard++) {
-      const decision = open.first();
-      const cards = decision.locator(".reading-card");
-      if ((await cards.count()) === 2) {
-        const second = await cards.nth(1).locator("b").innerText();
-        const onPaper = label.fields.some((f) => f.value === second || (f.value && /[•*]/.test(second) && f.value.endsWith(second.slice(-4))) || similarity(f.label, second) > 0.9);
-        await cards.nth(onPaper ? 1 : 0).getByRole("button").click();
-      } else await decision.locator(".row button").first().click();
-    }
+    for (let guard = 0; guard < 60 && (await open.count()) > 0; guard++) await (await rightButton(open.first(), label)).click();
     this.check((await open.count()) === 0, "decisions left open");
   }
 
   /** Answers questions until the agent is done, or until `limit`. Returns how many were asked. */
   async answer(label: Label, person: Person | null, limit = 90): Promise<number> {
-    const asked = new Map<string, number>();
+    const next = answersOf(label, person);
     const page = this.page;
     for (let turn = 0; ; turn++) {
       await page.locator(".interview-talk .working").waitFor({ state: "detached" });
@@ -259,14 +255,8 @@ class Visit {
       if (await this.button("checkMyAnswers").isVisible()) return turn;
       if (turn >= limit) return turn;
 
-      const printed = await page.locator(".caption b").innerText();
-      const field = [...label.fields].sort((a, b) => similarity(b.label, printed) - similarity(a.label, printed))[0]!;
-      const fact = person?.facts[field.id];
-      const times = asked.get(field.id) ?? 0;
-      asked.set(field.id, times + 1);
-      if (times > 4) throw new Error(`Asked about "${printed}" again and again`);
-      const words = fact ? sayingFor(fact, times) : plainAnswer(field.type, field.options);
-      await page.locator("#answer").fill(words);
+      const { says } = next(await page.locator(".caption b").innerText());
+      await page.locator("#answer").fill(says);
       await this.button("send").click();
     }
   }
@@ -284,22 +274,6 @@ class Visit {
   }
 
   close = () => this.page.context().close();
-}
-
-/** For forms without a made-up person: something valid of the right kind. */
-function plainAnswer(type: string, options: readonly string[]): string {
-  if (options.length) return options[0]!;
-  const answers: Record<string, string> = {
-    date: "1990-05-12",
-    phone: "503 555 0199",
-    email: "sample@example.com",
-    money: "850",
-    number: "3",
-    id_number: "4471 0092",
-    checkbox: "yes",
-    address: "18 Pier Street",
-  };
-  return answers[type] ?? "Sample answer";
 }
 
 /** The text that ended up inside a box on a page of the finished PDF. */

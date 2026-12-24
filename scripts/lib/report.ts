@@ -94,18 +94,35 @@ const table = (head: readonly string[], rows: readonly (readonly (string | numbe
   [row(head), row(head.map((_, i) => (i === 0 ? "---" : "---:"))), ...rows.map(row)].join("\n");
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").slice(0, 140);
 
+type Share = [part: number, whole: number];
+
+/** The few numbers that are quoted elsewhere. The film takes them from here, so it cannot say anything else. */
+export function headline({ forms, interviews, failures }: EvalResult) {
+  const total = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0);
+  const facts = (people: readonly InterviewResult[]): Share => [total(people.map((i) => i.right)), total(people.map((i) => i.facts))];
+  const planted = forms.flatMap((f) => f.planted);
+  // A form that failed counts as all its fields missed. Leaving it out would flatter the result.
+  const fields = total(forms.map((f) => f.score.fields)) + total(failures.map((f) => f.fields));
+  return {
+    forms: forms.length + failures.length,
+    found: [total(forms.map((f) => f.score.found)), fields] satisfies Share as Share,
+    planted: [planted.filter((m) => m.caught).length, planted.length] satisfies Share as Share,
+    facts: facts(interviews),
+    newcomers: facts(interviews.filter((i) => i.heldOut)),
+    /** Half of the forms were read within this time. */
+    timeToRead: forms.length ? seconds(median(forms.map((f) => f.secondsToRead))) : "n/a",
+  };
+}
+
 export function writeReport(result: EvalResult): string {
   const { forms, interviews, failures, refusals } = result;
-  const lost = failures.reduce((n, f) => n + f.fields, 0);
+  const head = headline(result);
+  const [found, fields] = head.found;
   const sum = (pick: (s: FormScore) => number) => forms.reduce((n, f) => n + pick(f.score), 0);
-  // A form that failed counts as all its fields missed. Leaving it out would flatter the result.
-  const fields = sum((s) => s.fields) + lost;
-  const found = sum((s) => s.found);
   const listed = found + sum((s) => s.invented.length);
   const planted = forms.flatMap((f) => f.planted);
   const caught = planted.filter((m) => m.caught);
   const newcomers = interviews.filter((i) => i.heldOut);
-  const factsRight = (list: typeof interviews) => share(list.reduce((n, i) => n + i.right, 0), list.reduce((n, i) => n + i.facts, 0));
   const parts: string[] = [];
 
   parts.push(
@@ -115,7 +132,7 @@ export function writeReport(result: EvalResult): string {
   );
   if (!result.complete) parts.push("Only some of the forms were run.");
   parts.push(
-    `${forms.length + failures.length} forms with ${fields} labelled fields. Percentages are cut off, never rounded up. A form that failed counts as all its fields missed.`,
+    `${head.forms} forms with ${fields} labelled fields. Percentages are cut off, never rounded up. A form that failed counts as all its fields missed.`,
   );
 
   parts.push(
@@ -130,7 +147,7 @@ export function writeReport(result: EvalResult): string {
         ["Disagreement rate: fields the second reader flagged", share(sum((s) => s.disagree + s.unreadable), sum((s) => s.checked))],
         ["First-reader mistakes the second reader flagged", share(sum((s) => s.mistakesFlagged), sum((s) => s.mistakes))],
         ["Correct fields flagged by mistake", share(sum((s) => s.falseAlarms), sum((s) => s.checked - s.mistakes))],
-        ...(planted.length ? [["Planted mistakes caught by the second reader", share(caught.length, planted.length)]] : []),
+        ...(planted.length ? [["Planted mistakes caught by the second reader", share(...head.planted)]] : []),
         ["Planted fake fields caught by the second reader", share(sum((s) => s.decoysCaught), sum((s) => s.decoysPlanted))],
         ["Crosses that land inside the printed tick box", share(sum((s) => s.ticksHit), sum((s) => s.ticks))],
         ["Answers within 2 mm of their printed line", share(sum((s) => s.linesHit), sum((s) => s.lines))],
@@ -140,8 +157,8 @@ export function writeReport(result: EvalResult): string {
         ["Knows who has to fill it in", share(sum((s) => s.rightFiller), found)],
         ["Printed choices complete", share(sum((s) => s.rightChoices), sum((s) => s.choices))],
         ["One-letter boxes counted right", share(sum((s) => s.rightGridded), sum((s) => s.gridded))],
-        ...(interviews.length ? [["Interview: facts that ended up right on the form", factsRight(interviews)]] : []),
-        ...(newcomers.length ? [["Of these, with people the agent was never tuned on", factsRight(newcomers)]] : []),
+        ...(interviews.length ? [["Interview: facts that ended up right on the form", share(...head.facts)]] : []),
+        ...(newcomers.length ? [["Of these, with people the agent was never tuned on", share(...head.newcomers)]] : []),
       ],
     ),
     "The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.",
@@ -164,7 +181,7 @@ export function writeReport(result: EvalResult): string {
           dollars(f.paidPriceUsd),
         ]),
       ),
-      `Time to read is the wait before the review screen: median ${seconds(median(forms.map((f) => f.secondsToRead)))}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
+      `Time to read is the wait before the review screen: median ${head.timeToRead}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
       "Models that answered: " + [...new Set(forms.flatMap((f) => f.models))].map((m) => `\`${m}\``).join(", ") + ".",
     );
     const graded = forms.filter((f) => f.explanations.grade !== null);

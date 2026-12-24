@@ -24,6 +24,7 @@
     "prepractice": "npm run assets",
     "practice": "tsx scripts/practice.ts",
     "e2e": "tsx scripts/e2e.ts",
+    "film": "tsx scripts/film-demo.ts",
     "check:bundle": "tsx scripts/check-client-bundle.ts",
     "check:places": "tsx scripts/check-places.ts"
   },

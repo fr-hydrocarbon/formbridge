@@ -3,7 +3,7 @@ import type { TruthField } from "@/scripts/samples/paper";
 import { loadLabels, turnBox, turnFields } from "@/scripts/lib/labels";
 import { PEOPLE } from "@/scripts/lib/people";
 import { plantMistakes, PLANTED_KINDS, wasCaught } from "@/scripts/lib/planted";
-import { percent, writeReport } from "@/scripts/lib/report";
+import { headline, percent, writeReport } from "@/scripts/lib/report";
 import { crossFits, lands, pairFields, sameWriting, scoreForm, scoreInterview, similarity, standsOnLine } from "@/scripts/lib/scoring";
 import { field, form } from "./helpers/forms";
 
@@ -274,7 +274,7 @@ describe("report", () => {
   });
 
   it("counts a form that failed as all its fields missed, and says so", () => {
-    const report = writeReport({
+    const result = {
       date: "2026-12-24",
       rehearsal: false,
       complete: true,
@@ -282,7 +282,9 @@ describe("report", () => {
       interviews: [],
       refusals: [{ file: "receipt.jpg", wanted: "not_a_form", got: "read as a form" }],
       failures: [{ id: "rent-help", fields: 21, code: "model_timeout", detail: "" }],
-    });
+    };
+    expect(headline(result)).toMatchObject({ forms: 1, found: [0, 21] }); // The film quotes this one.
+    const report = writeReport(result);
     expect(report).toContain("| Field recall: real fields that were found | 0/21 (0.0%) |");
     expect(report).toContain("**rent-help** failed completely: model_timeout");
     expect(report).toContain("receipt.jpg: should be refused as not_a_form, was read as a form");

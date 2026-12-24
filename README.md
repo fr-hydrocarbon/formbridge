@@ -5,7 +5,7 @@
 Built for ForgeHacks December 2026, track *AI for Social Good*.
 
 - Live demo: TODO
-- Video: TODO
+- Video: TODO (filmed by `npm run film -- --real`, see [docs/DEMO.md](docs/DEMO.md))
 - Screenshots: TODO (made by `npm run e2e -- --real`, so that they show real answers)
 
 > This is not legal, medical, or immigration advice. Confirm with the issuing office before submitting. FormBridge never submits anything.
