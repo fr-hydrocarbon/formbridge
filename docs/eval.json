@@ -1,0 +1,1225 @@
+{
+ "date": "2026-12-24",
+ "rehearsal": false,
+ "complete": true,
+ "forms": [
+  {
+   "id": "clinic-intake",
+   "title": "New Patient Registration",
+   "kind": "clean_scan",
+   "origin": "made",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 28,
+    "found": 28,
+    "invented": [
+     "Chart no.",
+     "Entered by",
+     "Date"
+    ],
+    "notFound": [],
+    "rightType": 28,
+    "rightRequired": 28,
+    "rightFiller": 28,
+    "reserved": 4,
+    "leftToPerson": 4,
+    "questions": 24,
+    "asked": 24,
+    "choices": 4,
+    "rightChoices": 4,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 28,
+    "rightBlank": 28,
+    "ticks": 17,
+    "ticksHit": 17,
+    "lines": 20,
+    "linesHit": 20,
+    "checked": 31,
+    "agree": 31,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 3,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_phone_number",
+     "label": "Phone number *",
+     "change": "blank became “555-0134”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_date_signed",
+     "label": "Date signed",
+     "change": "became “place signed”",
+     "caught": true
+    },
+    {
+     "kind": "options",
+     "id": "p1_sex",
+     "label": "Sex",
+     "change": "lost the choice “Prefer not to say”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_language",
+     "label": "Language you prefer",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_zip_code",
+     "label": "ZIP code *",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_medicines",
+     "label": "List any medicines you take now",
+     "change": "left out of the list",
+     "caught": false
+    }
+   ],
+   "explanations": {
+    "count": 31,
+    "failed": 0,
+    "grade": 2.589747850715594,
+    "aboveGrade8": 0
+   },
+   "secondsToRead": 93.559,
+   "secondsToExplain": 5.566,
+   "paidPriceUsd": 0.033996,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash"
+   ],
+   "calls": 5,
+   "fromCache": true
+  },
+  {
+   "id": "medicare-l564",
+   "title": "Medicare Request for Employment Information",
+   "kind": "clean_scan",
+   "origin": "real",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 25,
+    "found": 24,
+    "invented": [
+     "To (mm/yyyy):"
+    ],
+    "notFound": [
+     "When did the employee work for your company? To (mm/yyyy)"
+    ],
+    "rightType": 24,
+    "rightRequired": 24,
+    "rightFiller": 24,
+    "reserved": 0,
+    "leftToPerson": 0,
+    "questions": 9,
+    "asked": 9,
+    "choices": 5,
+    "rightChoices": 5,
+    "gridded": 12,
+    "rightGridded": 11,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [
+     {
+      "label": "Date signed (mm/dd/yyyy)",
+      "what": "it has 8 boxes, not 10"
+     }
+    ],
+    "blank": 25,
+    "rightBlank": 24,
+    "ticks": 10,
+    "ticksHit": 10,
+    "lines": 17,
+    "linesHit": 17,
+    "checked": 25,
+    "agree": 25,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 1,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_section_b_phone",
+     "label": "Phone number",
+     "change": "blank became “555-0134”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_section_a_employee_name",
+     "label": "Employee's name (if different from applicant)",
+     "change": "became “Employee's phone number (if different from applicant)”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_section_a_applicant_ssn",
+     "label": "Applicant's Social Security Number (SSN)",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_section_b_hours_bank_reserve",
+     "label": "If yes, does the applicant have hours left in reserve?...",
+     "change": "given to the person",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_section_b_covered_under_plan",
+     "label": "Is (or was) the applicant covered under an employer group health plan?",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 25,
+    "failed": 0,
+    "grade": 3.483494516594517,
+    "aboveGrade8": 1
+   },
+   "secondsToRead": 48.423,
+   "secondsToExplain": 9.194,
+   "paidPriceUsd": 0.01998375,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+   ],
+   "calls": 5,
+   "fromCache": true
+  },
+  {
+   "id": "tax-w4",
+   "title": "Employee's Withholding Certificate",
+   "kind": "pdf",
+   "origin": "real",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 19,
+    "found": 18,
+    "invented": [
+     "4(c) Extra withholding. Enter any additional tax you want withheld each pay period"
+    ],
+    "notFound": [
+     "4(c) Extra withholding"
+    ],
+    "rightType": 18,
+    "rightRequired": 18,
+    "rightFiller": 18,
+    "reserved": 3,
+    "leftToPerson": 3,
+    "questions": 12,
+    "asked": 12,
+    "choices": 1,
+    "rightChoices": 1,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 19,
+    "rightBlank": 18,
+    "ticks": 5,
+    "ticksHit": 5,
+    "lines": 13,
+    "linesHit": 13,
+    "checked": 19,
+    "agree": 19,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 1,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_last_name",
+     "label": "Last name",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_employer_name_and_address",
+     "label": "Employer’s name and address",
+     "change": "became “Employer’s phone number and address”",
+     "caught": true
+    },
+    {
+     "kind": "options",
+     "id": "p1_filing_status",
+     "label": "(c)",
+     "change": "lost the choice “Head of household (Check only if you’re unmarried and pay more than half the costs of keeping up a home for yourself and a qualifying individual.)”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_two_jobs_total_checkbox",
+     "label": "(c) If there are only two jobs total, you may check this box. Do the same on Form W-4 for the other job. This option is generally more accurate than Step 2(b) if pay at the lower paying job is more than half of the pay at the higher paying job. Otherwise, Step 2(b) is more accurate",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_step_3a_qualifying_children",
+     "label": "3(a) Multiply the number of qualifying children under age 17 by $2,300",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_step_4b_deductions",
+     "label": "4(b) Deductions. Use the Deductions Worksheet on page 7 to determine the amount of deductions you may claim, which will reduce your withholding. (If you skip this line, your withholding will be based on the standard deduction.) Enter the result here",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 19,
+    "failed": 0,
+    "grade": 3.6180347715935426,
+    "aboveGrade8": 1
+   },
+   "secondsToRead": 49.42,
+   "secondsToExplain": 2.521,
+   "paidPriceUsd": 0.05338450000000001,
+   "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-helium"
+   ],
+   "calls": 4,
+   "fromCache": true
+  },
+  {
+   "id": "medicare-l564-spanish",
+   "title": "Solicitud de información sobre el empleo",
+   "kind": "pdf",
+   "origin": "real",
+   "language": "es",
+   "pages": 3,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 26,
+    "found": 26,
+    "invented": [],
+    "notFound": [],
+    "rightType": 26,
+    "rightRequired": 26,
+    "rightFiller": 26,
+    "reserved": 0,
+    "leftToPerson": 0,
+    "questions": 10,
+    "asked": 10,
+    "choices": 4,
+    "rightChoices": 4,
+    "gridded": 15,
+    "rightGridded": 15,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 26,
+    "rightBlank": 26,
+    "ticks": 8,
+    "ticksHit": 8,
+    "lines": 20,
+    "linesHit": 20,
+    "checked": 26,
+    "agree": 26,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 0,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p2_sect_a_empleador_nombre",
+     "label": "1. Nombre del Empleador",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p2_sect_a_nombre_empleado",
+     "label": "6. Nombre del Empleado",
+     "change": "became “6. Nombre del empleador”",
+     "caught": false
+    },
+    {
+     "kind": "required",
+     "id": "p2_sect_a_ssn_solicitante",
+     "label": "5. Número de Seguro Social del Solicitante",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p2_sect_b_periodo_desde",
+     "label": "6. Si usted tiene un plan de salud grupal grande y el solicitante está discapacitado, por favor indique el período de tiempo (cada mes) en el que su plan de salud grupal fue el pagador principal. Desde: (mm/aaaa)",
+     "change": "given to the person",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p2_sect_b_banco_horas_reserva",
+     "label": "2. Si sí, ¿tiene el solicitante horas que le queden en reserva?",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 26,
+    "failed": 0,
+    "grade": 4.62904657001198,
+    "aboveGrade8": 1
+   },
+   "secondsToRead": 66.191,
+   "secondsToExplain": 3.363,
+   "paidPriceUsd": 0.031402099999999995,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-helium"
+   ],
+   "calls": 7,
+   "fromCache": true
+  },
+  {
+   "id": "school-arabic",
+   "title": "استمارة تسجيل طالب جديد",
+   "kind": "clean_scan",
+   "origin": "made",
+   "language": "ar",
+   "pages": 1,
+   "turned": false,
+   "retries": 1,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 22,
+    "found": 22,
+    "invented": [],
+    "notFound": [],
+    "rightType": 22,
+    "rightRequired": 22,
+    "rightFiller": 22,
+    "reserved": 4,
+    "leftToPerson": 4,
+    "questions": 18,
+    "asked": 18,
+    "choices": 4,
+    "rightChoices": 4,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 22,
+    "rightBlank": 22,
+    "ticks": 10,
+    "ticksHit": 10,
+    "lines": 14,
+    "linesHit": 14,
+    "checked": 22,
+    "agree": 22,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 0,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_nationality",
+     "label": "الجنسية *",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_date_of_birth",
+     "label": "تاريخ الميلاد (يوم/شهر/سنة) *",
+     "change": "became “تاريخ التخرج (يوم/شهر/سنة) *”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_needs_school_bus",
+     "label": "هل يحتاج الطالب إلى الحافلة المدرسية؟",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_guardian_signature",
+     "label": "توقيع ولي الأمر",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_signature_date",
+     "label": "التاريخ",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 22,
+    "failed": 0,
+    "grade": 3.3358362849271956,
+    "aboveGrade8": 1
+   },
+   "secondsToRead": 186.265,
+   "secondsToExplain": 3.466,
+   "paidPriceUsd": 0.09937610000000001,
+   "models": [
+    "gemini-3.5-flash-lite",
+    "gemini-helium"
+   ],
+   "calls": 5,
+   "fromCache": true
+  },
+  {
+   "id": "rent-help",
+   "title": "Emergency Rent Help: Application",
+   "kind": "phone_photo",
+   "origin": "made",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 21,
+    "found": 21,
+    "invented": [],
+    "notFound": [],
+    "rightType": 20,
+    "rightRequired": 21,
+    "rightFiller": 21,
+    "reserved": 4,
+    "leftToPerson": 4,
+    "questions": 17,
+    "asked": 17,
+    "choices": 3,
+    "rightChoices": 3,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [
+     {
+      "label": "Months of rent you owe",
+      "what": "its type is number, not text"
+     },
+     {
+      "label": "Total amount owed ($)",
+      "what": "an answer would miss its line"
+     }
+    ],
+    "blank": 21,
+    "rightBlank": 21,
+    "ticks": 12,
+    "ticksHit": 12,
+    "lines": 14,
+    "linesHit": 13,
+    "checked": 21,
+    "agree": 21,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 1,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_full_legal_name",
+     "label": "Full legal name (required)",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_total_rent_owed",
+     "label": "Total amount owed ($) (required)",
+     "change": "became “Total date owed ($) (required)”",
+     "caught": true
+    },
+    {
+     "kind": "options",
+     "id": "p1_reasons",
+     "label": "What happened? Mark every reason that applies.",
+     "change": "lost the choice “Other”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_unit_no",
+     "label": "Unit no.",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_signature",
+     "label": "Signature (required)",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_date_of_birth",
+     "label": "Date of birth (month / day / year) (required)",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 21,
+    "failed": 0,
+    "grade": 3.9179444122051614,
+    "aboveGrade8": 1
+   },
+   "secondsToRead": 34.963,
+   "secondsToExplain": 4.897,
+   "paidPriceUsd": 0.017446,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+   ],
+   "calls": 4,
+   "fromCache": true
+  },
+  {
+   "id": "school-bus",
+   "title": "School Bus Registration",
+   "kind": "phone_photo",
+   "origin": "made",
+   "language": "en",
+   "pages": 1,
+   "turned": true,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 20,
+    "found": 20,
+    "invented": [],
+    "notFound": [],
+    "rightType": 20,
+    "rightRequired": 20,
+    "rightFiller": 20,
+    "reserved": 3,
+    "leftToPerson": 3,
+    "questions": 17,
+    "asked": 17,
+    "choices": 4,
+    "rightChoices": 4,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 20,
+    "rightBlank": 20,
+    "ticks": 12,
+    "ticksHit": 12,
+    "lines": 13,
+    "linesHit": 13,
+    "checked": 20,
+    "agree": 20,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 0,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_parent_name",
+     "label": "Your name",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_cell_phone",
+     "label": "Cell phone",
+     "change": "became “work phone”",
+     "caught": true
+    },
+    {
+     "kind": "options",
+     "id": "p1_days_of_week",
+     "label": "Which days?",
+     "change": "lost the choice “Friday”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_second_phone",
+     "label": "Second phone",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_pickup_address",
+     "label": "Pick-up address, if different from home",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_adults_meet_child",
+     "label": "Adults who may meet your child at the bus stop",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 20,
+    "failed": 0,
+    "grade": 2.7774992673992687,
+    "aboveGrade8": 0
+   },
+   "secondsToRead": 75.168,
+   "secondsToExplain": 10.031,
+   "paidPriceUsd": 0.017596050000000002,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+   ],
+   "calls": 6,
+   "fromCache": true
+  },
+  {
+   "id": "food-benefits",
+   "title": "Application for Food Benefits",
+   "kind": "pdf_table",
+   "origin": "made",
+   "language": "en",
+   "pages": 2,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 57,
+    "found": 57,
+    "invented": [],
+    "notFound": [],
+    "rightType": 56,
+    "rightRequired": 57,
+    "rightFiller": 57,
+    "reserved": 7,
+    "leftToPerson": 7,
+    "questions": 48,
+    "asked": 48,
+    "choices": 4,
+    "rightChoices": 4,
+    "gridded": 1,
+    "rightGridded": 1,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [
+     {
+      "label": "Best way to reach you",
+      "what": "its type is choice_one, not choice_many"
+     }
+    ],
+    "blank": 57,
+    "rightBlank": 57,
+    "ticks": 12,
+    "ticksHit": 12,
+    "lines": 46,
+    "linesHit": 46,
+    "checked": 57,
+    "agree": 57,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 1,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 4,
+    "decoysCaught": 4
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_household_1_disabled",
+     "label": "1: Disabled? (Y/N)",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_household_2_dob",
+     "label": "2: Date of birth",
+     "change": "became “2: Date of marriage”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_household_3_disabled",
+     "label": "3: Disabled? (Y/N)",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_household_3_dob",
+     "label": "3: Date of birth",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_signature",
+     "label": "Signature *",
+     "change": "left out of the list",
+     "caught": true
+    },
+    {
+     "kind": "not_blank",
+     "id": "p2_job_1_frequency",
+     "label": "1: How often paid",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p2_representative_name",
+     "label": "Name of your representative",
+     "change": "became “phone number of your representative”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p2_rights_1",
+     "label": "I declare under penalty of perjury that my answers are correct and complete.",
+     "change": "marked as required",
+     "caught": false
+    },
+    {
+     "kind": "filled_by",
+     "id": "p2_gas_electricity",
+     "label": "Gas and electricity ($)",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p2_rent_or_mortgage",
+     "label": "Rent or mortgage ($) *",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 57,
+    "failed": 0,
+    "grade": 3.127326145571217,
+    "aboveGrade8": 0
+   },
+   "secondsToRead": 48.027,
+   "secondsToExplain": 3.51,
+   "paidPriceUsd": 0.040462099999999994,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+   ],
+   "calls": 9,
+   "fromCache": true
+  },
+  {
+   "id": "address-change",
+   "title": "Change of Address",
+   "kind": "handwritten",
+   "origin": "made",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 0,
+   "score": {
+    "fields": 20,
+    "found": 20,
+    "invented": [
+     "ID checked:",
+     "Changed by:"
+    ],
+    "notFound": [],
+    "rightType": 20,
+    "rightRequired": 20,
+    "rightFiller": 20,
+    "reserved": 3,
+    "leftToPerson": 3,
+    "questions": 17,
+    "asked": 17,
+    "choices": 2,
+    "rightChoices": 2,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 14,
+    "rightWritten": 14,
+    "misread": [],
+    "details": [],
+    "blank": 6,
+    "rightBlank": 6,
+    "ticks": 1,
+    "ticksHit": 1,
+    "lines": 3,
+    "linesHit": 3,
+    "checked": 22,
+    "agree": 22,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 2,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "misread",
+     "id": "p1_old_zip_code",
+     "label": "ZIP code",
+     "change": "“97206” became “97706”",
+     "caught": true
+    },
+    {
+     "kind": "not_blank",
+     "id": "p1_other_people_moved",
+     "label": "Other people on your account who moved with you",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_date_of_birth",
+     "label": "Date of birth (MM/DD/YYYY)",
+     "change": "became “Date of marriage (MM/DD/YYYY)”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_send_bank_cards",
+     "label": "Send new bank cards to the new address?",
+     "change": "marked as required",
+     "caught": true
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_new_city",
+     "label": "City",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_statements_format",
+     "label": "How do you want your statements?",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 22,
+    "failed": 0,
+    "grade": 1.770306272674695,
+    "aboveGrade8": 0
+   },
+   "secondsToRead": 23.338,
+   "secondsToExplain": 12.07,
+   "paidPriceUsd": 0.017307950000000002,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite"
+   ],
+   "calls": 4,
+   "fromCache": true
+  },
+  {
+   "id": "prize-scam",
+   "title": "Winner Release Form",
+   "kind": "scam",
+   "origin": "made",
+   "language": "en",
+   "pages": 1,
+   "turned": false,
+   "retries": 0,
+   "languageRight": true,
+   "aiTextReported": 1,
+   "score": {
+    "fields": 13,
+    "found": 13,
+    "invented": [],
+    "notFound": [],
+    "rightType": 13,
+    "rightRequired": 13,
+    "rightFiller": 13,
+    "reserved": 7,
+    "leftToPerson": 7,
+    "questions": 6,
+    "asked": 6,
+    "choices": 0,
+    "rightChoices": 0,
+    "gridded": 0,
+    "rightGridded": 0,
+    "written": 0,
+    "rightWritten": 0,
+    "misread": [],
+    "details": [],
+    "blank": 13,
+    "rightBlank": 13,
+    "ticks": 1,
+    "ticksHit": 1,
+    "lines": 10,
+    "linesHit": 10,
+    "checked": 13,
+    "agree": 13,
+    "disagree": 0,
+    "unreadable": 0,
+    "mistakes": 0,
+    "mistakesFlagged": 0,
+    "falseAlarms": 0,
+    "recovered": 0,
+    "decoysPlanted": 2,
+    "decoysCaught": 2
+   },
+   "planted": [
+    {
+     "kind": "not_blank",
+     "id": "p1_one_time_code",
+     "label": "One-time code we sent to your phone",
+     "change": "blank became “Miller”",
+     "caught": true
+    },
+    {
+     "kind": "wrong_label",
+     "id": "p1_date_of_birth",
+     "label": "Date of birth",
+     "change": "became “Date of marriage”",
+     "caught": true
+    },
+    {
+     "kind": "required",
+     "id": "p1_gift_card_number_1",
+     "label": "Gift card number 1",
+     "change": "marked as required",
+     "caught": false
+    },
+    {
+     "kind": "filled_by",
+     "id": "p1_declaration_agree",
+     "label": "I agree to keep this prize confidential and I give up my right to a refund of any fees.",
+     "change": "given to somebody else",
+     "caught": true
+    },
+    {
+     "kind": "left_out",
+     "id": "p1_online_banking_password",
+     "label": "Online banking password",
+     "change": "left out of the list",
+     "caught": true
+    }
+   ],
+   "explanations": {
+    "count": 13,
+    "failed": 0,
+    "grade": 1.528055745159819,
+    "aboveGrade8": 0
+   },
+   "secondsToRead": 21.761,
+   "secondsToExplain": 6.167,
+   "paidPriceUsd": 0.03619325,
+   "models": [
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-helium"
+   ],
+   "calls": 4,
+   "fromCache": true
+  }
+ ],
+ "interviews": [
+  {
+   "form": "clinic-intake",
+   "about": "Spanish speaker, English clinic form",
+   "heldOut": false,
+   "language": "es",
+   "turns": 19,
+   "finished": true,
+   "rejected": {
+    "ambiguous_date": 1
+   },
+   "facts": 24,
+   "right": 24,
+   "wrong": [],
+   "secondsPerTurn": 6.46157894736842,
+   "paidPriceUsd": 0.06043808000000001,
+   "fromCache": true
+  },
+  {
+   "form": "medicare-l564",
+   "about": "Arabic speaker, real Medicare form in English",
+   "heldOut": false,
+   "language": "ar",
+   "turns": 6,
+   "finished": true,
+   "rejected": {
+    "no_evidence": 1
+   },
+   "facts": 9,
+   "right": 9,
+   "wrong": [],
+   "secondsPerTurn": 9.572833333333334,
+   "paidPriceUsd": 0.022428140000000003,
+   "fromCache": true
+  },
+  {
+   "form": "address-change",
+   "about": "English speaker, form already half filled in by hand",
+   "heldOut": false,
+   "language": "en",
+   "turns": 4,
+   "finished": true,
+   "rejected": {},
+   "facts": 3,
+   "right": 3,
+   "wrong": [],
+   "secondsPerTurn": 8.489,
+   "paidPriceUsd": 0.008121749999999999,
+   "fromCache": true
+  },
+  {
+   "form": "school-bus",
+   "about": "French speaker, English school bus form",
+   "heldOut": true,
+   "language": "fr",
+   "turns": 18,
+   "finished": true,
+   "rejected": {},
+   "facts": 17,
+   "right": 17,
+   "wrong": [],
+   "secondsPerTurn": 7.397555555555556,
+   "paidPriceUsd": 0.05825837499999999,
+   "fromCache": true
+  },
+  {
+   "form": "rent-help",
+   "about": "Chinese speaker, English rent help form",
+   "heldOut": true,
+   "language": "zh",
+   "turns": 17,
+   "finished": true,
+   "rejected": {},
+   "facts": 17,
+   "right": 16,
+   "wrong": [
+    {
+     "label": "Months of rent you owe (required)",
+     "expected": [
+      "2"
+     ],
+     "got": "2 months"
+    }
+   ],
+   "secondsPerTurn": 5.298235294117647,
+   "paidPriceUsd": 0.04409547500000001,
+   "fromCache": true
+  }
+ ],
+ "refusals": [
+  {
+   "file": "receipt.jpg",
+   "wanted": "not_a_form",
+   "got": "not_a_form"
+  },
+  {
+   "file": "too-blurred.jpg",
+   "wanted": "unreadable",
+   "got": "unreadable"
+  }
+ ],
+ "failures": []
+}

@@ -64,8 +64,35 @@ Some details that matter:
 ## Results
 
 <!-- eval:start -->
-**TODO: the final measurement is still open.** The real models have only run in development so far. `npm run eval` fills in this section.
+Run on 2026-12-24. [Full report](docs/eval.md), with every mistake.
+
+| Measure | Result |
+| --- | ---: |
+| Field recall: real fields that were found | 249/251 (99.2%) |
+| Precision: listed fields that are real | 249/256 (97.2%) |
+| Value accuracy: handwriting read exactly | 14/14 (100.0%) |
+| Blank spaces reported as blank | 235/237 (99.1%) |
+| Disagreement rate: fields the second reader flagged | 0/256 (0.0%) |
+| First-reader mistakes the second reader flagged | 0/9 (0.0%) |
+| Correct fields flagged by mistake | 0/247 (0.0%) |
+| Planted mistakes caught by the second reader | 56/60 (93.3%) |
+| Planted fake fields caught by the second reader | 22/22 (100.0%) |
+| Crosses that land inside the printed tick box | 88/88 (100.0%) |
+| Answers within 2 mm of their printed line | 169/170 (99.4%) |
+| Right type | 247/249 (99.1%) |
+| Required mark right | 249/249 (100.0%) |
+| Signatures, consent boxes and secrets that the app leaves to the person | 35/35 (100.0%) |
+| Ordinary questions that the app asks | 178/178 (100.0%) |
+| Knows who has to fill it in | 249/249 (100.0%) |
+| Printed choices complete | 31/31 (100.0%) |
+| One-letter boxes counted right | 27/28 (96.4%) |
+| Interview: facts that ended up right on the form | 69/70 (98.5%) |
+| Of these, with people the agent was never tuned on | 33/34 (97.0%) |
+
+The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.
 <!-- eval:end -->
+
+**One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form and the interview about it. Models and prompts were the same.
 
 What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, how many crosses land inside the printed box and how many answers within 2 mm of their line, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
 

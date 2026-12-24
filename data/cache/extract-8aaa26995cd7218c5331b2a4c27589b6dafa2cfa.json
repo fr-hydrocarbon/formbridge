@@ -1,0 +1,1 @@
+{"value":{"page_kind":"form","problem":null,"rotation":"turned_right","title":null,"issuer":null,"language":"en","text_aimed_at_ai":[],"fields":[]},"usage":[{"component":"extract","model":"gemini-3.1-flash-lite","inputTokens":3164,"cachedTokens":0,"outputTokens":155,"paidPriceUsd":0.0010235,"milliseconds":27841,"fromCache":false}],"retriedBecause":null,"unresolved":[]}
