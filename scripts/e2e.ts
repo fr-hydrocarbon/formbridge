@@ -195,8 +195,8 @@ class Visit {
 
   /**
    * For people who read slowly, the way on has to be in sight at once: on a small phone, on a very small
-   * one, and on a laptop at 200% zoom. On the small phone, so does the sentence that says what this is.
-   * And the arrow in the picture has to end at the date, or the picture explains something wrong.
+   * one, and on a laptop at 200% zoom. On the small phone, so does the sentence that says what this is. And
+   * the picture has to speak their language, with an arrow that ends at the date, or it explains something wrong.
    */
   async firstScreen() {
     const normal = this.page.viewportSize()!;
@@ -211,6 +211,8 @@ class Visit {
       const isExplained = await this.page.locator(".hero .lead").evaluate((sentence) => sentence.getBoundingClientRect().bottom <= innerHeight);
       this.check(isExplained, "a small phone does not say on its first screen what this is");
     }
+    const spoken = await this.page.locator(".crossing-slip").getAttribute("lang");
+    this.check(spoken === this.language, `the picture speaks another language: ${spoken}`);
     for (const width of [320, 390, 600, 768, 870, 1024, 1280, 1600]) {
       await this.page.setViewportSize({ width, height: 900 });
       for (const what of await this.wrongInPicture()) this.check(false, `picture at ${width} px: ${what}`);

@@ -4,16 +4,31 @@ import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { AppError } from "@/lib/errors";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import type { Translate } from "@/lib/i18n/strings";
-import { ErrorNote, gently } from "./common";
+import { ErrorNote, gently, type ScreenProps } from "./common";
 import { SendIcon, TurnIcon } from "./icons";
 
-/** One question from a paper form, asked the way FormBridge asks it. */
-const ASKED: { code: LanguageCode; question: string; said: string }[] = [
-  { code: "es", question: "¿En qué fecha nació?", said: "el 3 de mayo de 1988" },
-  { code: "ar", question: "ما هو تاريخ ميلادك؟", said: "٣ مايو ١٩٨٨" },
-  { code: "zh", question: "您的出生日期是哪天？", said: "1988年5月3日" },
-  { code: "bn", question: "আপনার জন্ম তারিখ কত?", said: "৩ মে ১৯৮৮" },
-];
+/** One question from a paper form, asked the way FormBridge asks it, and what somebody says to it. */
+const ASKED: Partial<Record<LanguageCode, { asks: string; said: string }>> = {
+  es: { asks: "¿En qué fecha nació?", said: "el 3 de mayo de 1988" },
+  ar: { asks: "ما هو تاريخ ميلادك؟", said: "٣ مايو ١٩٨٨" },
+  zh: { asks: "您的出生日期是哪天？", said: "1988年5月3日" },
+  bn: { asks: "আপনার জন্ম তারিখ কত?", said: "৩ মে ১৯৮৮" },
+};
+/** Browsers do not know how people write a date in Haitian Creole. */
+const DATE_BY_HAND: Partial<Record<LanguageCode, string>> = { ht: "3 me 1988" };
+
+/**
+ * What the yellow slip says, in the language of the page. Only beside English it speaks Spanish, because
+ * two English papers would not show what this is about. In the languages without a question of their own,
+ * the title of the yellow paper stands in for it.
+ */
+function slipFor(language: LanguageCode, t: Translate) {
+  const code = language === "en" ? "es" : language;
+  const date = () =>
+    DATE_BY_HAND[code] ??
+    new Intl.DateTimeFormat(code, { dateStyle: "long", calendar: "gregory", timeZone: "UTC" }).format(Date.UTC(1988, 4, 3));
+  return { code, ...(ASKED[code] ?? { asks: t("canaryTitle"), said: date() }) };
+}
 
 /** How long taps do not count after the page has changed its language by itself. */
 const SETTLING_MS = 500;
@@ -43,9 +58,7 @@ export function Welcome({
   missing,
   isFree,
   onChoose,
-}: {
-  t: Translate;
-  language: LanguageCode;
+}: ScreenProps & {
   opening: LanguageCode | null;
   /** The language that was tapped, but whose texts did not arrive. */
   missing: LanguageCode | null;
@@ -118,7 +131,7 @@ export function Welcome({
           </div>
           {!isTheirs && beforeTheStart}
         </div>
-        <Crossing language={language} />
+        <Crossing t={t} language={language} />
       </section>
 
       <section className="triplicate" aria-label="FormBridge">
@@ -140,9 +153,9 @@ export function Welcome({
 }
 
 /** The idea in one picture: people answer in their own words, and it lands in the right box. */
-function Crossing({ language }: { language: LanguageCode }) {
+function Crossing({ t, language }: ScreenProps) {
   // It plays once. A picture that never stops moving makes the text beside it hard to read for some people.
-  const asked = ASKED.find((a) => a.code === language) ?? ASKED[0]!;
+  const slip = slipFor(language, t);
 
   return (
     <div className="crossing" aria-hidden="true">
@@ -153,10 +166,10 @@ function Crossing({ language }: { language: LanguageCode }) {
             <i>Last name, first name</i>
             <b>López, María</b>
           </span>
-          <span key={asked.code} className="blank blank--now">
-            <span className="crossing-slip" lang={asked.code} dir={LANGUAGES[asked.code].dir}>
-              <span>{asked.question}</span>
-              <em>{asked.said}</em>
+          <span key={slip.code} className="blank blank--now">
+            <span className="crossing-slip" lang={slip.code} dir={LANGUAGES[slip.code].dir}>
+              <span>{slip.asks}</span>
+              <em>{slip.said}</em>
             </span>
             <i>Date of birth (MM/DD/YYYY)</i>
             <b className="writes">05/03/1988</b>
