@@ -58,6 +58,7 @@ Some details that matter:
 - **Ink lands where a person would write.** Models only know roughly where a place is on the page, and a stand-by model can be a whole line off. So the browser takes that place as a hint, finds the printed line or tick box in the picture, and writes along it, even if the photo is tilted ([`snap.ts`](lib/image/snap.ts)). This is plain image processing without AI. It runs in the background on the person's device, and it is [measured separately](#where-the-ink-lands).
 - **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
+- **Made for a cheap phone.** "Back" goes one screen back instead of losing every answer. Photos come out upright however the phone was held. A broken connection is called by its name, and the last step, making the PDF, works without one. The browser tests go through all of this, measure every screen in all 15 languages down to 320 pixels wide, and run in the engines of Chrome, Safari and Firefox.
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
 
 ## Results
@@ -128,6 +129,8 @@ npm run check:places    # do crosses and answers land right on forms it has neve
 npm run e2e             # whole journeys in Chrome in every language, with a script playing the AI
 npm run eval            # measures the real models. Needs a key and uses free requests
 ```
+
+For the same journeys in the engine that Safari and every iPhone use, run `npx playwright-core install webkit` once and then `npm run e2e -- --webkit`. The same works with `firefox`. One journey runs in a Chrome from which everything that browsers learned after spring 2023 has been taken away. That is as far back as the app is meant to work.
 
 `npm run e2e` proves the plumbing, not the AI: its answers come from a script, and the app shows a *Test mode* label the whole time.
 

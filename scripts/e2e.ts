@@ -5,6 +5,8 @@
  *   npm run build && npm run e2e -- --real  Uses the key in .env.local, and part of the free
  *                                           requests of the day.
  *   npm run e2e -- language: --pictures     Every screen in every language, to look at.
+ *   npm run e2e -- --webkit                 In the engine of Safari, which every iPhone uses. Or --firefox.
+ *                                           Once before: npx playwright-core install webkit firefox
  *
  * Needs Google Chrome. Pictures and PDFs go to .cache. With --real, the four screenshots for
  * the submission are also copied to docs/screenshots.
@@ -14,7 +16,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
 import sharp from "sharp";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
@@ -29,9 +31,10 @@ import { createStandIn } from "./lib/stand-in";
 
 const real = process.argv.includes("--real");
 const withPictures = process.argv.includes("--pictures");
+const engine = process.argv.includes("--webkit") ? "webkit" : process.argv.includes("--firefox") ? "firefox" : "chrome";
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const root = path.resolve(import.meta.dirname, "..");
-const out = path.join(root, real ? ".cache/e2e-real" : ".cache/e2e");
+const out = path.join(root, real ? ".cache/e2e-real" : engine === "chrome" ? ".cache/e2e" : `.cache/e2e-${engine}`);
 const chosen = path.join(root, "docs/screenshots");
 const PORT = 3217;
 const site = `http://127.0.0.1:${PORT}`;
@@ -93,6 +96,16 @@ let visitor = 0;
 /** The last page of each run, so a failure can be photographed. */
 const open = new Map<string, Page>();
 
+type VisitOptions = {
+  phone?: boolean;
+  country?: string;
+  locale?: string;
+  scale?: number;
+  prepare?: (page: Page) => Promise<void>;
+  /** Browsers complain in the console when the connection is gone. That is what they should do. */
+  losesConnection?: boolean;
+};
+
 class Visit {
   private constructor(
     readonly name: string,
@@ -104,7 +117,7 @@ class Visit {
     browser: Browser,
     name: string,
     language: LanguageCode,
-    { phone = false, country = "US", locale = "en-US", scale }: { phone?: boolean; country?: string; locale?: string; scale?: number } = {},
+    { phone = false, country = "US", locale = "en-US", scale, prepare, losesConnection = false }: VisitOptions = {},
   ): Promise<Visit> {
     await loadLanguage(language);
     const context = await browser.newContext({
@@ -112,7 +125,7 @@ class Visit {
       viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
       deviceScaleFactor: scale ?? (phone ? 3 : 1.5),
       hasTouch: phone,
-      isMobile: phone,
+      ...(engine === "firefox" ? {} : { isMobile: phone }), // Firefox cannot pretend to be a phone.
       acceptDownloads: true,
       // Each visitor gets an address of their own, as real ones would.
       extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${++visitor}`, "x-vercel-ip-country": country },
@@ -122,12 +135,15 @@ class Visit {
     page.setDefaultTimeout(patience);
     page.on("pageerror", (error) => failures.push({ run: name, what: `page error: ${error.message}` }));
     page.on("console", (message) => {
-      // A broken worker would only make the app slower, so it has to be noticed here.
-      const isBad = message.type() === "error" || message.text().includes("could not run in the background");
-      if (isBad) failures.push({ run: name, what: `console: ${message.text().slice(0, 300)}` });
+      // A broken worker would only make the app slower, so it has to be noticed here. Safari's engine
+      // cannot draw in a worker on Windows, unlike on an iPhone. There the slower way gets its test.
+      const isBad = message.type() === "error" || (engine !== "webkit" && message.text().includes("could not run in the background"));
+      const isExpected = losesConnection && /ERR_INTERNET_DISCONNECTED|Failed to load resource|NetworkError|Could not connect|offline/i.test(message.text());
+      if (isBad && !isExpected) failures.push({ run: name, what: `console: ${message.text().slice(0, 300)}` });
     });
     page.on("dialog", (dialog) => void dialog.accept());
     const visit = new Visit(name, page, language);
+    await prepare?.(page);
     await page.goto(site);
     return visit;
   }
@@ -159,21 +175,32 @@ class Visit {
     accessibility.set(screen, new Set([...(accessibility.get(screen) ?? []), ...found]));
   }
 
-  /** Long words must not push anything off the screen or out of its button. */
+  /** Long words must not push anything off the screen or out of its button, not even on a small phone. */
   async fits(screen: string) {
-    const tooWide = await this.page.evaluate(() => {
+    const normal = this.page.viewportSize()!;
+    for (const width of [normal.width, 360, 320]) {
+      await this.page.setViewportSize({ ...normal, width });
+      for (const what of await this.tooWide()) this.check(false, `too wide on ${screen} at ${width} px: ${what}`);
+    }
+    await this.page.setViewportSize(normal);
+    if (withPictures) await this.page.screenshot({ path: path.join(out, `language-${this.language}-${screen}.png`), fullPage: true });
+  }
+
+  private tooWide() {
+    return this.page.evaluate(() => {
       const width = document.documentElement.clientWidth;
       const found = document.documentElement.scrollWidth > width ? [`the page is ${document.documentElement.scrollWidth} px wide`] : [];
+      const tooWide: HTMLElement[] = [];
       for (const element of document.querySelectorAll<HTMLElement>(".app *")) {
         if (!element.offsetParent || element.closest("[aria-hidden=true], .visually-hidden, .paper-frame, svg")) continue;
         const { left, right } = element.getBoundingClientRect();
         const spills = getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + 1;
-        if (left < -1 || right > width + 1 || spills) found.push(`<${element.tagName.toLowerCase()}> "${element.innerText.slice(0, 50)}"`);
+        if (left < -1 || right > width + 1 || spills) tooWide.push(element);
       }
-      return found;
+      // Whatever is too wide makes everything around it too wide as well. Only the innermost one is to blame.
+      const toBlame = tooWide.filter((element) => !tooWide.some((other) => other !== element && element.contains(other)));
+      return [...found, ...toBlame.map((e) => `<${e.tagName.toLowerCase()} class="${e.className}"> "${e.innerText.slice(0, 50)}"`)];
     });
-    for (const what of tooWide) this.check(false, `too wide on ${screen}: ${what}`);
-    if (withPictures) await this.page.screenshot({ path: path.join(out, `language-${this.language}-${screen}.png`), fullPage: true });
   }
 
   async chooseLanguage() {
@@ -441,7 +468,7 @@ const filesRun: Run = {
       }
       const seen = await drafts.locator("img").evaluate(async (img: HTMLImageElement) => {
         await img.decode();
-        const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+        const canvas = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight });
         const context = canvas.getContext("2d")!;
         context.fillStyle = "black"; // Shows through wherever the page has no paper of its own.
         context.fillRect(0, 0, canvas.width, canvas.height);
@@ -458,6 +485,207 @@ const filesRun: Run = {
   },
 };
 
+/** Takes away what browsers learned after spring 2023. Next.js itself goes back that far. */
+const FORGET = `(() => {
+  if (globalThis.isOld) return;
+  globalThis.isOld = true;
+  const forget = (from, ...names) => names.forEach((name) => delete from?.[name]);
+  forget(Promise, "withResolvers", "try");
+  forget(Object, "groupBy");
+  forget(Map, "groupBy");
+  for (const kind of [Map, WeakMap]) forget(kind.prototype, "getOrInsert", "getOrInsertComputed");
+  forget(Set.prototype, "union", "intersection", "difference", "symmetricDifference", "isSubsetOf", "isSupersetOf", "isDisjointFrom");
+  forget(Object.getPrototypeOf(Object.getPrototypeOf([].values())), "map", "filter", "take", "drop", "flatMap", "reduce", "toArray", "forEach", "some", "every", "find");
+  forget(Array, "fromAsync");
+  forget(Math, "sumPrecise", "f16round");
+  forget(RegExp, "escape");
+  forget(Error, "isError");
+  forget(URL, "parse", "canParse");
+  forget(AbortSignal, "any");
+  forget(Uint8Array, "fromBase64", "fromHex");
+  forget(Uint8Array.prototype, "toBase64", "toHex", "setFromBase64", "setFromHex");
+  forget(ArrayBuffer.prototype, "transfer", "transferToFixedLength");
+  forget(Response.prototype, "bytes");
+  forget(Blob.prototype, "bytes");
+  forget(ReadableStream.prototype, Symbol.asyncIterator, "values");
+  const open = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = (...given) =>
+    given.at(-1)?.imageOrientation === "from-image" ? Promise.reject(new TypeError("from-image is not a valid value")) : open(...given);
+})();`;
+
+/** Background workers do not get what is added to a page, so it goes in front of every script. */
+async function goBackToSpring2023(page: Page) {
+  await page.addInitScript(FORGET);
+  await page.route(/\.m?js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${FORGET}\n${await response.text()}` });
+  });
+}
+
+const oldBrowserRun: Run = {
+  name: "old: a browser of spring 2023",
+  async go(browser) {
+    const label = labels.get("food-benefits")!;
+    const visit = await Visit.start(browser, this.name, "es", { phone: true, prepare: goBackToSpring2023 });
+    const { page } = visit;
+    const workers: Promise<boolean>[] = [];
+    page.on("worker", (worker) => workers.push(worker.evaluate(() => "isOld" in globalThis).catch(() => true))); // Some are gone quickly.
+    await visit.chooseLanguage();
+
+    const [photo] = await clinicFiles();
+    await visit.upload(photo!);
+    const drafts = page.locator(".drafts li");
+    await drafts.or(page.locator(".error-note")).first().waitFor();
+    const shape = await drafts.locator("img").evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalHeight / img.naturalWidth));
+    visit.check(shape > 1.2, "a photo taken sideways is not turned upright");
+    await visit.button("remove").click();
+
+    await visit.upload(path.join(SAMPLES_DIR, "forms", label.file));
+    await drafts.nth(label.page_count - 1).waitFor();
+    const drawn = await drafts.locator("img").first().evaluate(async (img: HTMLImageElement) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(await (await fetch(img.src)).blob());
+      await new Promise((done) => (reader.onload = done));
+      return reader.result as string;
+    });
+    const [here, original] = await Promise.all(
+      [Buffer.from(drawn.split(",")[1]!, "base64"), path.join(SAMPLES_DIR, `forms/${label.id}-page1.png`)].map((picture) =>
+        sharp(picture).greyscale().resize(170, 220, { fit: "fill" }).raw().toBuffer(),
+      ),
+    );
+    const most = here!.reduce((max, light, i) => Math.max(max, Math.abs(light - original![i]!)), 0);
+    visit.check(most < 60, `parts of the PDF page are missing or different: ${most} of 255`);
+    await visit.read();
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, null, 3);
+    await visit.button("stopHere").click();
+    const pdf = await visit.downloadPdf("old-browser-filled");
+    visit.check(pdf.length > 10_000, "the PDF is nearly empty");
+    visit.check(!(await page.evaluate(() => "groupBy" in Object)), "this browser is not old after all");
+    visit.check(workers.length > 0 && (await Promise.all(workers)).every(Boolean), "the background workers are not old");
+    await visit.close();
+  },
+};
+
+/** "Back" on a phone goes one screen back, and no answer gets lost on the way. */
+const backRun: Run = {
+  name: "back: the button of the phone",
+  async go(browser) {
+    const label = labels.get("address-change")!;
+    const elsewhere = "data:text/html,The%20page%20they%20came%20from";
+    const visit = await Visit.start(browser, this.name, "es", { phone: true, prepare: async (page) => void (await page.goto(elsewhere)) });
+    const { page } = visit;
+    const isAt = async (screen: string, what: string) => {
+      await page.waitForTimeout(400);
+      visit.check(await page.locator(`main.${screen}`).isVisible(), what);
+    };
+    const back = async (screen: string) => {
+      await page.goBack();
+      await page.locator(`main.${screen}`).waitFor();
+    };
+    const answered = () => page.locator(".progress-text").innerText();
+
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    await page.route("**/api/extract", (route) => held.then(() => route.continue()).catch(() => {}), { times: 1 });
+    await visit.button("readMyForm").click();
+    await page.locator("main.reading").waitFor();
+    await back("add");
+    letGo();
+    await page.waitForTimeout(1200);
+    await isAt("add", "a reading that was called off came back");
+
+    await visit.button("readMyForm").click();
+    await page.locator("main.review").waitFor();
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, null, 2);
+    const before = await answered();
+    await back("review");
+    await page.goForward();
+    await isAt("review", "forward left out the button that prepares the questions");
+    await visit.button("startQuestions").click();
+    await page.locator(".question").waitFor();
+    visit.check((await answered()) === before, `answers got lost: "${before}" became "${await answered()}"`);
+
+    await visit.button("stopHere").click();
+    await page.locator("main.finish").waitFor();
+    await back("interview");
+    await page.locator(".question").waitFor();
+    await back("review");
+    await back("add");
+    await back("welcome");
+    await page.goBack();
+    visit.check(page.url() === elsewhere, "the app does not let people leave");
+
+    // Loading the page again starts from the beginning, wherever the person was.
+    await page.goForward();
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await page.reload();
+    await page.locator("main.welcome").waitFor();
+    await isAt("welcome", "the app does not start again after loading");
+
+    // "Start over" leaves nothing behind that "back" could bring up again.
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await visit.button("startOver").click();
+    await page.locator("main.welcome").waitFor();
+    await page.waitForTimeout(400);
+    await page.goBack();
+    visit.check(page.url() === elsewhere, "back after starting over does not leave the app");
+    await visit.close();
+  },
+};
+
+/** The connection breaks at the three worst moments. It is named, nothing gets lost, and trying again works. */
+const offlineRun: Run = {
+  name: "offline: the connection breaks",
+  async go(browser) {
+    const label = labels.get("address-change")!;
+    const visit = await Visit.start(browser, this.name, "es", { phone: true, losesConnection: true });
+    const { page } = visit;
+    const note = page.locator(".error-note", { hasText: errorText("es", "offline").title });
+    const answered = () => page.locator(".progress-text").innerText();
+    const breakDuring = async (what: () => Promise<void>) => {
+      await page.context().setOffline(true);
+      await what();
+      await note.waitFor();
+      await page.context().setOffline(false);
+    };
+
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await breakDuring(() => visit.button("readMyForm").click());
+    await visit.button("tryAgain").click();
+    await page.locator("main.review").waitFor();
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, null, 1);
+
+    const before = await answered();
+    await breakDuring(async () => {
+      await page.locator("#answer").fill("503 555 0199");
+      await visit.button("send").click();
+    });
+    visit.check((await answered()) === before, "earlier answers got lost with the connection");
+    await visit.button("tryAgain").click();
+    await page.locator(".question").waitFor();
+    visit.check((await answered()) !== before, "the answer that was on its way got lost");
+
+    await visit.button("stopHere").click();
+    await page.locator("main.finish").waitFor();
+    await page.waitForTimeout(1500); // Long enough to fetch what the PDF needs.
+    await page.context().setOffline(true);
+    const pdf = await visit.downloadPdf("offline-filled");
+    visit.check(pdf.length > 10_000, "the PDF is nearly empty");
+    await visit.close();
+  },
+};
+
 /** Browsers name these two differently. */
 const LOCALES: Partial<Record<LanguageCode, string>> = { tl: "fil-PH", zh: "zh-CN" };
 
@@ -468,7 +696,8 @@ const languageRun = (code: LanguageCode): Run => ({
     const visit = await Visit.start(browser, this.name, code, { phone: true, locale: LOCALES[code] ?? code, scale: withPictures ? 2 : 1 });
     const [firstLine] = visit.t("tagline").split("\n");
     await visit.page.locator("h1", { hasText: firstLine }).waitFor(); // Without choosing anything.
-    visit.check((await visit.page.locator("html").getAttribute("lang")) === code, "the page does not say which language it is in");
+    const says = visit.page.locator(`html[lang="${code}"]`); // For screen readers.
+    await says.waitFor({ state: "attached", timeout: 3000 }).catch(() => visit.check(false, "the page does not say which language it is in"));
     await visit.fits("1-welcome");
     await visit.chooseLanguage();
     await visit.fits("2-add");
@@ -548,6 +777,9 @@ const inParallel: Run[] = [
     visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
   }),
   filesRun,
+  backRun,
+  offlineRun,
+  ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),
   failRun("unreadable", uploadAndRead("not-forms/too-blurred.jpg")),
   failRun("unsupported_file", (visit) => visit.upload({ name: "notes.txt", mimeType: "image/png", buffer: Buffer.from("just text") })),
@@ -582,7 +814,7 @@ const threeInARow: Run[] = [
 /** Leaves two processors free, so the computer stays usable. */
 const AT_ONCE = Math.max(2, Math.min(6, availableParallelism() - 2));
 const started = Date.now();
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await (engine === "webkit" ? webkit.launch() : engine === "firefox" ? firefox.launch() : chromium.launch({ channel: "chrome" }));
 const results: { name: string; ok: boolean; seconds: number }[] = [];
 async function attempt(run: Run) {
   if (only.length && !only.some((word) => run.name.includes(word))) return;
@@ -624,6 +856,6 @@ for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.seconds.toF
 for (const f of failures) console.log(`  ✗ ${f.run}: ${f.what}`);
 const problems = [...accessibility].flatMap(([screen, found]) => [...found].map((f) => `${screen}: ${f}`));
 console.log(problems.length ? `Accessibility problems:\n  ${problems.join("\n  ")}` : "Accessibility: no WCAG A or AA problems found by axe");
-console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with the real models" : "with a script playing the AI"}`);
+console.log(`${results.filter((r) => r.ok).length} of ${results.length} runs passed in ${((Date.now() - started) / 1000).toFixed(0)} s, ${real ? "with the real models" : "with a script playing the AI"}${engine === "chrome" ? "" : `, in ${engine}`}`);
 writeFileSync(path.join(out, "server.log"), serverLog.join(""));
 if (failures.length || problems.length) process.exitCode = 1;
