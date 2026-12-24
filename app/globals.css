@@ -1108,6 +1108,7 @@ button:disabled {
 /* The strongest colour of the page, and it is used for nothing else. */
 .scam-warning {
   display: grid;
+  grid-column: 1 / -1; /* Above everything, on a phone too. */
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.9rem;
   margin-top: 1rem;

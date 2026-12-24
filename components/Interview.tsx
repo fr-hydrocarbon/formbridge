@@ -67,6 +67,7 @@ export function Interview({
 
   return (
     <main className="screen interview">
+      <ScamWarning t={t} finePrint={finePrint} />
       <div className="interview-paper">
         <PagePaper
           page={page}
@@ -99,7 +100,6 @@ export function Interview({
           <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
         </div>
         <p className="progress-text">{t("answeredCount", { done, total })}</p>
-        <ScamWarning t={t} finePrint={finePrint} />
 
         {said && (
           <div className="slip">

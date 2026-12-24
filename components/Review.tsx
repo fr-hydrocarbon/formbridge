@@ -86,6 +86,7 @@ export function Review({
 
   return (
     <main className="screen review">
+      <ScamWarning t={t} finePrint={finePrint} />
       <div className="review-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
         {pages.map((page, i) => (
           <PagePaper
@@ -110,7 +111,6 @@ export function Review({
         )}
         <p className="lead">{toDecide ? t("reviewDecide") : t("reviewAllGood")}</p>
 
-        <ScamWarning t={t} finePrint={finePrint} />
         {decoys.caught < decoys.planted && <Notice>{t("decoyWarning")}</Notice>}
         {form.textAimedAtAi.length > 0 && (
           <Notice>
