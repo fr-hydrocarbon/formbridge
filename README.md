@@ -94,6 +94,10 @@ The line finder was built with these forms, so the two numbers about crosses and
 
 **One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form and the interview about it. Models and prompts were the same.
 
+**The second reader raised no objection.** The first reader made nine small mistakes: it listed five spaces that are for the office, worded two questions differently from the labels, and got the type of two answers wrong. All nine got past the second reader. So the planted mistakes say more about it. It caught 56 of 60, and all 22 questions that do not exist.
+
+**The first choice was often too slow.** Of 16 page readings, Gemini Helium gave 5 and its stand-by 3.1 Flash-Lite gave 11. The numbers show what a visitor gets on the free plan while Google's service is busy, not what the best model can do.
+
 What the eval measures ([`scripts/eval.ts`](scripts/eval.ts), scoring in [`scripts/lib/scoring.ts`](scripts/lib/scoring.ts)): field recall and precision, handwriting read exactly, how often the second reader disagrees, how many real and planted mistakes it catches and how many false alarms it raises, how many crosses land inside the printed box and how many answers within 2 mm of their line, reading grade, the time for each form, and what it would cost on the paid plan. Percentages are cut off, never rounded up, and a form that fails counts as all its fields missed.
 
 Five made-up people with a fixed list of facts also go through a complete interview, in Spanish, Arabic, English, French and Chinese. The agent was improved by watching the first three. The other two were written after that and were never used to improve it.

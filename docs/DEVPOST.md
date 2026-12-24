@@ -46,14 +46,15 @@ Built with Next.js, React, TypeScript, the Google Gen AI SDK, Zod, pdf-lib and p
 
 Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs with tables, handwriting, and forms in Spanish and Arabic. Three are real US federal forms.
 
-- Field recall: **TODO**
-- Handwriting read exactly: **TODO**
-- First-reader mistakes that the second reader caught: **TODO**
-- Mistakes we planted that the second reader caught: **TODO**
-- Facts that ended up right after a full interview: **TODO**, and with two people the agent had never been tuned on: **TODO**
-- Time for a typical form, and its price on the paid plan: **TODO**
+- Questions found: **249 of 251**. The other two were found as well, but worded differently from our labels, and we count that as a miss.
+- Signatures, consent boxes and secrets that the app left to the person: **35 of 35**
+- Handwriting read exactly: **14 of 14** entries
+- Facts that ended up right on the form after five full interviews: **69 of 70**. With two people the agent had never been tuned on: **33 of 34**
+- Mistakes we planted that the second reader caught: **56 of 60**, and all 22 questions that do not exist
+- The first reader's own nine small mistakes, such as listing a space that is for the office: the second reader caught **none** of them
+- Half of the forms were read within **49 seconds**, the slowest took 187, on the free plan while Google's service was busy. On the paid plan, reading and explaining a typical form would cost about **3.3 cents**
 
-The README lists everything that went wrong. The phone photos and the handwriting in the test set are simulated, so expect real life to be harder.
+The first full run refused one of the ten forms, a photo that lies on its side. We found the reason, corrected it and read that form again. The reports of both runs are in the repository, with everything that went wrong. The phone photos and the handwriting in the test set are simulated, so expect real life to be harder.
 
 ## Impact
 
