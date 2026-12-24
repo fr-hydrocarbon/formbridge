@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TruthField } from "@/scripts/samples/paper";
-import { loadLabels, turnBox, turnFields } from "@/scripts/lib/labels";
+import { NOTHING } from "@/lib/form/fine-print";
+import type { Flag } from "@/lib/form/schema";
+import { loadFinePrint, loadLabels, turnBox, turnFields, type FinePrintLabel } from "@/scripts/lib/labels";
 import { PEOPLE } from "@/scripts/lib/people";
 import { plantMistakes, PLANTED_KINDS, wasCaught } from "@/scripts/lib/planted";
 import { headline, percent, writeReport } from "@/scripts/lib/report";
-import { crossFits, lands, pairFields, sameWriting, scoreForm, scoreInterview, similarity, standsOnLine } from "@/scripts/lib/scoring";
+import { crossFits, lands, pairFields, sameWords, sameWriting, scoreFinePrint, scoreForm, scoreInterview, similarity, standsOnLine } from "@/scripts/lib/scoring";
 import { field, form } from "./helpers/forms";
 
 const box = (x1: number, y1: number, x2: number, y2: number) => ({ x1, y1, x2, y2 });
@@ -322,6 +324,69 @@ describe("interview score", () => {
   });
 });
 
+describe("fine print score", () => {
+  const TRUE = "I certify that everything on this form is true.";
+  const BACK = "I understand that I may have to pay the money back if it is not.";
+  const label: FinePrintLabel = {
+    flags: [
+      { page: 1, kind: "swear", quote: TRUE, fields: ["certify"] },
+      { page: 1, kind: "pay", quote: BACK, fields: ["certify"] },
+    ],
+    to_bring: [
+      { page: 1, quote: "Bring your lease" },
+      { page: 1, quote: "proof of income" },
+    ],
+    deadlines: [{ page: 1, quote: "Return this form within 10 days." }],
+  };
+  const flag = (kind: Flag["kind"], quote: string, over: Partial<Flag> = {}): Flag => ({ page: 1, kind, quote, english: "a", translated: "b", fieldId: null, ...over });
+  const reminder = (quote: string, page = 1) => ({ page, quote, english: quote, translated: quote });
+  const score = (flags: Flag[], rest: Partial<typeof NOTHING> = {}) => scoreFinePrint(label, { ...NOTHING, flags, ...rest }, (id) => id.replace("p1_", ""));
+
+  it("knows when two quotes are about the same words", () => {
+    expect(sameWords("within 48 hours", "you must return this form within 48 hours")).toBe(true);
+    expect(sameWords(TRUE, `${TRUE} ${BACK}`)).toBe(true);
+    expect(sameWords("lease", "Bring your lease")).toBe(true);
+    expect(sameWords("أوافق على نشر صور الطالب", "أوافق على نشر صور الطالب في موقع المدرسة.")).toBe(true);
+    expect(sameWords(TRUE, BACK)).toBe(false);
+    expect(sameWords("on this form", "Return this form within 10 days.")).toBe(true); // Two words in a row are the least.
+    expect(sameWords("this", "Do this")).toBe(true);
+    expect(sameWords("the", "the bus")).toBe(false);
+  });
+
+  it("does not let one flag count for two clauses", () => {
+    const both = `${TRUE} ${BACK}`;
+    expect(score([flag("swear", both)])).toMatchObject({ clauses: 2, flagged: 1, rightReason: 1, missed: [{ kind: "pay", quote: BACK }], needless: [] });
+    expect(score([flag("swear", both), flag("pay", both)])).toMatchObject({ flagged: 2, rightReason: 2, missed: [], needless: [] });
+  });
+
+  it("tells a wrong reason, a needless flag and a repetition apart", () => {
+    const result = score([flag("duty", BACK), flag("swear", TRUE), flag("swear", TRUE), flag("permission", "First name and last name")]);
+    expect(result).toMatchObject({
+      flagged: 2,
+      rightReason: 1,
+      otherReason: [{ quote: BACK, should: "pay", was: "duty" }],
+      raised: 4,
+      needless: [{ kind: "permission", quote: "First name and last name" }],
+    });
+  });
+
+  it("notices a flag that stands beside the wrong question or came from another page", () => {
+    expect(score([flag("swear", TRUE, { fieldId: "p1_certify" })]).misplaced).toEqual([]);
+    expect(score([flag("swear", TRUE, { fieldId: "p1_name" })]).misplaced).toEqual([TRUE]);
+    expect(score([flag("swear", TRUE, { page: 2 })])).toMatchObject({ flagged: 0, needless: [{ kind: "swear" }] });
+  });
+
+  it("counts each paper and each deadline once", () => {
+    const both = "Bring your lease and proof of income.";
+    expect(score([], { toBring: [reminder(both), reminder(both)], deadlines: [reminder("within 10 days")] })).toMatchObject({ reminders: 3, remindersFound: 3, remindersNeedless: [] });
+    expect(score([], { toBring: [reminder(both), reminder("a photo ID")] })).toMatchObject({
+      remindersFound: 1,
+      remindersMissed: ["proof of income", "Return this form within 10 days."],
+      remindersNeedless: ["a photo ID"],
+    });
+  });
+});
+
 describe("report", () => {
   it("cuts percentages off and never rounds them up", () => {
     expect(percent(2499, 2500)).toBe("99.9%");
@@ -350,7 +415,9 @@ describe("report", () => {
 
   it("says when answers of an earlier run were used", () => {
     const score = scoreForm([truth({ id: "a", label: "City" })], form([field({ id: "a", label: "City" })]), [], { planted: 0, caught: 0 });
+    const finePrint = { ...scoreFinePrint({ flags: [], to_bring: [], deadlines: [] }, NOTHING, () => undefined), failedPages: [2], warned: true, grade: null, seconds: 1 };
     const read = (id: string, fromCache: boolean) => ({
+      finePrint,
       ...{ id, title: id, kind: "clean_scan" as const, origin: "made" as const, language: "en", pages: 1, turned: false, retries: 0, languageRight: true },
       ...{ aiTextReported: 0, score, planted: [], explanations: { count: 0, failed: 0, grade: null, aboveGrade8: 0 }, secondsToRead: 1, secondsToExplain: 1 },
       ...{ paidPriceUsd: 0, answers: { extract: { "gemini-helium": 1 } }, fromCache },
@@ -360,6 +427,9 @@ describe("report", () => {
     const report = writeReport({ ...run, forms: [read("one", true), read("two", false)] });
     expect(report).toContain("1 of the 2 forms were scored from model answers that an earlier run had stored.");
     expect(report).toContain("| First reader | Gemini Helium: 2, Gemini 4 Hydrogen: 0, Gemini 3.1 Flash-Lite: 0 |");
+    // A scan that failed and a warning without a reason have to be in the list of what went wrong.
+    expect(report).toContain("- one: the fine print of page 2 could not be read, and the app says so");
+    expect(report).toContain("- two: warned of a scam, but this form is honest");
   });
 
   it("puts a rehearsal under a heading nobody can mistake for a result", () => {
@@ -397,6 +467,16 @@ describe("ground truth", () => {
       label.fields.map((f) => field({ id: f.id, page: f.page, label: f.label, box: f.box, options: f.options.map((o) => ({ label: o, box: null })) })),
     );
     for (const f of label.fields) expect(pairs.get(f.id)?.id).toBe(f.id);
+  });
+
+  it("has fine print labels for every form, with real questions and pages", () => {
+    const small = loadFinePrint();
+    expect(Object.keys(small)).toEqual(labels.map((l) => l.id));
+    for (const { id, fields, page_count: pages } of labels) {
+      const { flags, to_bring: bring, deadlines } = small[id]!;
+      for (const item of [...flags, ...bring, ...deadlines]) expect(item.page, id).toBeLessThanOrEqual(pages);
+      for (const { page, fields: own } of flags) for (const one of own) expect(fields.some((f) => f.id === one && f.page === page), `${id} ${one}`).toBe(true);
+    }
   });
 
   it("keeps every tick target as small as the printed box, or a cross beside it would count as a hit", () => {

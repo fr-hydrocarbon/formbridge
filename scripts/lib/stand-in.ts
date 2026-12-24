@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
-import type { Box, ExtractedField, FieldCheck, InterviewReply, ModelBox, PageExtraction, PageVerification } from "@/lib/form/schema";
+import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, SCAN_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
+import type { Box, ExtractedField, FieldCheck, InterviewReply, ModelBox, PageExtraction, PageScan, PageVerification } from "@/lib/form/schema";
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { json, wordsOf, type FakeReply, type FakeRequest, type FakeStep, type SentStep } from "../../tests/helpers/fake-gemini";
 import type { TruthField } from "../samples/paper";
-import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, type Label } from "./labels";
+import { loadFinePrint, loadLabels, pagesOf, SAMPLES_DIR, turnFields, type Label } from "./labels";
 import { PEOPLE } from "./people";
 
 /**
@@ -78,6 +78,7 @@ export async function createStandIn(options: { paceMs?: number } = {}) {
 
     const picture = await look(request);
     if (component === "extract") return { ...json(extractReply(picture)), delayMs: paceMs, paceMs: paceMs / 8 };
+    if (component === "scan") return { ...json(scanReply(picture, wordsOf(request.input[0]))), delayMs: paceMs * 3 };
     return { ...json(verifyReply(picture, wordsOf(request.input[0]))), delayMs: paceMs * 4 };
   }
 
@@ -90,11 +91,12 @@ export async function createStandIn(options: { paceMs?: number } = {}) {
   return { respond, settings, force: (component: string, reply: FakeReply) => forced.push({ component, reply }) };
 }
 
-function componentOf(request: FakeRequest): "extract" | "verify" | "explain" | "interview" {
+function componentOf(request: FakeRequest): "extract" | "verify" | "explain" | "scan" | "interview" {
   const system = request.system_instruction;
   if (system === EXTRACT_SYSTEM) return "extract";
   if (system === VERIFY_SYSTEM) return "verify";
   if (system === EXPLAIN_SYSTEM) return "explain";
+  if (system === SCAN_SYSTEM) return "scan";
   if (system === INTERVIEW_SYSTEM) return "interview";
   throw new Error("The stand-in does not know this system prompt");
 }
@@ -220,6 +222,36 @@ function explainReply(request: FakeRequest) {
       ];
       return { english, translated, id };
     }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Risk scan
+// ---------------------------------------------------------------------------
+
+const FINE_PRINT = loadFinePrint();
+
+function scanReply(picture: KnownPicture, text: string): PageScan {
+  if ("refuse" in picture) return { flags: [], to_bring: [], deadlines: [] };
+  const { fields, language } = JSON.parse(text.slice(text.indexOf("\n") + 1)) as { fields: { id: string }[]; language: string };
+  const label = FINE_PRINT[picture.label.id]!;
+  const own = <T extends { page: number }>(list: readonly T[]) => list.filter((item) => item.page === picture.page);
+  const reason = (quote: string, id = "") => {
+    const known = EXPLAINED[id];
+    const scripted = language.includes("Arabic") ? `هذا الجزء عن «${quote}». (نص تجريبي.)` : `Esto trata de «${quote}». (Texto de prueba.)`;
+    return known && language.includes("Spanish")
+      ? { english: known[0], translated: known[1] }
+      : { english: `This is about “${quote}”. (Scripted test text.)`, translated: scripted };
+  };
+  return {
+    flags: own(label.flags).map((flag) => ({
+      quote: flag.quote,
+      kind: flag.kind,
+      field_id: fields.find((f) => flag.fields.includes(f.id.replace(/^p\d_/, "")))?.id ?? null,
+      ...reason(flag.quote, flag.fields[0]),
+    })),
+    to_bring: own(label.to_bring).map(({ quote }) => ({ quote, ...reason(quote) })),
+    deadlines: own(label.deadlines).map(({ quote }) => ({ quote, ...reason(quote) })),
   };
 }
 

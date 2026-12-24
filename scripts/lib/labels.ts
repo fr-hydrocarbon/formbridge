@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import type { Box } from "@/lib/form/schema";
+import type { Box, RiskKind } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
 import type { Corner, Line, TruthField } from "../samples/paper";
 import { fileToPages, type NodePage } from "./node-pages";
@@ -26,6 +26,19 @@ export function loadLabels(): Label[] {
   const file = JSON.parse(readFileSync(path.join(SAMPLES_DIR, "labels.json"), "utf8")) as Record<string, Omit<Label, "id">>;
   return Object.entries(file).map(([id, label]) => ({ id, ...label }));
 }
+
+/** What a person should stop at before signing, what to bring, and until when. Also labelled by hand. */
+export type FinePrintLabel = {
+  flags: { page: number; kind: RiskKind; quote: string; fields: string[] }[];
+  to_bring: { page: number; quote: string }[];
+  deadlines: { page: number; quote: string }[];
+};
+
+export const loadFinePrint = () =>
+  JSON.parse(readFileSync(path.join(SAMPLES_DIR, "fine-print.json"), "utf8")) as Record<string, FinePrintLabel>;
+
+/** The instructions of the risk scan were improved by watching it on these forms. The others count as new to it. */
+export const SCAN_TUNED_ON: readonly string[] = ["clinic-intake", "rent-help", "prize-scam"];
 
 const read = (file: string) => new Uint8Array(readFileSync(path.join(forms, file)));
 

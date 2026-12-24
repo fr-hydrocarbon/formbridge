@@ -1,6 +1,7 @@
-import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
+import type { Answers, Box, FinePrint, Flag, FormDoc, FormField, RiskKind } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import type { TruthField } from "../samples/paper";
+import type { FinePrintLabel } from "./labels";
 import type { Person } from "./people";
 
 /**
@@ -352,6 +353,86 @@ const plainValue = (text: string) =>
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
     .replace(/(?<=\p{N})(?=\p{L})/gu, " ")
     .trim();
+
+/** True if two quotes are about the same words on the page: most of the shorter one stands in the longer one, in one piece. */
+export function sameWords(a: string, b: string): boolean {
+  const [x, y] = [plainText(a).split(" "), plainText(b).split(" ")];
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length === 1) return short[0]!.length >= 4 && long.includes(short[0]!);
+  let longest = 0;
+  for (const i of short.keys()) {
+    for (const j of long.keys()) {
+      let run = 0;
+      while (i + run < short.length && short[i + run] === long[j + run]) run++;
+      longest = Math.max(longest, run);
+    }
+  }
+  return longest >= Math.max(2, short.length * 0.6);
+}
+
+export type FinePrintScore = {
+  /** Sentences a person should stop at, how many of them were flagged, and how many for the right reason. */
+  clauses: number;
+  flagged: number;
+  rightReason: number;
+  missed: { kind: RiskKind; quote: string }[];
+  otherReason: { quote: string; should: RiskKind; was: RiskKind }[];
+  /** Shown beside a question that it does not belong to. */
+  misplaced: string[];
+  /** Everything that was flagged, and what of it has no label. Each one of those costs the person some trust. */
+  raised: number;
+  needless: { kind: RiskKind; quote: string }[];
+  /** Papers to bring and deadlines. */
+  reminders: number;
+  remindersFound: number;
+  remindersMissed: string[];
+  remindersNeedless: string[];
+};
+
+/**
+ * One flag can only stand for one label. A single flag on two sentences does not count for both,
+ * because the person would read only one of the two reasons.
+ */
+export function scoreFinePrint(label: FinePrintLabel, found: FinePrint, truthIdOf: (fieldId: string) => string | undefined): FinePrintScore {
+  const unused = new Set<Flag>(found.flags);
+  const take = (t: FinePrintLabel["flags"][number], sameKind: boolean) => {
+    const hit = [...unused].find((f) => f.page === t.page && (f.kind === t.kind || !sameKind) && sameWords(f.quote, t.quote));
+    if (hit) unused.delete(hit);
+    return hit;
+  };
+  // The right reasons first, so that a wrong one cannot take their place.
+  const pairs = label.flags.map((t) => ({ t, f: take(t, true) }));
+  for (const pair of pairs) pair.f ??= take(pair.t, false);
+  const hits = pairs.flatMap(({ t, f }) => (f ? [{ t, f }] : []));
+  // The same reason twice for one sentence is a repetition, not a mistake.
+  const isRepeated = (f: Flag) => label.flags.some((t) => t.page === f.page && t.kind === f.kind && sameWords(f.quote, t.quote));
+
+  const reminders = [label.to_bring, label.deadlines].map((wanted, i) => {
+    const left = new Set(i === 0 ? found.toBring : found.deadlines);
+    const missed = wanted.filter((t) => {
+      const hit = [...left].find((r) => r.page === t.page && sameWords(r.quote, t.quote));
+      return !hit || !left.delete(hit);
+    });
+    return { missed, needless: [...left].filter((r) => !wanted.some((t) => t.page === r.page && sameWords(r.quote, t.quote))) };
+  });
+  const wanted = label.to_bring.length + label.deadlines.length;
+  const missed = reminders.flatMap((r) => r.missed.map((m) => m.quote));
+
+  return {
+    clauses: label.flags.length,
+    flagged: hits.length,
+    rightReason: hits.filter(({ t, f }) => t.kind === f.kind).length,
+    missed: pairs.filter(({ f }) => !f).map(({ t }) => ({ kind: t.kind, quote: t.quote })),
+    otherReason: hits.filter(({ t, f }) => t.kind !== f.kind).map(({ t, f }) => ({ quote: t.quote, should: t.kind, was: f.kind })),
+    misplaced: hits.filter(({ t, f }) => f.fieldId && !t.fields.includes(truthIdOf(f.fieldId) ?? "")).map(({ f }) => f.quote),
+    raised: found.flags.length,
+    needless: [...unused].filter((f) => !isRepeated(f)).map(({ kind, quote }) => ({ kind, quote })),
+    reminders: wanted,
+    remindersFound: wanted - missed.length,
+    remindersMissed: missed,
+    remindersNeedless: reminders.flatMap((r) => r.needless.map((n) => n.quote)),
+  };
+}
 
 export type InterviewScore = {
   facts: number;

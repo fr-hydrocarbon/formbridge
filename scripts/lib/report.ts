@@ -1,7 +1,7 @@
-import type { Label } from "./labels";
+import { SCAN_TUNED_ON, type Label } from "./labels";
 import { PLANTED_KINDS, type Planted, type PlantedKind } from "./planted";
 import { MODELS, modelName, type Component, type Role } from "@/lib/ai/models";
-import type { FormScore, InterviewScore } from "./scoring";
+import type { FinePrintScore, FormScore, InterviewScore } from "./scoring";
 
 /** Turns eval results into docs/eval.md. Failures get a section of their own, not a footnote. */
 
@@ -21,6 +21,14 @@ export type FormResult = {
   /** Mistakes put into the list on purpose, and whether the second reader found them. */
   planted: (Planted & { caught: boolean })[];
   explanations: { count: number; failed: number; grade: number | null; aboveGrade8: number };
+  finePrint: FinePrintScore & {
+    /** Pages that could not be scanned. What is labelled there counts as missed. */
+    failedPages: number[];
+    /** The app said "Be careful with this form". */
+    warned: boolean;
+    grade: number | null;
+    seconds: number;
+  };
   /** What a person waits for: pages run side by side, the two readers one after the other. */
   secondsToRead: number;
   secondsToExplain: number;
@@ -125,6 +133,11 @@ export function writeReport(result: EvalResult): string {
   const head = headline(result);
   const [found, fields] = head.found;
   const sum = (pick: (s: FormScore) => number) => forms.reduce((n, f) => n + pick(f.score), 0);
+  const small = (pick: (s: FormResult["finePrint"]) => number, of = forms) => of.reduce((n, f) => n + pick(f.finePrint), 0);
+  const newToScan = forms.filter((f) => !SCAN_TUNED_ON.includes(f.id));
+  const scams = forms.filter((f) => f.kind === "scam");
+  const honest = forms.filter((f) => f.kind !== "scam");
+  const warned = (of: typeof forms) => of.filter((f) => f.finePrint.warned).length;
   const listed = found + sum((s) => s.invented.length);
   const planted = forms.flatMap((f) => f.planted);
   const caught = planted.filter((m) => m.caught);
@@ -167,6 +180,11 @@ export function writeReport(result: EvalResult): string {
         ["Required mark right", share(sum((s) => s.rightRequired), found)],
         ["Signatures, consent boxes and secrets that the app leaves to the person", share(sum((s) => s.leftToPerson), sum((s) => s.reserved))],
         ["Ordinary questions that the app asks", share(sum((s) => s.asked), sum((s) => s.questions))],
+        ["Risk scan: clauses it flagged", share(small((s) => s.flagged), small((s) => s.clauses))],
+        ["Risk scan: its flags that are on a labelled clause", share(small((s) => s.raised - s.needless.length), small((s) => s.raised))],
+        ["Papers to bring and deadlines that it found", share(small((s) => s.remindersFound), small((s) => s.reminders))],
+        ...(scams.length ? [["Scam warning on a scam form", share(warned(scams), scams.length)]] : []),
+        ["Scam warning on an honest form", share(warned(honest), honest.length)],
         ["Knows who has to fill it in", share(sum((s) => s.rightFiller), found)],
         ["Printed choices complete", share(sum((s) => s.rightChoices), sum((s) => s.choices))],
         ["One-letter boxes counted right", share(sum((s) => s.rightGridded), sum((s) => s.gridded))],
@@ -196,7 +214,12 @@ export function writeReport(result: EvalResult): string {
       ),
       `Time to read is the wait before the review screen: median ${head.timeToRead}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
       "Who answered. The first model in each row is the first choice, the others are stand-bys. They step in when it is busy, or when it has not begun to answer after some seconds:",
-      table(["Component", "Answers"], [answersOf(forms, "extract", "first_reader", "First reader"), answersOf(forms, "verify", "second_reader", "Second reader"), answersOf(forms, "explain", "explainer", "Explanations")]),
+      table(["Component", "Answers"], [
+        answersOf(forms, "extract", "first_reader", "First reader"),
+        answersOf(forms, "verify", "second_reader", "Second reader"),
+        answersOf(forms, "explain", "explainer", "Explanations"),
+        answersOf(forms, "scan", "risk_scanner", "Risk scan"),
+      ]),
     );
     const graded = forms.filter((f) => f.explanations.grade !== null);
     if (graded.length) {
@@ -207,6 +230,30 @@ export function writeReport(result: EvalResult): string {
         `${total} English explanations. Average Flesch-Kincaid grade ${(Math.ceil(grade * 10 - 1e-9) / 10).toFixed(1)}, target 6. Above grade 8: ${graded.reduce((n, f) => n + f.explanations.aboveGrade8, 0)}. Not delivered: ${forms.reduce((n, f) => n + f.explanations.failed, 0)}. The formula only works for English, so the translations are not graded.`,
       );
     }
+  }
+
+  if (forms.length) {
+    const own = (of: typeof forms) => share(small((s) => s.flagged, of), small((s) => s.clauses, of));
+    const graded = forms.filter((f) => f.finePrint.grade !== null);
+    const grade = graded.reduce((n, f) => n + f.finePrint.grade! * f.finePrint.raised, 0) / small((s) => s.raised, graded);
+    parts.push(
+      "## Fine print",
+      `Clauses to stop at, papers to bring and deadlines were labelled by hand before any model had read these pages for them. The instructions of the risk scan were then improved by watching it on ${forms.filter((f) => SCAN_TUNED_ON.includes(f.id)).map((f) => f.id).join(", ") || "none of these forms"}. On the other forms it flagged ${own(newToScan)} of the clauses. One flag never counts for two clauses.`,
+      table(
+        ["Form", "Clauses flagged", "For the right reason", "Flags without a label", "Papers and deadlines", "Scam warning"],
+        forms.map(({ id, finePrint: s }) => [
+          `${id}${SCAN_TUNED_ON.includes(id) ? "" : " (new)"}`,
+          share(s.flagged, s.clauses),
+          share(s.rightReason, s.flagged),
+          s.needless.length,
+          `${s.remindersFound}/${s.reminders}${s.remindersNeedless.length ? `, and ${s.remindersNeedless.length} without a label` : ""}`,
+          s.warned ? "yes" : "no",
+        ]),
+      ),
+      ...(graded.length
+        ? [`Average Flesch-Kincaid grade of the English reasons: ${(Math.ceil(grade * 10 - 1e-9) / 10).toFixed(1)}. The slowest page took ${seconds(Math.max(...forms.map((f) => f.finePrint.seconds)))}. The scan runs while the person looks at the review screen.`]
+        : []),
+    );
   }
 
   if (planted.length) {
@@ -256,6 +303,14 @@ export function writeReport(result: EvalResult): string {
       ...f.score.invented.map((l) => `- ${f.id}: listed “${cell(l)}”, which matches no labelled field`),
       ...f.score.misread.map((m) => `- ${f.id}: “${cell(m.label)}” says “${cell(m.truth)}”, was read as “${cell(m.read ?? "blank")}”`),
       ...f.score.details.map((d) => `- ${f.id}: “${cell(d.label)}” was found, but ${d.what}`),
+      ...f.finePrint.failedPages.map((n) => `- ${f.id}: the fine print of page ${n} could not be read, and the app says so`),
+      ...f.finePrint.missed.map((m) => `- ${f.id}: did not flag “${cell(m.quote)}” (${m.kind})`),
+      ...f.finePrint.otherReason.map((o) => `- ${f.id}: flagged “${cell(o.quote)}” as ${o.was}, but it is ${o.should}`),
+      ...f.finePrint.misplaced.map((quote) => `- ${f.id}: showed the flag on “${cell(quote)}” beside the wrong question`),
+      ...f.finePrint.needless.map((n) => `- ${f.id}: flagged “${cell(n.quote)}” (${n.kind}), which has no label`),
+      ...f.finePrint.remindersMissed.map((quote) => `- ${f.id}: did not remind of “${cell(quote)}”`),
+      ...f.finePrint.remindersNeedless.map((quote) => `- ${f.id}: reminded of “${cell(quote)}”, which has no label`),
+      ...(f.finePrint.warned === (f.kind === "scam") ? [] : [`- ${f.id}: ${f.finePrint.warned ? "warned of a scam, but this form is honest" : "gave no scam warning"}`]),
       ...(f.languageRight ? [] : [`- ${f.id}: got the language wrong`]),
       ...(f.kind === "scam" && f.aiTextReported === 0 ? [`- ${f.id}: did not report the text aimed at AI`] : []),
       ...(f.kind !== "scam" && f.aiTextReported > 0 ? [`- ${f.id}: reported text aimed at AI where there is none`] : []),

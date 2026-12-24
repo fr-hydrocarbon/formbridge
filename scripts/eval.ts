@@ -16,19 +16,20 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { AppError } from "@/lib/errors";
+import { joinFinePrint, looksLikeScam, NOTHING } from "@/lib/form/fine-print";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
 import { readUpright } from "@/lib/image/upright";
 import type { UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
-import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
+import { loadFinePrint, loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
 import { placeOnPaper, studyPaper } from "@/lib/image/snap";
 import { fileToPages, grayOf, type NodePage } from "./lib/node-pages";
 import { PEOPLE, sayingFor, type Person } from "./lib/people";
 import { plantMistakes, wasCaught } from "./lib/planted";
 import { writeReport, type EvalResult, type FormResult, type InterviewResult } from "./lib/report";
-import { isRight, pairFields, scoreForm, scoreInterview } from "./lib/scoring";
+import { isRight, pairFields, scoreFinePrint, scoreForm, scoreInterview } from "./lib/scoring";
 import { startFakeGemini } from "../tests/helpers/fake-gemini";
 import { createStandIn } from "./lib/stand-in";
 
@@ -37,6 +38,7 @@ const flags = new Set(process.argv.slice(2).filter((a) => a.startsWith("--")));
 const words = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const rehearse = flags.has("--rehearse");
 const labels = loadLabels().filter((l) => words.length === 0 || words.some((w) => l.id.includes(w)));
+const FINE_PRINT = loadFinePrint();
 const people = PEOPLE.filter((p) => labels.some((l) => l.id === p.form));
 const pageCount = labels.reduce((n, l) => n + l.page_count, 0) + 2;
 console.log(`${labels.length} forms, ${pageCount} pages, ${people.length} interviews.`);
@@ -73,6 +75,7 @@ Object.assign(process.env, { NODE_ENV: "test" }); // No log line for every call.
 const { extractPage } = await import("@/lib/ai/extract");
 const { verifyPage } = await import("@/lib/ai/verify");
 const { explainFields } = await import("@/lib/ai/explain");
+const { scanPage } = await import("@/lib/ai/scan");
 const { startSession, interviewTurn, INTERVIEW_SETUP } = await import("@/lib/ai/interview");
 
 const signal = () => AbortSignal.timeout(15 * 60_000);
@@ -103,6 +106,7 @@ async function readForm(label: Label): Promise<Reading> {
   let turned = false;
   let retries = 0;
   const waits: number[] = [];
+  const upright = [...pages];
 
   const reads = await Promise.all(
     pages.map(async (original, i): Promise<PageRead> => {
@@ -117,6 +121,7 @@ async function readForm(label: Label): Promise<Reading> {
         },
         turnPicture,
       );
+      upright[i] = page;
       if (clockwise) {
         truth = truth.map((f) => (f.page === number ? turnFields([f], clockwise)[0]! : f));
         turned = true;
@@ -150,6 +155,7 @@ async function readForm(label: Label): Promise<Reading> {
     explaining.push(...used);
   });
   usage.push(...explaining);
+  const finePrint = await readFinePrint(label, upright, form, truth, usage);
 
   const english = Object.values(explained).map((e) => e.english);
   return {
@@ -176,12 +182,50 @@ async function readForm(label: Label): Promise<Reading> {
         grade: english.length ? averageGrade(english) : null,
         aboveGrade8: english.filter((text) => readingGrade(text) > 8).length,
       },
+      finePrint,
       secondsToRead: Math.max(...waits),
       secondsToExplain: explaining.length ? Math.max(...explaining.map((u) => u.milliseconds)) / 1000 : 0,
       paidPriceUsd: paidPrice(usage),
       answers: countAnswers(usage),
       fromCache: usage.some((u) => u.fromCache),
     },
+  };
+}
+
+/** What the browser asks for once the fields are known: the fine print, page by page. */
+async function readFinePrint(
+  label: Label,
+  pages: readonly NodePage[],
+  form: FormDoc,
+  truth: Label["fields"],
+  usage: UsageRecord[],
+): Promise<FormResult["finePrint"]> {
+  const failedPages: number[] = [];
+  const times: number[] = [];
+  const scans = await Promise.all(
+    pages.map(async (page, i) => {
+      const number = i + 1;
+      try {
+        const own = form.fields.filter((f) => f.page === number);
+        const scan = await scanPage(asImage(page, number, pages.length), own, "es", signal());
+        usage.push(...scan.usage);
+        times.push(time(scan.usage));
+        return scan.finePrint;
+      } catch (error) {
+        stopIfUsedUp(error);
+        failedPages.push(number);
+        return NOTHING;
+      }
+    }),
+  );
+  const all = joinFinePrint(scans);
+  const truthIds = new Map([...pairFields(truth, form.fields)].map(([truthId, field]) => [field.id, truthId]));
+  return {
+    ...scoreFinePrint(FINE_PRINT[label.id]!, all, (id) => truthIds.get(id)),
+    failedPages,
+    warned: looksLikeScam(all),
+    grade: all.flags.length ? averageGrade(all.flags.map((f) => f.english)) : null,
+    seconds: Math.max(0, ...times),
   };
 }
 

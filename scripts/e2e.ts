@@ -21,10 +21,10 @@ import sharp from "sharp";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
-import { errorText, loadLanguage, translator } from "@/lib/i18n/strings";
+import { errorText, loadLanguage, RISK_TITLES, translator } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
-import { loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
+import { loadFinePrint, loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
 import { MARIA, ROSA, YOUSSEF, type Person } from "./lib/people";
 import { createStandIn } from "./lib/stand-in";
 import { answersOf, rightButton } from "./lib/visitor";
@@ -40,6 +40,7 @@ const PORT = 3217;
 const site = `http://127.0.0.1:${PORT}`;
 const patience = real ? 280_000 : 20_000;
 const labels = new Map(loadLabels().map((l) => [l.id, l]));
+const smallPrint = loadFinePrint();
 const axe = readFileSync(path.join(root, "node_modules/axe-core/axe.min.js"), "utf8");
 mkdirSync(out, { recursive: true });
 
@@ -237,6 +238,15 @@ class Visit {
     if (await error.isVisible()) throw new Error(`Reading failed: ${await error.innerText()}`);
   }
 
+  /** Every clause we know of has to be there with its reason, on the screen or in the list to print. */
+  async finePrint(label: Label, list: ".review-list" | ".copy--pink") {
+    if (list === ".review-list") await this.page.locator(".review .working").waitFor({ state: "detached" });
+    const found = await this.page.locator(`${list} .reason b`).allInnerTexts();
+    const wanted = smallPrint[label.id]!.flags.map((f) => this.t(RISK_TITLES[f.kind]));
+    if (real) console.log(`  ${this.name}: ${found.length} flags in the fine print, ${wanted.length} labelled`);
+    else this.check([...found].sort().join() === [...wanted].sort().join(), `fine print in ${list}: "${found.join(", ")}" instead of "${wanted.join(", ")}"`);
+  }
+
   /** Looks at each open decision and picks the reading that matches the paper, as a person would. */
   async decide(label: Label) {
     const open = this.page.locator(".decision");
@@ -327,6 +337,7 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     standIn.settings.paceMs = 20;
     await visit.page.locator(".review").waitFor();
     await visit.page.waitForTimeout(real ? 9000 : 600); // Explanations arrive a moment later.
+    await visit.finePrint(label, ".review-list");
     await shot("4-review");
     await shot("4-review-long", true);
     // A real disagreement, not a staged one. If there is none in any run, there is no such picture.
@@ -345,6 +356,7 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     if (pictures) keep(`${pictures}-6-finish`, "3-finish");
     await shot("6-finish-long", true);
     await visit.accessible("finish");
+    await visit.finePrint(label, ".copy--pink");
     const pdf = await visit.downloadPdf(`${pictures ?? person.form}-filled`);
     await checkPaper(visit, pdf, label, person);
     console.log(`  ${this.name}: ${turns} turns`);
@@ -393,7 +405,8 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
       await visit.accessible("add, own file");
     }
     await visit.read();
-    await visit.shot(`${id}-review`);
+    await visit.finePrint(label, ".review-list");
+    await visit.shot(`${id}-review`, true);
     await extra(visit, label);
     await visit.decide(label);
     await visit.button("startQuestions").click();
@@ -401,6 +414,7 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
     await visit.shot(`${id}-interview`);
     await visit.button("stopHere").click();
     await visit.shot(`${id}-finish`, true);
+    await visit.finePrint(label, ".copy--pink");
     const pdf = await visit.downloadPdf(`${id}-filled`);
     visit.check(pdf.length > 10_000, "the PDF is nearly empty");
     await visit.close();
@@ -679,6 +693,7 @@ const languageRun = (code: LanguageCode): Run => ({
     await visit.fits("3-ready");
     await visit.button("readMyForm").click();
     await visit.page.locator(".review").waitFor();
+    await visit.finePrint(labels.get("address-change")!, ".review-list");
     for (const more of await visit.page.locator(".fields-more:not([open]) summary").all()) await more.click();
     await visit.fits("4-review");
     await visit.decide(labels.get("address-change")!);
@@ -702,6 +717,37 @@ const languageRun = (code: LanguageCode): Run => ({
     await visit.close();
   },
 });
+
+/** Silence would look like "nothing to worry about". So a scan that failed is named everywhere, until it works. */
+const scanFailsRun: Run = {
+  name: "scan: fails, says so, and can be tried again",
+  async go(browser) {
+    const label = labels.get("clinic-intake")!;
+    const visit = await Visit.start(browser, this.name, "es");
+    const { page } = visit;
+    const warning = page.locator(".scan-failed", { hasText: visit.t("finePrintFailed") });
+    for (let i = 0; i < 2; i++) standIn.force("scan", nonsense);
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await visit.button("readMyForm").click();
+    await page.locator(".review").waitFor();
+    await warning.waitFor();
+    visit.check((await page.locator(".reason").count()) === 0, "reasons without a scan");
+    await visit.shot("scan-failed", true);
+    await visit.accessible("review, scan failed");
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, MARIA, 1);
+    await visit.button("stopHere").click();
+    await warning.waitFor();
+    await visit.accessible("finish, scan failed");
+    await warning.locator("button").click();
+    await warning.waitFor({ state: "detached" });
+    await page.locator(".copy--pink .reason").first().waitFor();
+    await visit.finePrint(label, ".copy--pink");
+    await visit.close();
+  },
+};
 
 /** Each failure has to show its own sentence, and leave a way forward. */
 const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>, country?: string): Run => ({
@@ -770,6 +816,7 @@ const inParallel: Run[] = [
   }),
 ];
 const oneByOne: Run[] = [
+  scanFailsRun,
   failRun("model_timeout", allFail(504, "deadline_exceeded")),
   failRun("malformed_output", forced("extract", nonsense, nonsense)),
   failRun("declined", allFail(400, "safety")),
