@@ -30,6 +30,14 @@ export const isTaken = ({ existingValue, check }: FormField): boolean =>
 /** A printed "$" or "/  /" is not an answer. It is there to be written around. */
 const isWriting = (seen: string | null) => /[\p{L}\p{N}]/u.test(seen ?? "");
 
+/** What the person said is what stands there anyway. */
+export function isOnPaper(field: FormField, answer: Answer): boolean {
+  if (field.existingValue === null) return false;
+  const written = normalizeValue(field, field.existingValue);
+  const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return plain(written.ok ? written.value : field.existingValue) === plain(answer.value);
+}
+
 /** Fields the interview may fill, in reading order. */
 export function askable(form: FormDoc): FormField[] {
   return form.fields.filter((f) => handsOff(f) === null);

@@ -96,6 +96,7 @@ export function sheetWords(language: LanguageCode): SheetWords {
     checkSpelling: t("checkSpelling"),
     alreadyOnForm: t("alreadyOnForm"),
     writeByHand: t("writeByHand"),
+    alreadyTaken: t("alreadyTaken"),
     disclaimer: t("disclaimer"),
   };
 }

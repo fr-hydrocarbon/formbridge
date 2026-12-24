@@ -154,6 +154,7 @@ const portuguese: Table = {
     checkSpelling: "Confira se está escrito como no seu documento de identidade",
     alreadyOnForm: "Já está no formulário",
     writeByHand: "Escreva isto à mão. Não coube, ou não encontramos o lugar.",
+    alreadyTaken: "Já há algo escrito neste espaço. Se estiver errado, corrija à mão.",
     badValue: "Isso não combina com esta pergunta. Confira e tente de novo.",
 
     finishTitle: "O seu formulário está pronto para imprimir",

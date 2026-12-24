@@ -34,6 +34,7 @@ export type SheetWords = {
   checkSpelling: string;
   alreadyOnForm: string;
   writeByHand: string;
+  alreadyTaken: string;
   disclaimer: string;
 };
 
@@ -217,8 +218,9 @@ export async function writeSheet(options: {
       await row(titled(field), "", words.stillBlank, INK);
       continue;
     }
-    const note = options.notPlaced.has(field.id)
-      ? words.writeByHand
+    const problem = options.notPlaced.get(field.id);
+    const note = problem
+      ? words[problem === "taken" ? "alreadyTaken" : "writeByHand"]
       : answer.respelled
         ? words.checkSpelling
         : answer.via === "on_form"

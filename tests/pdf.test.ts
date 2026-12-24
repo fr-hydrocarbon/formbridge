@@ -16,7 +16,7 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "scamTitle", "scamText", "bringThese", "byWhen", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
+  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "scamTitle", "scamText", "bringThese", "byWhen", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "alreadyTaken", "disclaimer"].map((k) => [k, `[${k}]`]),
 ) as Record<Exclude<keyof SheetWords, "page" | "risk">, string>;
 
 const painted: string[] = [];
@@ -244,7 +244,7 @@ describe("filled PDF", () => {
     });
     expect((await read(bytes)).map((t) => t.text).sort()).toEqual(["120", "Ana", "Rosa"]);
     expect(Object.fromEntries(notPlaced)).toEqual({ other: "taken", maybe: "taken" });
-    expect((await read(bytes, 2)).filter((t) => t.text.includes("[writeByHand]"))).toHaveLength(2);
+    expect((await read(bytes, 2)).filter((t) => t.text.includes("[alreadyTaken]"))).toHaveLength(2);
   });
 
   it("sends answers it cannot place to the answer sheet", async () => {

@@ -155,6 +155,7 @@ const french: Table = {
     checkSpelling: "Comparez l'orthographe avec votre pièce d'identité",
     alreadyOnForm: "Déjà sur le formulaire",
     writeByHand: "Écrivez ceci à la main. Il n'y avait pas assez de place, ou nous n'avons pas trouvé où l'écrire.",
+    alreadyTaken: "Il y a déjà quelque chose d'écrit à cet endroit. Si c'est faux, corrigez-le à la main.",
     badValue: "Cela ne convient pas à cette question. Vérifiez et réessayez.",
 
     finishTitle: "Votre formulaire est prêt à imprimer",

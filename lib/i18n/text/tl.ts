@@ -155,6 +155,7 @@ const tagalog: Table = {
     checkSpelling: "Ihambing ang baybay sa inyong ID",
     alreadyOnForm: "Nasa form na",
     writeByHand: "Isulat ito gamit ang kamay. Hindi ito nagkasya, o hindi namin nahanap ang lugar nito.",
+    alreadyTaken: "May nakasulat na sa puwang na ito. Kung mali, itama ito gamit ang kamay.",
     badValue: "Hindi ito tugma sa tanong. Tingnan at subukan ulit.",
 
     finishTitle: "Handa nang i-print ang inyong form",

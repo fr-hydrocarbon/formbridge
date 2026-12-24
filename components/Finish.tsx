@@ -9,7 +9,7 @@ import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import { sortFlags } from "@/lib/form/fine-print";
 import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
-import { handsOff, validateForm } from "@/lib/form/state";
+import { handsOff, isOnPaper, isTaken, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
 import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
 import { Reasons, Reminders, ScamWarning, ScanNote, type ScanState } from "./FinePrint";
@@ -203,13 +203,15 @@ function AnswerRow({
   const note =
     written === null
       ? null
-      : byHand
-        ? t("writeByHand")
-        : answer?.respelled
-          ? t("checkSpelling")
-          : answer?.via === "on_form"
-            ? t("alreadyOnForm")
-            : null;
+      : answer?.status === "answered" && answer.via !== "on_form" && isTaken(field) && !isOnPaper(field, answer)
+        ? t("alreadyTaken")
+        : byHand
+          ? t("writeByHand")
+          : answer?.respelled
+            ? t("checkSpelling")
+            : answer?.via === "on_form"
+              ? t("alreadyOnForm")
+              : null;
 
   return (
     <li>

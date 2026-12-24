@@ -145,6 +145,7 @@ const chinese: Table = {
     checkSpelling: "请与您的证件核对拼写",
     alreadyOnForm: "表格上已经有了",
     writeByHand: "请手写这一项。可能是放不下，或者我们没找到它的位置。",
+    alreadyTaken: "这个位置已经写了内容。如果有误，请用手改正。",
     badValue: "这个回答不适合这个问题。请检查后再试。",
 
     finishTitle: "您的表格可以打印了",

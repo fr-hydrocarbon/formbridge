@@ -1,6 +1,6 @@
 import type { Answer, Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
-import { handsOff, isTaken } from "@/lib/form/state";
-import { chosenOptions, normalizeValue, textForPaper } from "@/lib/form/values";
+import { handsOff, isOnPaper, isTaken } from "@/lib/form/state";
+import { chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, LINE_HEIGHT, MIN_SIZE } from "./layout";
 import type { Pen } from "./pen";
@@ -28,14 +28,6 @@ export async function fillPage(pen: Pen, form: FormDoc, answers: Answers, page: 
     if (problem) notPlaced.set(field.id, problem);
   }
   return notPlaced;
-}
-
-/** What the person said is what stands there anyway. */
-function isOnPaper(field: FormField, answer: Answer): boolean {
-  if (field.existingValue === null) return false;
-  const written = normalizeValue(field, field.existingValue);
-  const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  return plain(written.ok ? written.value : field.existingValue) === plain(answer.value);
 }
 
 type Area = { left: number; top: number; width: number; height: number };

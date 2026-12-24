@@ -153,6 +153,7 @@ const vietnamese: Table = {
     checkSpelling: "So cách viết với giấy tờ tùy thân của quý vị",
     alreadyOnForm: "Đã có trên mẫu đơn",
     writeByHand: "Hãy viết tay phần này. Nó không vừa chỗ, hoặc chúng tôi không tìm thấy chỗ của nó.",
+    alreadyTaken: "Chỗ này đã có chữ viết sẵn. Nếu sai, hãy sửa lại bằng tay.",
     badValue: "Câu trả lời này không hợp với câu hỏi. Hãy kiểm tra và thử lại.",
 
     finishTitle: "Mẫu đơn của quý vị đã sẵn sàng để in",

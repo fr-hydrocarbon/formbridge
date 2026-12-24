@@ -149,6 +149,7 @@ const haitianCreole: Table = {
     checkSpelling: "Konpare òtograf la ak pyès idantite ou",
     alreadyOnForm: "Deja sou fòm nan",
     writeByHand: "Ekri sa ak men ou. Pa t gen ase plas, oswa nou pa t jwenn plas li.",
+    alreadyTaken: "Gen yon bagay ki ekri nan espas sa a deja. Si li pa bon, korije l ak men ou.",
     badValue: "Sa pa mache ak kesyon sa a. Verifye l epi eseye ankò.",
 
     finishTitle: "Fòm ou a pare pou enprime",

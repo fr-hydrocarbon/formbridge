@@ -154,6 +154,7 @@ const spanish: Table = {
     checkSpelling: "Compare cómo está escrito con su identificación",
     alreadyOnForm: "Ya está en el formulario",
     writeByHand: "Escriba esto a mano. No cabía, o no encontramos su lugar.",
+    alreadyTaken: "Ya hay algo escrito en este espacio. Si está mal, corríjalo a mano.",
     badValue: "Eso no corresponde a esta pregunta. Revíselo e intente de nuevo.",
 
     finishTitle: "Su formulario está listo para imprimir",

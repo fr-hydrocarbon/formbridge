@@ -152,6 +152,7 @@ export const strings = {
   checkSpelling: "Compare the spelling with your ID",
   alreadyOnForm: "Already on the form",
   writeByHand: "Write this in by hand. It did not fit, or we could not find its place.",
+  alreadyTaken: "There is writing in this space already. If it is wrong, correct it by hand.",
   badValue: "That does not fit this question. Check it and try again.",
 
   finishTitle: "Your form is ready to print",

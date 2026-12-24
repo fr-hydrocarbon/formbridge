@@ -147,6 +147,7 @@ const korean: Table = {
     checkSpelling: "신분증의 철자와 비교하세요",
     alreadyOnForm: "이미 양식에 있음",
     writeByHand: "직접 손으로 쓰세요. 칸에 들어가지 않았거나 위치를 찾지 못했습니다.",
+    alreadyTaken: "이 칸에는 이미 글씨가 있습니다. 틀렸다면 직접 손으로 고치세요.",
     badValue: "이 질문에 맞지 않는 답입니다. 확인하고 다시 시도하세요.",
 
     finishTitle: "양식을 인쇄할 준비가 되었습니다",
