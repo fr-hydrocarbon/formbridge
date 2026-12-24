@@ -10,7 +10,7 @@ import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import type { Answer, Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
-import { ErrorNote, type ScreenProps } from "./common";
+import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
 import { DownloadIcon, HandIcon } from "./icons";
 import { PagePaper } from "./PagePaper";
 
@@ -306,7 +306,7 @@ function Editor({
           })}
         </fieldset>
       ) : field.type === "long_text" || field.type === "address" ? (
-        <textarea aria-label={field.label} rows={3} value={draft} dir="auto" onChange={(e) => setDraft(e.target.value)} />
+        <textarea aria-label={field.label} rows={3} value={draft} dir="auto" {...AS_TYPED} onChange={(e) => setDraft(e.target.value)} />
       ) : (
         <input
           aria-label={field.label}
@@ -314,7 +314,7 @@ function Editor({
           inputMode={field.type === "number" || field.type === "money" ? "decimal" : undefined}
           value={draft}
           dir="auto"
-          autoComplete="off"
+          {...AS_TYPED}
           onChange={(e) => setDraft(e.target.value)}
         />
       )}

@@ -8,6 +8,12 @@ import { BrandMark, HandIcon, LanguageIcon, LookIcon } from "./icons";
 
 export type ScreenProps = { t: Translate; language: LanguageCode };
 
+/**
+ * For every text field. Names and addresses are not spelling mistakes: a phone must not change them,
+ * and red lines under them only worry people. Some browsers also send what is typed to a spelling service.
+ */
+export const AS_TYPED = { autoComplete: "off", autoCorrect: "off", spellCheck: false } as const;
+
 export function Header({
   t,
   language,

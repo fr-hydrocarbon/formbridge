@@ -7,7 +7,7 @@ import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
 import { progress } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import { LANGUAGES } from "@/lib/i18n/languages";
-import { ErrorNote, type ScreenProps } from "./common";
+import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
 import { QuestionIcon, SendIcon } from "./icons";
 import { PagePaper } from "./PagePaper";
 import type { useInterview } from "./useInterview";
@@ -175,7 +175,7 @@ export function Interview({
                   value={text}
                   maxLength={2000}
                   dir="auto"
-                  autoComplete="off"
+                  {...AS_TYPED}
                   onChange={(event) => setText(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
