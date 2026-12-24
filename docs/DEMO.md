@@ -13,7 +13,7 @@ npm run film -- --real             # the film to publish. Uses about 60 free req
 npm run film -- --real numbers     # films only this scene again, and puts the film together anew
 ```
 
-There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. `clinic` and `doubt` use new photos, so the AI really reads them in every take. `scam` opens a sample whose reading is stored. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
+There are four scenes: `paper`, `clinic`, `scam` and `numbers`. `clinic` uses a new photo, so the AI really reads it in every take. `scam` opens a sample whose reading is stored. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
 
 | File | For |
 | --- | --- |
@@ -23,7 +23,9 @@ There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. `clinic
 
 Film on a day with enough free requests left. They come back at midnight in California. The script makes the photo itself: the printed clinic form on a table, seen at an angle. It is not one of the samples, so both readers really read it, in every take.
 
-**Look at it before publishing.** The AI answers a little differently each time. If the two readers disagreed about the photo, the film shows that decision. If they agreed, it says so. A disagreement is never staged. For `doubt`, somebody has written one digit over another on the form ([the photo](../samples/hard/corrected-3.jpg)). Often the two readers see different digits there. If they agree in this take, the script stops and says so. Then film the scene again.
+**Look at it before publishing.** The AI answers a little differently each time.
+
+**The disagreement is real, and it is picked.** On the photo, somebody has already written the member number and corrected one digit by writing over it. In three trial readings, the two readers disagreed about it once. The script never fakes that. If they agree in a take, it throws the take away and films it again, up to six times. So the film shows what happens when they disagree, not how often.
 
 ## 2. Speak over it
 
@@ -44,13 +46,12 @@ Play the film and read the sentences from the text file aloud while you record. 
 | paper | The clinic form on a table, closer and closer to *Member ID number* and *I agree to pay…* | The problem, with one number from KFF |
 | clinic | Spanish is chosen, a photo is added, the promise that it holds nothing private | How it starts |
 | | Two readers at work, one after the other | Two models, and the second does not see the first one's answers |
-| | The review screen, with a number at each space | What was found, and where the answers will go |
+| | The review screen: a digit that was written over, and two different readings side by side | What happens when the AI is wrong, and who decides |
 | | One sentence, two answers on the paper. Then 3/4/1988, which can be two dates | The interview, and a rule that the code enforces |
 | | An explanation in two languages | Help for a helper who does not speak Spanish |
 | | "asma y presión alta" becomes two ticks on an English form | Every answer keeps the person's own words as proof |
 | | The pink list, and the reason beside *I agree to pay…* | What only a person may do, and what a box can cost |
 | | The finished PDF and the sheet in Spanish | The result |
-| doubt | A form with a digit that was written over, and two different readings side by side | What happens when the AI is wrong, and who decides |
 | scam | The scam form: the warning, a password, orders to the AI | What the app warns of and refuses |
 | numbers | Results from `docs/eval.json`, then the address of the repository | Numbers that are not rounded up |
 

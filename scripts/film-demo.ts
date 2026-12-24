@@ -13,19 +13,20 @@ import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { startFakeGemini } from "../tests/helpers/fake-gemini";
 import { Film, joinScenes, VIEWPORT } from "./lib/film";
 import { loadLabels } from "./lib/labels";
 import { pdfToPages } from "./lib/node-pages";
 import { MARIA } from "./lib/people";
+import { DESK, NUMBER, NUMBER_IS, photographForm } from "./lib/photo";
 import { headline, type EvalResult } from "./lib/report";
 import { createStandIn } from "./lib/stand-in";
 import { answersOf, rightButton } from "./lib/visitor";
 
 type Scene = (film: Film, page: Page) => Promise<void>;
-const scenes = { paper, clinic, doubt, scam, numbers } satisfies Record<string, Scene>;
+const scenes = { paper, clinic, scam, numbers } satisfies Record<string, Scene>;
 type SceneName = keyof typeof scenes;
 const order = Object.keys(scenes) as SceneName[];
 
@@ -41,8 +42,9 @@ if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run
 
 const labels = loadLabels();
 const clinicForm = labels.find((l) => l.id === "clinic-intake")!;
-/** The sample that is partly filled in by hand. For `doubt` it is photographed again, with corrected digits. */
-const doubtful = labels.find((l) => l.id === "address-change")!;
+/** A take in which the readers agree has nothing to show about disagreeing. */
+class NothingToShow extends Error {}
+const MOST_TAKES = 6;
 await loadLanguage("es");
 const t = translator("es");
 
@@ -72,13 +74,21 @@ try {
     extraHTTPHeaders: { "x-vercel-ip-country": "US", "x-forwarded-for": "10.0.0.77" },
   });
   await context.route(`${site}/film/**`, (route) => route.fulfill({ contentType: "text/html", body: cards.get(new URL(route.request().url()).pathname) ?? "" }));
-  for (const name of chosen) {
+  for (let i = 0, take = 1; i < chosen.length; ) {
+    const name = chosen[i]!;
     const page = await context.newPage();
     page.setDefaultTimeout(real ? 300_000 : 20_000);
     page.on("dialog", (dialog) => void dialog.accept());
     const film = await Film.start(page, path.join(folder, name));
-    await scenes[name](film, page);
-    console.log(`${name}: ${Math.round(await film.finish())} s`);
+    try {
+      await scenes[name](film, page);
+      console.log(`${name}: ${Math.round(await film.finish())} s${take > 1 ? `, take ${take}` : ""}`);
+      i++;
+      take = 1;
+    } catch (error) {
+      if (!(error instanceof NothingToShow) || ++take > MOST_TAKES) throw error;
+      console.log(`${name}: ${error.message} Once more.`);
+    }
     await page.close();
   }
 } finally {
@@ -106,7 +116,7 @@ async function paper(film: Film, page: Page): Promise<void> {
   await show(
     page,
     card(
-      `body{${desk()};display:grid;place-items:center}
+      `body{${DESK};display:grid;place-items:center}
        .paper{width:700px;box-shadow:0 14px 50px #0009;transform-origin:50% 0;animation:look 15s ease-in-out forwards}
        @keyframes look{0%,14%{transform:rotate(-1.2deg)}48%,56%{transform:rotate(-1.2deg) translateY(-1010px) scale(2.75)}88%,100%{transform:rotate(-1.2deg) translateY(-1660px) scale(2.75)}}
        .source{position:fixed;right:24px;bottom:20px;padding:8px 18px;border-radius:4px;background:#14203a;color:#fff;font-size:20px;opacity:0;transition:opacity .4s}`,
@@ -123,11 +133,22 @@ async function paper(film: Film, page: Page): Promise<void> {
   await film.finishSpeaking();
 }
 
+/** The button beside the number that was meant. If neither reader has it, she wants to be asked. */
+async function rightNumber(decision: Locator): Promise<Locator> {
+  const bare = (words: string) => [...words.replace(/[\s-]/g, "")];
+  for (const card of await decision.locator(".reading-card").all()) {
+    const shown = bare(await card.locator("b").innerText()); // Digits that both read the same are masked.
+    const meant = bare(NUMBER_IS);
+    if (shown.length === meant.length && shown.every((c, i) => c === "•" || c === meant[i])) return card.getByRole("button");
+  }
+  return decision.locator(".link");
+}
+
 /** From a photo to a finished form. The only scene that needs the AI. */
 async function clinic(film: Film, page: Page): Promise<void> {
   const button = (key: Parameters<typeof t>[0]) => page.getByRole("button", { name: t(key), exact: true });
   // The script that plays the AI only knows the samples.
-  const photo = real ? await newPhoto(browser) : readFileSync(path.join(root, "samples/forms/clinic-intake.jpg"));
+  const photo = real ? await photographForm(browser) : readFileSync(path.join(root, "samples/forms/clinic-intake.jpg"));
 
   await page.goto(site);
   await film.action();
@@ -151,21 +172,18 @@ async function clinic(film: Film, page: Page): Promise<void> {
   await film.finishSpeaking(0);
 
   const open = page.locator(".decision");
-  if ((await open.count()) > 0) {
-    film.say("They do not agree everywhere. Then you look at your paper, and you decide.");
-    await film.scrollTo(open.first(), 1.2);
-    await film.pointAt(open.first(), 0.9);
-    await film.hold(2.2);
-    await film.click(await rightButton(open.first(), clinicForm));
-    await film.finishSpeaking();
-    await film.cut(async () => {
-      while ((await open.count()) > 0) await (await rightButton(open.first(), clinicForm)).click();
-    });
-  } else {
-    film.say("This time they agree on every question. The numbers show where each answer will go.");
-    await film.scrollTo(page.locator(".group--agree"), 1.2);
-    await film.finishSpeaking();
-  }
+  const label = clinicForm.fields.find((f) => f.id === NUMBER.field)!.label;
+  const doubt = real ? page.locator(".field", { hasText: label }).locator(".decision") : open.first();
+  if (!(await doubt.isVisible())) throw new NothingToShow("The two readers read the corrected digit the same way.");
+  film.say("Here somebody wrote one digit over another, and the two do not read the same. The app does not pick. You look at your paper, and you decide.");
+  await film.scrollTo(doubt, 1.2);
+  await film.pointAt(doubt, 0.9);
+  await film.hold(4);
+  await film.click(real ? await rightNumber(doubt) : await rightButton(doubt, clinicForm));
+  await film.finishSpeaking();
+  await film.cut(async () => {
+    while ((await open.count()) > 0) await (await rightButton(open.first(), clinicForm)).click();
+  });
   await film.click(button("startQuestions"));
 
   const next = answersOf(clinicForm, MARIA);
@@ -226,12 +244,12 @@ async function clinic(film: Film, page: Page): Promise<void> {
     await film.finishSpeaking();
   }
 
-  const number = await goOnTo("member_id");
-  if (number) {
+  const insurance = await goOnTo("insurer", "group_no");
+  if (insurance) {
     film.say("Every question has a short explanation, in Spanish and in English, so that a helper can follow too.");
     await film.click(page.locator(".meaning summary"));
     await film.finishSpeaking();
-    await reply(number.says);
+    await reply(insurance.says);
   }
 
   const illnesses = await goOnTo("conditions");
@@ -279,34 +297,6 @@ async function openSample(page: Page, id: string): Promise<void> {
   await page.getByRole("button", { name: "English", exact: true }).click();
   await page.locator(".samples button", { has: page.locator(`img[src*="${id}-thumb"]`) }).click();
   await page.locator(".drafts li").waitFor();
-  await page.getByRole("button", { name: "Read my form", exact: true }).click();
-  await page.locator("main.review").waitFor();
-}
-
-/** Somebody wrote one digit over another. Whether the readers disagree about it is up to them. */
-async function doubt(film: Film, page: Page): Promise<void> {
-  if (real) await openPhoto(page, readFileSync(path.join(root, "samples/hard/corrected-3.jpg")));
-  else await openSample(page, doubtful.id); // The script that plays the AI only knows the samples, and has a mistake ready.
-  const open = page.locator(".decision").first();
-  if (!(await open.isVisible())) throw new Error("This time the two readers agree. That is fine, but there is nothing to show. Film this scene again");
-  await film.action();
-  film.say("AI makes mistakes. Here somebody wrote one digit over another, and the two models do not read the same. The app does not pick: you look at your paper, and you decide.");
-  await film.hold(2);
-  await film.scrollTo(open, 1.2);
-  await film.pointAt(open, 1);
-  await film.hold(3);
-  await film.click(await rightButton(open, doubtful));
-  await film.finishSpeaking(0.8);
-}
-
-/** A photo of one's own, in English. It is really read, before the camera starts. */
-async function openPhoto(page: Page, photo: Buffer): Promise<void> {
-  await page.goto(site);
-  await page.getByRole("button", { name: "English", exact: true }).click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Choose a photo or PDF", exact: true }).click()]);
-  await chooser.setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
-  await page.locator(".drafts li").waitFor();
-  await page.locator(".promise input").check();
   await page.getByRole("button", { name: "Read my form", exact: true }).click();
   await page.locator("main.review").waitFor();
 }
@@ -365,9 +355,9 @@ async function numbers(film: Film, page: Page): Promise<void> {
     show(
       page,
       card(
-        `body{display:grid;align-content:center;justify-items:center;gap:1.4rem;background:var(--ink);color:#fff}
+        `body{display:grid;align-content:center;justify-items:center;gap:1.1rem;background:var(--ink);color:#fff}
          .brand{font-size:4.6rem;gap:1.6rem}.brand svg{width:7rem;height:auto}p{font-size:2.1rem}p+p{color:var(--canary)}small{margin-top:1.6rem;font-size:1.1rem;opacity:.8}`,
-        `${logo}<p>Paper forms, in your language.</p><p>github.com/fr-hydrocarbon/formbridge</p>
+        `${logo}<p>Paper forms, in your language.</p><p>formbridge-tawny.vercel.app</p><p>github.com/fr-hydrocarbon/formbridge</p>
          <small>26 million: KFF, 2024. FormBridge runs on free AI models. This is not legal, medical, or immigration advice.</small>`,
       ),
     ),
@@ -392,29 +382,6 @@ async function show(page: Page, html: string): Promise<void> {
   const address = `/film/${cards.size}`;
   cards.set(address, html);
   await page.goto(site + address);
-}
-
-function desk(): string {
-  return "background:repeating-linear-gradient(92deg,#6d4a30 0 7px,#75523a 7px 15px,#66452c 15px 21px)";
-}
-
-/** The printed form on a table, seen at an angle, with a shadow. Not one of the samples, so it is really read. */
-async function newPhoto(browser: Browser): Promise<Buffer> {
-  const page = await browser.newPage({ viewport: { width: 828, height: 1104 }, deviceScaleFactor: 2 });
-  await page.route("http://photo.local/**", (route) =>
-    route.request().url().endsWith(".jpg")
-      ? route.fulfill({ body: readFileSync(path.join(root, "samples/forms/clinic-intake.jpg")), contentType: "image/jpeg" })
-      : route.fulfill({
-          contentType: "text/html",
-          body: `<style>body{margin:0;height:100vh;overflow:hidden;display:grid;place-items:center;perspective:2100px;${desk()}}
-            img{width:800px;transform:rotateX(7deg) rotateY(3deg) rotateZ(-1.6deg) scale(.95);box-shadow:0 14px 50px #0009}
-            i{position:absolute;inset:0;background:linear-gradient(160deg,#0000 55%,#00000047)}</style><img src="/form.jpg"><i></i>`,
-        }),
-  );
-  await page.goto("http://photo.local/", { waitUntil: "networkidle" });
-  const photo = await page.screenshot({ type: "jpeg", quality: 88 });
-  await page.close();
-  return photo;
 }
 
 async function freePort(): Promise<number> {
