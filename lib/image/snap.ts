@@ -36,12 +36,28 @@ export function placeOnPaper<C extends PageCheck | undefined>(read: PageRead, ch
 export function snapToPaper(fields: readonly FormField[], { ink, boxes, rules }: Paper): FormField[] {
   const ticks = snapTicks(fields, boxes, ink);
   const spaces = snapSpaces(fields, rules, ink);
-  return fields.map((field) => ({
-    ...field,
-    box: ticks.get(field.id) ?? field.box,
-    ...spaces.get(field.id),
-    options: field.options.map((option, i) => ({ ...option, box: ticks.get(`${field.id}/${i}`) ?? option.box })),
-  }));
+  return fields.map((field) => {
+    const options = field.options.map((option, i) => ({ ...option, box: ticks.get(`${field.id}/${i}`) ?? option.box }));
+    return { ...field, box: ticks.get(field.id) ?? frameAround(field, options), ...spaces.get(field.id), options };
+  });
+}
+
+/** The frame around a question goes where its tick boxes went, and has room for all of them. */
+function frameAround({ box, options: before }: FormField, options: FormField["options"]): Box | null {
+  const moves = options.flatMap(({ box: now }, i) => {
+    const old = before[i]!.box;
+    return now && old && now !== old ? [{ x: (now.x1 + now.x2 - old.x1 - old.x2) / 2, y: (now.y1 + now.y2 - old.y1 - old.y2) / 2 }] : [];
+  });
+  if (!box || moves.length === 0) return box;
+  const x = moves.reduce((sum, m) => sum + m.x, 0) / moves.length;
+  const y = moves.reduce((sum, m) => sum + m.y, 0) / moves.length;
+  const inside = options.flatMap((o) => (o.box ? [o.box] : []));
+  return {
+    x1: Math.max(0, Math.min(box.x1 + x, ...inside.map((b) => b.x1))),
+    y1: Math.max(0, Math.min(box.y1 + y, ...inside.map((b) => b.y1))),
+    x2: Math.min(1, Math.max(box.x2 + x, ...inside.map((b) => b.x2))),
+    y2: Math.min(1, Math.max(box.y2 + y, ...inside.map((b) => b.y2))),
+  };
 }
 
 // ---------------------------------------------------------------------------

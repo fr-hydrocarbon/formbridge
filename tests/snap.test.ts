@@ -50,6 +50,18 @@ describe("tick boxes", () => {
     expect(found(sex)).toEqual([[200, 500], [400, 500], [600, 500]]);
   });
 
+  it("moves the frame around the question along with its boxes", () => {
+    const page = new Drawing();
+    for (const x of [200, 400, 600]) page.square(x, 500).words(x + 32, x + 120, 502);
+    const question = { ...choice([[196, 530], [396, 530], [596, 530]]), box: at(190, 526, 730, 560) };
+    const [sex] = snapToPaper([question], page);
+    const { left, top, right, bottom } = pixels(sex);
+    expect(top).toBeLessThanOrEqual(500);
+    expect(bottom).toBeGreaterThanOrEqual(524);
+    expect(bottom - top).toBe(34); // As tall as before, only in the right place.
+    expect([left, right]).toEqual([193, 733]);
+  });
+
   it("does not mix up two questions that are both off", () => {
     const page = new Drawing();
     for (const y of [500, 580]) for (const x of [200, 400]) page.square(x, y).words(x + 32, x + 100, y + 2);
