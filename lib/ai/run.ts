@@ -71,6 +71,12 @@ const patience = () => Number(process.env.FORMBRIDGE_PATIENCE_MS) || 70_000;
  */
 const HEAD_START: Record<Role, number> = { first_reader: 20_000, second_reader: 20_000, explainer: 8_000, interviewer: 5_000, risk_scanner: 12_000 };
 const headStart = (role: Role) => Number(process.env.FORMBRIDGE_HEAD_START_MS) || HEAD_START[role];
+/**
+ * The longest silence before a call is given up, both before its first word and in the middle.
+ * A healthy answer never pauses for a second. But one call once sat in Google's queue for 14
+ * minutes with nobody left to step in, and the same question asked again would have gone through.
+ */
+const longestSilence = () => Number(process.env.FORMBRIDGE_SILENCE_MS) || 45_000;
 /** The interview keeps a person waiting, and its questions are small, so it goes round twice. */
 const lineFor = (role: Role): string[] => (role === "interviewer" ? [...MODELS[role], ...MODELS[role]] : [...MODELS[role]]);
 
@@ -153,8 +159,17 @@ async function race(question: Question): Promise<Outcome> {
 
 /** One call to one model. A failure is an outcome too, so this never throws. */
 async function attempt(model: string, question: Question, onBegin: () => void): Promise<Outcome> {
+  const givenUp = new AbortController();
+  const startWatch = () => setTimeout(() => givenUp.abort(), longestSilence());
+  let watch = startWatch();
+  const onSign = () => {
+    clearTimeout(watch);
+    watch = startWatch();
+    onBegin();
+  };
   try {
-    const answer = await askModel(model, question, onBegin);
+    const signal = AbortSignal.any([question.signal, givenUp.signal]);
+    const answer = await askModel(model, { ...question, signal }, onSign);
     recovered(model);
     return { answer };
   } catch (error) {
@@ -162,6 +177,8 @@ async function attempt(model: string, question: Question, onBegin: () => void): 
     const pause = REST[failure.code];
     if (pause && !question.signal.aborted) rest(model, (failures) => retryHint(error) ?? pause(failures));
     return { failure };
+  } finally {
+    clearTimeout(watch);
   }
 }
 
@@ -178,7 +195,8 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", stop, { once: true });
   });
 
-async function askModel(model: string, question: Question, onBegin: () => void): Promise<ModelAnswer> {
+/** `onSign` is called with every piece of the answer. */
+async function askModel(model: string, question: Question, onSign: () => void): Promise<ModelAnswer> {
   const { signal } = question;
   const started = Date.now();
   const request = {
@@ -211,7 +229,7 @@ async function askModel(model: string, question: Question, onBegin: () => void):
   let text = "";
   for await (const event of stream) {
     if (event.event_type === "error") throw new ModelFailure(event.error?.code ?? "api_error");
-    if (event.event_type.startsWith("step.")) onBegin();
+    if (event.event_type.startsWith("step.")) onSign();
     if (event.event_type === "step.delta" && event.delta.type === "text") {
       text += event.delta.text;
       question.onText?.(text);

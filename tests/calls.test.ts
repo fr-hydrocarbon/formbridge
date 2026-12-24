@@ -31,6 +31,7 @@ beforeEach(() => {
   resetLimits();
   vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "1"); // Say "busy" at once. Waiting has a test of its own.
   vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "");
+  vi.stubEnv("FORMBRIDGE_SILENCE_MS", "");
 });
 
 const failure = async (work: Promise<unknown>): Promise<AppError> => {
@@ -308,6 +309,29 @@ describe("when a model cannot answer", () => {
     fake.respondWith((request) => (request.model === first ? { ...json(good), delayMs: 400 } : error(503, "service_unavailable")));
     const { usage } = await extractPage(image, signal());
     expect(usage[0]!.model).toBe(first);
+  });
+
+  it("gives up on a call that nobody is left to step in for, and asks again", async () => {
+    vi.stubEnv("FORMBRIDGE_PATIENCE_MS", "3000");
+    vi.stubEnv("FORMBRIDGE_HEAD_START_MS", "60");
+    vi.stubEnv("FORMBRIDGE_SILENCE_MS", "400");
+    const [first, standBy] = MODELS.risk_scanner;
+    const nothing = json({ flags: [], to_bring: [], deadlines: [] });
+    // As it happened: the first choice was busy, and the stand-by got stuck in the queue.
+    fake.respondWith((request, n) => (n === 1 ? error(503, "service_unavailable", "Please retry in 0.5s.") : request.model === standBy ? { ...nothing, delayMs: 4_500 } : nothing));
+    const { usage } = await scanPage(image, [], "es", signal());
+    expect(usage[0]!.milliseconds).toBeLessThan(3_000);
+    expect(modelsAsked()).toEqual([first, standBy, first]);
+  });
+
+  it("gives up on an answer that stops in the middle", async () => {
+    vi.stubEnv("FORMBRIDGE_SILENCE_MS", "400");
+    const [first, standBy] = MODELS.first_reader;
+    fake.respondWith((request) => (request.model === first ? { ...json(good), paceMs: 4_500 } : json(good)));
+    const { usage } = await extractPage(image, signal());
+    expect(usage[0]!.model).toBe(standBy);
+    expect(usage[0]!.milliseconds).toBeLessThan(3_000);
+    expect(restingFor(first!)).toBeGreaterThan(0);
   });
 
   it("never asks two models at once on the paid plan, where both would cost money", async () => {
