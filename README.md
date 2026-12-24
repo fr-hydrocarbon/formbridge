@@ -4,7 +4,7 @@
 
 Built for ForgeHacks December 2026, track *AI for Social Good*.
 
-- Live demo: TODO
+- Live demo: https://formbridge-tawny.vercel.app (free, so it is not private: use a sample form or made-up answers)
 - Video: TODO (filmed by `npm run film -- --real`, see [docs/DEMO.md](docs/DEMO.md))
 - Screenshots: TODO (made by `npm run e2e -- --real`, so that they show real answers)
 

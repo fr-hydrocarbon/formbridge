@@ -5,7 +5,7 @@ Copy the parts below into the submission form. Everything marked **TODO** has to
 **Name:** FormBridge
 **Tagline:** Paper forms, in your language. Photo in, filled form out, and nothing on it that you did not say.
 **Track:** AI for Social Good
-**Links:** repository https://github.com/fr-hydrocarbon/formbridge · live demo TODO · video TODO
+**Links:** repository https://github.com/fr-hydrocarbon/formbridge · live demo https://formbridge-tawny.vercel.app · video TODO
 
 ---
 
