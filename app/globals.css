@@ -448,31 +448,38 @@ button:disabled {
   max-width: 78rem;
   margin: 0 auto;
   padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 2.5rem);
+  padding-top: clamp(1rem, min(4vw, 3.5svh), 3.5rem);
 }
+/* On a low screen the headline steps back, so that the first button is in sight without scrolling. */
 .hero h1 {
-  font-size: clamp(2.4rem, 1.4rem + 4vw, 4.2rem);
+  font-size: clamp(1.8rem, min(0.95rem + 4.75vw, 9.5svh), 4.2rem);
   line-height: 1.02;
   letter-spacing: -0.03em;
 }
 .line {
   display: block;
 }
-.choose {
-  margin-top: 1.9rem;
+.welcome-go {
+  min-height: 3.6rem;
+  margin-top: clamp(1.1rem, 2.6svh, 1.6rem);
+  font-size: 1.1rem;
 }
-.choose-all {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 0.9rem;
-  color: var(--ink-soft);
-  font-size: 0.92rem;
+.welcome-go + .free-answers {
+  margin-top: 0.5rem;
+}
+.choose {
+  margin-top: clamp(1.2rem, 2.7svh, 1.9rem);
 }
 .languages {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr));
   grid-auto-flow: dense; /* A note takes a whole row, and no language leaves its place for it. */
   gap: 0.55rem;
-  margin-top: 0.9rem;
+  margin-top: 0.7rem;
+}
+.languages + .free-answers,
+.hero .lead {
+  margin-top: 0.8rem;
 }
 .languages .error-note {
   grid-column: 1 / -1;
@@ -1826,6 +1833,16 @@ button.field-number {
   .header-button {
     padding-inline: 0.45rem;
     font-size: 0.92rem;
+  }
+}
+/* Two short columns of languages, not a single one that never ends. */
+@media (max-width: 359px) {
+  .languages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .language {
+    padding-inline: 0.3rem;
+    font-size: 1rem;
   }
 }
 @media (max-width: 480px) {

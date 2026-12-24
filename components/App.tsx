@@ -226,6 +226,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           {...common}
           opening={opening}
           missing={missing}
+          isFree={service.free}
           onChoose={(code) => void chooseLanguage(code)}
         />
       )}

@@ -1,15 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { AppError } from "@/lib/errors";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import type { Translate } from "@/lib/i18n/strings";
 import { ErrorNote, gently } from "./common";
-import { TurnIcon } from "./icons";
-
-/** "Choose your language", for people who cannot read it in English. */
-const CHOOSE = ["Elija su idioma", "اختر لغتك", "选择您的语言", "Chọn ngôn ngữ", "अपनी भाषा चुनें", "আপনার ভাষা বেছে নিন"];
-const CHOOSE_CODES: LanguageCode[] = ["es", "ar", "zh", "vi", "hi", "bn"];
+import { SendIcon, TurnIcon } from "./icons";
 
 /** One question from a paper form, asked the way FormBridge asks it. */
 const ASKED: { code: LanguageCode; question: string; said: string }[] = [
@@ -19,11 +15,33 @@ const ASKED: { code: LanguageCode; question: string; said: string }[] = [
   { code: "bn", question: "আপনার জন্ম তারিখ কত?", said: "৩ মে ১৯৮৮" },
 ];
 
+/** How long taps do not count after the page has changed its language by itself. */
+const SETTLING_MS = 500;
+
+/**
+ * The page changes to the language of the browser by itself, and everything on it moves. A finger
+ * that was on its way would land on another language. So a tap right after the change does not count.
+ */
+function useSteadyTaps(language: LanguageCode) {
+  const last = useRef(language);
+  const changedAt = useRef(-Infinity);
+  useEffect(() => {
+    if (last.current === language) return;
+    last.current = language;
+    changedAt.current = performance.now();
+  }, [language]);
+  return (event: MouseEvent) => {
+    // When the finger came down, not when a busy phone got round to it. The keyboard does not lose its place.
+    if (event.detail > 0 && event.timeStamp - changedAt.current < SETTLING_MS) event.stopPropagation();
+  };
+}
+
 export function Welcome({
   t,
   language,
   opening,
   missing,
+  isFree,
   onChoose,
 }: {
   t: Translate;
@@ -31,8 +49,11 @@ export function Welcome({
   opening: LanguageCode | null;
   /** The language that was tapped, but whose texts did not arrive. */
   missing: LanguageCode | null;
+  /** The free AI service must not get real personal details. People should know before they take a photo. */
+  isFree: boolean;
   onChoose: (code: LanguageCode) => void;
 }) {
+  const onlySteadyTaps = useSteadyTaps(language);
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!missing) return;
@@ -40,8 +61,12 @@ export function Welcome({
     again.current?.nextElementSibling?.scrollIntoView({ block: "nearest", behavior: gently() });
   }, [missing]);
 
+  // English is also for everybody whose language the app does not speak. Any other language is their own.
+  const isTheirs = language !== "en";
+  const notPrivate = isFree && <p className="free-answers">{t("freeAnswers")}</p>;
+
   return (
-    <main className="welcome">
+    <main className="welcome" onClickCapture={onlySteadyTaps}>
       <section className="hero">
         <div className="hero-words">
           <h1>
@@ -54,15 +79,19 @@ export function Welcome({
                 </span>
               ))}
           </h1>
-          <p className="lead">{t("intro")}</p>
-          <h2 className="choose">{t("chooseLanguage")}</h2>
-          <p className="choose-all">
-            {CHOOSE.map((text, i) => (
-              <span key={text} lang={CHOOSE_CODES[i]}>
-                {text}
-              </span>
-            ))}
-          </p>
+          {isTheirs && (
+            <button
+              type="button"
+              className="button button--main button--wide welcome-go"
+              disabled={opening !== null}
+              onClick={() => onChoose(language)}
+            >
+              {t("addTitle")}
+              <SendIcon />
+            </button>
+          )}
+          {isTheirs && notPrivate}
+          <h2 className="choose">{t(isTheirs ? "changeLanguage" : "chooseLanguage")}</h2>
           <div className="languages">
             {LANGUAGE_CODES.map((code) => (
               <Fragment key={code}>
@@ -82,6 +111,8 @@ export function Welcome({
               </Fragment>
             ))}
           </div>
+          {!isTheirs && notPrivate}
+          <p className="lead">{t("intro")}</p>
         </div>
         <Crossing language={language} />
       </section>

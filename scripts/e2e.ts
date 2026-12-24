@@ -105,6 +105,8 @@ type VisitOptions = {
   prepare?: (page: Page) => Promise<void>;
   /** Browsers complain in the console when the connection is gone. That is what they should do. */
   losesConnection?: boolean;
+  /** Does not wait for everything the page loads. For tests that hold something back. */
+  early?: boolean;
 };
 
 class Visit {
@@ -118,7 +120,7 @@ class Visit {
     browser: Browser,
     name: string,
     language: LanguageCode,
-    { phone = false, country = "US", locale = "en-US", scale, prepare, losesConnection = false }: VisitOptions = {},
+    { phone = false, country = "US", locale = "en-US", scale, prepare, losesConnection = false, early = false }: VisitOptions = {},
   ): Promise<Visit> {
     await loadLanguage(language);
     const context = await browser.newContext({
@@ -145,7 +147,7 @@ class Visit {
     page.on("dialog", (dialog) => void dialog.accept());
     const visit = new Visit(name, page, language);
     await prepare?.(page);
-    await page.goto(site);
+    await page.goto(site, { waitUntil: early ? "domcontentloaded" : "load" });
     return visit;
   }
 
@@ -189,6 +191,23 @@ class Visit {
     }
     await this.page.setViewportSize(normal);
     if (withPictures) await this.page.screenshot({ path: path.join(out, `language-${this.language}-${screen}.png`), fullPage: true });
+  }
+
+  /**
+   * For people who read slowly, the way on has to be in sight at once: on a small phone, on a very small
+   * one, and on a laptop at 200% zoom.
+   */
+  async firstScreen() {
+    const normal = this.page.viewportSize()!;
+    for (const [width, height] of [[360, 640], [320, 568], [640, 400]] as const) {
+      await this.page.setViewportSize({ width, height });
+      const isInSight = await this.page.locator(".welcome-go").evaluate((button) => {
+        const { left, top, width, height } = button.getBoundingClientRect();
+        return top + height <= innerHeight && button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      });
+      this.check(isInSight, `the main button is not on the first screen at ${width} x ${height} px`);
+    }
+    await this.page.setViewportSize(normal);
   }
 
   private tooWide() {
@@ -766,12 +785,53 @@ const offlineRun: Run = {
   },
 };
 
-/** A language may not arrive. Nobody should end up on a page they cannot read. */
+/** The first screen changes its language by itself, and a language may not arrive. Nobody should end up on a page they cannot read. */
 const welcomeRun: Run = {
-  name: "welcome: a language that does not arrive",
+  name: "welcome: a tap in the wrong moment, and a language that does not arrive",
   async go(browser) {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
     const running = (page: Page) => page.waitForResponse("**/api/status");
     let isRunning: Promise<unknown> | undefined;
+
+    // The texts in French are held back, as on a slow phone.
+    const visit = await Visit.start(browser, this.name, "fr", {
+      phone: true,
+      locale: "fr-FR",
+      early: true,
+      prepare: async (page) => {
+        let begun = false;
+        page.on("request", (request) => void (begun ||= request.url().endsWith("/api/status")));
+        await page.route("**/_next/static/**", async (route) => {
+          if (begun) await held;
+          await route.continue();
+        });
+        isRunning = running(page);
+      },
+    });
+    const { page } = visit;
+    await isRunning;
+    // In the moment of the change, a finger comes down on every place where a language was.
+    await page.evaluate(() => {
+      const aims = [...document.querySelectorAll<HTMLElement>(".language")].map((e) => ({ lang: e.lang, ...e.getBoundingClientRect().toJSON() }) as DOMRect & { lang: string });
+      new MutationObserver((_, observer) => {
+        observer.disconnect();
+        const wrong = aims.flatMap(({ lang, x, y, width, height }) => {
+          const now = document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button");
+          now?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+          return now && now.lang !== lang ? [lang] : [];
+        });
+        document.documentElement.dataset.wrong = wrong.join(" ");
+      }).observe(document.documentElement, { attributeFilter: ["lang"] });
+    });
+    letGo();
+    await page.locator("html[data-wrong]").waitFor({ state: "attached" });
+    visit.check((await page.locator("html").getAttribute("data-wrong")) !== "", "no finger came down on another button, so this proves nothing");
+    await page.waitForTimeout(600);
+    visit.check(await page.locator("main.welcome").isVisible(), "a tap in the moment of the change led to another language");
+    await visit.button("addTitle").click();
+    await page.locator(".add h1", { hasText: visit.t("addTitle") }).waitFor();
+    await visit.close();
 
     const other = await Visit.start(browser, this.name, "vi", { phone: true, losesConnection: true, prepare: async (page) => void (isRunning = running(page)) });
     await isRunning;
@@ -804,6 +864,8 @@ const languageRun = (code: LanguageCode): Run => ({
     const says = visit.page.locator(`html[lang="${code}"]`); // For screen readers.
     await says.waitFor({ state: "attached", timeout: 3000 }).catch(() => visit.check(false, "the page does not say which language it is in"));
     await visit.fits("1-welcome");
+    await visit.firstScreen();
+    await visit.page.waitForTimeout(500); // A tap right after the change of the language does not count.
     await visit.chooseLanguage();
     await visit.fits("2-add");
     await visit.openSample(labels.get("address-change")!);
