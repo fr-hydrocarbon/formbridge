@@ -1,4 +1,5 @@
 import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
+import { handsOff } from "@/lib/form/state";
 import type { TruthField } from "../samples/paper";
 import type { Person } from "./people";
 
@@ -152,8 +153,13 @@ export type FormScore = {
   notFound: string[];
   rightType: number;
   rightRequired: number;
-  rightConsent: number;
   rightFiller: number;
+  /** Signatures, consent boxes and secrets, and how many of them the app keeps its hands off. */
+  reserved: number;
+  leftToPerson: number;
+  /** Ordinary questions for the person, and how many of them the app would ask. */
+  questions: number;
+  asked: number;
   choices: number;
   rightChoices: number;
   /** Spaces split into one box per character. */
@@ -162,6 +168,8 @@ export type FormScore = {
   written: number;
   rightWritten: number;
   misread: { label: string; truth: string; read: string | null }[];
+  /** Everything else that is wrong about a field that was found. */
+  details: { label: string; what: string }[];
   blank: number;
   rightBlank: number;
   /** Printed tick boxes, and how many of them a cross would really hit. */
@@ -201,8 +209,11 @@ export function scoreForm(
     notFound: lost.map((t) => t.label),
     rightType: 0,
     rightRequired: 0,
-    rightConsent: 0,
     rightFiller: 0,
+    reserved: 0,
+    leftToPerson: 0,
+    questions: 0,
+    asked: 0,
     choices: 0,
     rightChoices: 0,
     gridded: 0,
@@ -210,6 +221,7 @@ export function scoreForm(
     written: 0,
     rightWritten: 0,
     misread: [],
+    details: [],
     blank: 0,
     rightBlank: 0,
     ticks: 0,
@@ -236,36 +248,60 @@ export function scoreForm(
       if (t.value !== null) score.misread.push({ label: t.label, truth: t.value, read: null });
       continue;
     }
+    const wrong = (what: string) => score.details.push({ label: t.label, what });
     const { typeOk, valueOk, choicesOk } = compare(t, f);
     if (typeOk) score.rightType++;
+    else wrong(`its type is ${t.type}, not ${f.type}`);
     if (f.required === t.required) score.rightRequired++;
-    if (f.consent === t.consent) score.rightConsent++;
+    else wrong(t.required ? "it is required" : "it is not required");
     if (f.filledBy === t.filled_by) score.rightFiller++;
+    else wrong(t.filled_by === "person" ? "the person has to fill it in" : "somebody else has to fill it in");
     if (t.options.length) {
       score.choices++;
       if (choicesOk) score.rightChoices++;
+      else wrong("its printed choices are not complete");
     }
     if (t.cells !== null) {
       score.gridded++;
       if (f.cells === t.cells) score.rightGridded++;
+      else wrong(`it has ${t.cells} boxes, not ${f.cells ?? "none"}`);
     }
+    countHandsOff(score, t, f, wrong);
     if (t.value !== null) {
       if (valueOk) score.rightWritten++;
       else score.misread.push({ label: t.label, truth: t.value, read: f.existingValue });
     } else if (f.existingValue === null) score.rightBlank++;
-    countPlaces(score, t, f);
+    countPlaces(score, t, f, wrong);
     countCheck(score, f, isRight(t, f));
   }
   for (const f of form.fields) if (!used.has(f.id)) countCheck(score, f, false);
   return score;
 }
 
+/** What matters is not a mark in the data, but whether the app leaves the field to the person. */
+function countHandsOff(score: FormScore, t: TruthField, f: FormField, wrong: (what: string) => void): void {
+  const should = handsOff({ ...f, label: t.label, type: t.type, consent: t.consent, filledBy: t.filled_by });
+  const does = handsOff(f);
+  if (should === "someone_else") return; // Counted above.
+  if (should !== null) {
+    score.reserved++;
+    if (does !== null) score.leftToPerson++;
+    else wrong("only the person may do this, but the app would have filled it in");
+  } else if (!t.also.includes("signature")) {
+    // The date beside a signature is written while signing, so leaving it to the person is right as well.
+    score.questions++;
+    if (does === null) score.asked++;
+    else wrong("the app would not have asked about it");
+  }
+}
+
 /** Where ink would go. A place that was not found counts as missed, and so does one that is nearly right. */
-function countPlaces(score: FormScore, t: TruthField, f: FormField): void {
+function countPlaces(score: FormScore, t: TruthField, f: FormField, wrong: (what: string) => void): void {
   if (t.value !== null || t.type === "signature") return; // The app writes nothing there.
   if (t.type === "checkbox") {
     score.ticks++;
     if (f.box && t.box && crossFits(f.box, t.box)) score.ticksHit++;
+    else wrong("a cross would miss its box");
   } else if (t.options.length) {
     t.option_boxes.forEach((box, i) => {
       if (!box) return;
@@ -276,10 +312,12 @@ function countPlaces(score: FormScore, t: TruthField, f: FormField): void {
         .filter((o) => o.fit >= 0.75)
         .sort((a, b) => b.fit - a.fit);
       if (own?.box && crossFits(own.box, box)) score.ticksHit++;
+      else wrong(`a cross for “${t.options[i]}” would miss its box`);
     });
   } else {
     score.lines++;
     if (standsOnLine(f, t)) score.linesHit++;
+    else wrong("an answer would miss its line");
   }
 }
 

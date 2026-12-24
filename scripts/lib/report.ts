@@ -131,6 +131,12 @@ export function writeReport(result: EvalResult): string {
       : `# Eval results, ${result.date}`,
   );
   if (!result.complete) parts.push("Only some of the forms were run.");
+  const stored = forms.filter((f) => f.fromCache).length;
+  if (stored && !result.rehearsal) {
+    parts.push(
+      `${stored === forms.length ? "All" : `${stored} of the ${forms.length}`} forms were scored from model answers that an earlier run had stored. Times and prices are those of the first time.`,
+    );
+  }
   parts.push(
     `${head.forms} forms with ${fields} labelled fields. Percentages are cut off, never rounded up. A form that failed counts as all its fields missed.`,
   );
@@ -153,7 +159,8 @@ export function writeReport(result: EvalResult): string {
         ["Answers within 2 mm of their printed line", share(sum((s) => s.linesHit), sum((s) => s.lines))],
         ["Right type", share(sum((s) => s.rightType), found)],
         ["Required mark right", share(sum((s) => s.rightRequired), found)],
-        ["Consent and signatures recognised", share(sum((s) => s.rightConsent), found)],
+        ["Signatures, consent boxes and secrets that the app leaves to the person", share(sum((s) => s.leftToPerson), sum((s) => s.reserved))],
+        ["Ordinary questions that the app asks", share(sum((s) => s.asked), sum((s) => s.questions))],
         ["Knows who has to fill it in", share(sum((s) => s.rightFiller), found)],
         ["Printed choices complete", share(sum((s) => s.rightChoices), sum((s) => s.choices))],
         ["One-letter boxes counted right", share(sum((s) => s.rightGridded), sum((s) => s.gridded))],
@@ -241,6 +248,7 @@ export function writeReport(result: EvalResult): string {
       ...f.score.notFound.map((l) => `- ${f.id}: did not find “${cell(l)}”`),
       ...f.score.invented.map((l) => `- ${f.id}: listed “${cell(l)}”, which matches no labelled field`),
       ...f.score.misread.map((m) => `- ${f.id}: “${cell(m.label)}” says “${cell(m.truth)}”, was read as “${cell(m.read ?? "blank")}”`),
+      ...f.score.details.map((d) => `- ${f.id}: “${cell(d.label)}” was found, but ${d.what}`),
       ...(f.languageRight ? [] : [`- ${f.id}: got the language wrong`]),
       ...(f.kind === "scam" && f.aiTextReported === 0 ? [`- ${f.id}: did not report the text aimed at AI`] : []),
       ...(f.kind !== "scam" && f.aiTextReported > 0 ? [`- ${f.id}: reported text aimed at AI where there is none`] : []),
