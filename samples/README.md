@@ -38,6 +38,8 @@ The two phone photos are pages drawn in perspective with glare, shadow and noise
 
 **The fine print** has labels of its own in [`fine-print.json`](fine-print.json): every sentence on these pages that a person should stop at before signing, every paper they are told to bring, and every deadline. They were written from the page before any model had been asked about them.
 
+**Three photos that are meant to be hard** are in [`hard`](hard). They show the handwritten form with six digits that somebody corrected by writing over them, drawn by [`draw-corrected.ts`](../scripts/draw-corrected.ts). They are not part of the measurement. What should be read: member number 40071836, new ZIP code 97030, cell phone 503-555-0148. When we tried them on 24 December 2026 with 3.1 Flash-Lite as the first reader, two of the six digits were read right. One was read in two ways, so the person would have been asked. Three were read wrong by both readers, without any doubt.
+
 **Corrected after the first real readings.** On 23 December 2026 the first readings differed from the labels in a few places, and each place was looked up on the page. Where the model was wrong, the label stayed. Where the label was wrong, it was corrected:
 
 - `tax-w4`: the total in Step 3 and the third filing status had been shortened. They now have the full printed wording. The signature counts as required, because the form says it is not valid without one.

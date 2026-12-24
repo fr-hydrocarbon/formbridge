@@ -41,7 +41,7 @@ if (!existsSync(path.join(root, ".next/BUILD_ID"))) throw new Error("Run npm run
 
 const labels = loadLabels();
 const clinicForm = labels.find((l) => l.id === "clinic-intake")!;
-/** The two readers have to disagree on this sample. docs/eval.md shows where they did. */
+/** The sample that is partly filled in by hand. For `doubt` it is photographed again, with corrected digits. */
 const doubtful = labels.find((l) => l.id === "address-change")!;
 await loadLanguage("es");
 const t = translator("es");
@@ -248,6 +248,11 @@ async function clinic(film: Film, page: Page): Promise<void> {
   await film.scrollTo(page.locator(".copy--pink"), 1);
   await film.pointAt(page.locator(".copy--pink li").first(), 0.8);
   await film.finishSpeaking();
+  const cost = page.locator(".copy--pink .reason", { hasText: t("riskPay") }).first();
+  if (!(await cost.isVisible())) throw new Error("The risk scan did not flag the clause about paying. Film this scene again, or look into it");
+  film.say("But it does say what you would agree to. This box can cost money: she pays for whatever the insurance does not cover.");
+  await film.pointAt(cost, 0.8);
+  await film.finishSpeaking();
 
   await film.scrollTo(page.locator(".finish-head"), 0.8);
   const [download] = await Promise.all([page.waitForEvent("download"), film.click(button("download"))]);
@@ -278,13 +283,14 @@ async function openSample(page: Page, id: string): Promise<void> {
   await page.locator("main.review").waitFor();
 }
 
-/** What happens when the AI is wrong. */
+/** Somebody wrote one digit over another. Whether the readers disagree about it is up to them. */
 async function doubt(film: Film, page: Page): Promise<void> {
-  await openSample(page, doubtful.id);
+  if (real) await openPhoto(page, readFileSync(path.join(root, "samples/hard/corrected-3.jpg")));
+  else await openSample(page, doubtful.id); // The script that plays the AI only knows the samples, and has a mistake ready.
   const open = page.locator(".decision").first();
-  if (!(await open.isVisible())) throw new Error(`The two readers agree on ${doubtful.id}. Choose another sample from docs/eval.md`);
+  if (!(await open.isVisible())) throw new Error("This time the two readers agree. That is fine, but there is nothing to show. Film this scene again");
   await film.action();
-  film.say("AI makes mistakes. That is why two models read every page. Here they do not agree. The app does not pick: you look at your paper, and you decide.");
+  film.say("AI makes mistakes. Here somebody wrote one digit over another, and the two models do not read the same. The app does not pick: you look at your paper, and you decide.");
   await film.hold(2);
   await film.scrollTo(open, 1.2);
   await film.pointAt(open, 1);
@@ -293,16 +299,33 @@ async function doubt(film: Film, page: Page): Promise<void> {
   await film.finishSpeaking(0.8);
 }
 
+/** A photo of one's own, in English. It is really read, before the camera starts. */
+async function openPhoto(page: Page, photo: Buffer): Promise<void> {
+  await page.goto(site);
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Choose a photo or PDF", exact: true }).click()]);
+  await chooser.setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
+  await page.locator(".drafts li").waitFor();
+  await page.locator(".promise input").check();
+  await page.getByRole("button", { name: "Read my form", exact: true }).click();
+  await page.locator("main.review").waitFor();
+}
+
 /** A form that nobody should fill in. */
 async function scam(film: Film, page: Page): Promise<void> {
   await openSample(page, "prize-scam");
-  const secret = page.locator(".field-todo", { hasText: "Do not share" }).first();
+  const warning = page.locator(".scam-warning");
+  await warning.waitFor();
+  const secret = page.locator(".reason", { hasText: "Asks for a secret" }).first();
   const orders = page.locator(".notice").first();
   await film.action();
-  film.say("This form wants a password and gift cards. FormBridge will not take them. And when a form tries to give orders to the AI, you are told.");
+  film.say("This form wants gift cards and a password. FormBridge warns you, and it will not take them.");
+  await film.pointAt(warning, 0.8);
+  await film.hold(1.8);
   await film.scrollTo(secret, 1.2);
   await film.pointAt(secret, 0.8);
-  await film.hold(2.6);
+  await film.finishSpeaking();
+  film.say("The form even tries to give orders to the AI. You are told about that too.");
   await film.scrollTo(orders, 1);
   await film.pointAt(orders, 0.8);
   await film.finishSpeaking(0.8);
@@ -321,13 +344,14 @@ async function numbers(film: Film, page: Page): Promise<void> {
     [of(measured?.found), `questions found on ${forms} test forms`],
     [of(measured?.planted), "planted mistakes caught by the second reader"],
     [of(measured?.facts), "facts right on the form after test interviews"],
+    [of(measured?.clauses), "risky clauses flagged before signing"],
   ];
 
   await show(
     page,
     card(
       `body{display:grid;align-content:center;gap:1.5rem;padding:0 6rem;background:var(--desk)}h1{font-size:2.6rem;margin-bottom:.8rem}
-       p{display:grid;grid-template-columns:19rem 1fr;align-items:baseline;font-size:1.7rem}b{color:var(--pen);font-size:3.2rem;line-height:1}
+       p{display:grid;grid-template-columns:19rem 1fr;align-items:baseline;font-size:1.7rem}b{color:var(--pen);font-size:3rem;line-height:1}
        small{margin-top:1.2rem;font-size:1.15rem;color:var(--ink-soft)}`,
       `<h1>Measured, with every mistake</h1>${rows.map(([number, what]) => `<p><b>${number}</b><span>${what}</span></p>`).join("")}
        <small>${realForms} real US forms and ${labels.length - realForms} made for this project. Half of them were read within ${measured?.timeToRead ?? "TODO"}. Everything that went wrong is in the repository.</small>`,

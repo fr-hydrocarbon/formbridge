@@ -9,11 +9,11 @@ Everything on screen is real: the app, the AI's answers and the finished PDF. Th
 ```bash
 npm run build
 npm run film                       # rehearsal: a script plays the AI, and the film shows the Test mode label
-npm run film -- --real             # the film to publish. Uses about 45 free requests
+npm run film -- --real             # the film to publish. Uses about 60 free requests
 npm run film -- --real numbers     # films only this scene again, and puts the film together anew
 ```
 
-There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. Only `clinic` needs the AI. The others use the stored answers of the last measurement. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
+There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. `clinic` and `doubt` use new photos, so the AI really reads them in every take. `scam` opens a sample whose reading is stored. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
 
 | File | For |
 | --- | --- |
@@ -23,7 +23,7 @@ There are five scenes: `paper`, `clinic`, `doubt`, `scam` and `numbers`. Only `c
 
 Film on a day with enough free requests left. They come back at midnight in California. The script makes the photo itself: the printed clinic form on a table, seen at an angle. It is not one of the samples, so both readers really read it, in every take.
 
-**Look at it before publishing.** The AI answers a little differently each time. If the two readers disagreed about the photo, the film shows that decision. If they agreed, it says so. A disagreement is never staged: `doubt` opens a sample where the last measurement had one, and stops if there is none.
+**Look at it before publishing.** The AI answers a little differently each time. If the two readers disagreed about the photo, the film shows that decision. If they agreed, it says so. A disagreement is never staged. For `doubt`, somebody has written one digit over another on the form ([the photo](../samples/hard/corrected-3.jpg)). Often the two readers see different digits there. If they agree in this take, the script stops and says so. Then film the scene again.
 
 ## 2. Speak over it
 
@@ -48,17 +48,17 @@ Play the film and read the sentences from the text file aloud while you record. 
 | | One sentence, two answers on the paper. Then 3/4/1988, which can be two dates | The interview, and a rule that the code enforces |
 | | An explanation in two languages | Help for a helper who does not speak Spanish |
 | | "asma y presión alta" becomes two ticks on an English form | Every answer keeps the person's own words as proof |
-| | The pink list | What only a person may do |
+| | The pink list, and the reason beside *I agree to pay…* | What only a person may do, and what a box can cost |
 | | The finished PDF and the sheet in Spanish | The result |
-| doubt | A form that is partly filled in by hand, with two different readings side by side | What happens when the AI is wrong, and who decides |
-| scam | The scam form: gift cards, a password, orders to the AI | What the app refuses |
+| doubt | A form with a digit that was written over, and two different readings side by side | What happens when the AI is wrong, and who decides |
+| scam | The scam form: the warning, a password, orders to the AI | What the app warns of and refuses |
 | numbers | Results from `docs/eval.json`, then the address of the repository | Numbers that are not rounded up |
 
 ## Four screenshots
 
 `npm run e2e -- --real` makes them from a real run and puts them in `docs/screenshots`:
 
-1. Review screen with a disagreement
+1. Review screen with a disagreement, about the digit that was written over. If the readers agree in that run, there is no such picture
 2. Interview in Spanish with the answers on the paper
 3. Finish screen with the pink and yellow sheets
 4. The interview on a phone
