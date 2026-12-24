@@ -189,21 +189,15 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     <div className="app" lang={shown} dir={LANGUAGES[shown].dir}>
       <Header
         {...common}
+        step={step}
+        onBack={canGoBack.includes(step) ? goBack : null}
         onLanguage={step === "add" ? goBack : null}
-        onStartOver={step === "welcome" ? null : startOver}
+        onStartOver={step === "welcome" || step === "add" ? null : startOver}
       />
       <Banner language={language} />
       {service.scripted && (
         <p className="test-mode" lang="en" dir="ltr">
           Test mode: scripted answers, not from an AI
-        </p>
-      )}
-
-      {canGoBack.includes(step) && (
-        <p className="back">
-          <button type="button" className="link" onClick={goBack}>
-            {t("goBack")}
-          </button>
         </p>
       )}
 

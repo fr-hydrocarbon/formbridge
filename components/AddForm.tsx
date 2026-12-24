@@ -89,10 +89,23 @@ export function AddForm({
     { ref: files, capture: undefined, multiple: true },
   ];
 
+  const addButtons = pages.length < MAX_PAGES && (
+    <div className="add-buttons">
+      <button type="button" className={pages.length ? "button" : "button button--main"} disabled={busy} onClick={() => camera.current?.click()}>
+        <CameraIcon />
+        {t("takePhoto")}
+      </button>
+      <button type="button" className="button" disabled={busy} onClick={() => files.current?.click()}>
+        <FileIcon />
+        {pages.length ? t("addAnother") : t("chooseFile")}
+      </button>
+    </div>
+  );
+
   return (
     <main className="screen add">
       <h1>{t("addTitle")}</h1>
-      <p className="lead">{t("addHelp")}</p>
+      {pages.length === 0 && <p className="lead">{t("addHelp")}</p>}
       {problem && <ErrorNote error={new AppError(problem)} language={language} />}
 
       {inputs.map(({ ref, capture, multiple }, i) => (
@@ -111,19 +124,6 @@ export function AddForm({
           }}
         />
       ))}
-
-      {pages.length < MAX_PAGES && (
-        <div className="add-buttons">
-          <button type="button" className={pages.length ? "button" : "button button--main"} disabled={busy} onClick={() => camera.current?.click()}>
-            <CameraIcon />
-            {t("takePhoto")}
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={() => files.current?.click()}>
-            <FileIcon />
-            {pages.length ? t("addAnother") : t("chooseFile")}
-          </button>
-        </div>
-      )}
 
       {busy && (
         <p className="working" role="status">
@@ -158,25 +158,30 @@ export function AddForm({
               </li>
             ))}
           </ul>
-          <p className="what-is-sent">
-            {t("whatIsSent")} {isFree && <strong>{t("freeNotice")}</strong>}
-          </p>
-          {needsPromise && (
-            <label className="promise">
-              <input type="checkbox" checked={promised} onChange={(event) => setPromised(event.target.checked)} />
-              {t("freePromise")}
-            </label>
-          )}
-          <button
-            type="button"
-            className="button button--main button--wide"
-            disabled={busy || (needsPromise && !promised)}
-            onClick={onRead}
-          >
-            {t("readMyForm")}
-          </button>
+          <div className="drafts-go">
+            <p className="what-is-sent">
+              {t("whatIsSent")} {isFree && <strong>{t("freeNotice")}</strong>}
+            </p>
+            {needsPromise && (
+              <label className="promise">
+                <input type="checkbox" checked={promised} onChange={(event) => setPromised(event.target.checked)} />
+                {t("freePromise")}
+              </label>
+            )}
+            <button
+              type="button"
+              className="button button--main button--wide"
+              disabled={busy || (needsPromise && !promised)}
+              onClick={onRead}
+            >
+              {t("readMyForm")}
+            </button>
+          </div>
+          {addButtons}
         </section>
       )}
+
+      {pages.length === 0 && addButtons}
 
       {pages.length === 0 && samples.length > 0 && (
         <section className="samples">

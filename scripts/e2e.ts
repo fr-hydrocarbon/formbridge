@@ -653,6 +653,8 @@ const backRun: Run = {
     // "Start over" leaves nothing behind that "back" could bring up again.
     await visit.chooseLanguage();
     await visit.openSample(label);
+    await visit.button("readMyForm").click();
+    await page.locator("main.review").waitFor();
     await visit.button("startOver").click();
     await page.locator("main.welcome").waitFor();
     await page.waitForTimeout(400);

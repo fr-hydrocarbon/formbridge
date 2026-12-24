@@ -3,6 +3,7 @@
 import type { PageDraft } from "@/lib/client/pages";
 import type { PageProgress } from "@/lib/client/reader";
 import { ErrorNote, type ScreenProps } from "./common";
+import { CheckIcon, LookIcon } from "./icons";
 
 type LaneState = "waiting" | "working" | "done" | "failed";
 
@@ -29,7 +30,7 @@ export function ReadingScreen({
     <main className="screen reading">
       <h1>{t("readingTitle")}</h1>
       <p className="lead">{t("readingHelp")}</p>
-      <ol className="reading-pages">
+      <ol className={`reading-pages ${pages.length === 1 ? "reading-pages--one" : ""}`}>
         {pages.map((page, i) => {
           const now = progress[i + 1] ?? { stage: "waiting", found: 0, error: null };
           const first: LaneState =
@@ -39,8 +40,10 @@ export function ReadingScreen({
           const count = now.found > 0 ? t("foundCount", { n: now.found }) : null;
           return (
             <li key={page.id} className="reading-page">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a local blob */}
-              <img src={page.url} alt="" className={first === "working" || second === "working" ? "is-being-read" : ""} />
+              <div className={`reading-paper ${first === "working" ? "is-read-first" : second === "working" ? "is-read-second" : ""}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local blob */}
+                <img src={page.url} alt="" />
+              </div>
               <div className="lanes">
                 <h2>{t("page", { n: i + 1 })}</h2>
                 <Lane
@@ -90,6 +93,7 @@ export function ReadingScreen({
 
 const Lane = ({ name, state, text }: { name: string; state: LaneState; text: string }) => (
   <p className={`lane lane--${state}`} role="status">
+    <i aria-hidden="true">{state === "done" ? <CheckIcon /> : state === "failed" ? <LookIcon /> : null}</i>
     <strong>{name}</strong>
     <span>{text}</span>
   </p>

@@ -111,6 +111,12 @@ function Crossing() {
             </b>
           </span>
           <span className="blank">
+            <i>Do you need an interpreter?</i>
+            <span className="ticks">
+              <s className="is-ticked" /> Yes <s /> No
+            </span>
+          </span>
+          <span className="blank">
             <i>Insurance member ID</i>
             <b />
           </span>

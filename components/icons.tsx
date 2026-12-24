@@ -85,6 +85,11 @@ export const SendIcon = () => (
     <path d="M4 12h15M13 6l6 6-6 6" />
   </Icon>
 );
+export const BackIcon = () => (
+  <Icon className="flip-in-rtl">
+    <path d="M20 12H5M11 6l-6 6 6 6" />
+  </Icon>
+);
 export const LanguageIcon = () => (
   <Icon>
     <circle cx="12" cy="12" r="9" />

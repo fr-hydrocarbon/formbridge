@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import type { AppError } from "@/lib/errors";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
-import { BrandMark, HandIcon, LanguageIcon, LookIcon } from "./icons";
+import { BackIcon, BrandMark, CameraIcon, CheckIcon, DownloadIcon, HandIcon, LanguageIcon, LookIcon, QuestionIcon } from "./icons";
+import type { Step } from "./useSteps";
 
 export type ScreenProps = { t: Translate; language: LanguageCode };
 
@@ -14,18 +15,47 @@ export type ScreenProps = { t: Translate; language: LanguageCode };
  */
 export const AS_TYPED = { autoComplete: "off", autoCorrect: "off", spellCheck: false } as const;
 
+/** Reading the form and looking at the result belong together. */
+const STOPS: { steps: readonly Step[]; Icon: () => ReactNode }[] = [
+  { steps: ["add"], Icon: CameraIcon },
+  { steps: ["reading", "review"], Icon: CheckIcon },
+  { steps: ["interview"], Icon: QuestionIcon },
+  { steps: ["finish"], Icon: DownloadIcon },
+];
+
 export function Header({
   t,
   language,
+  step,
+  onBack,
   onLanguage,
   onStartOver,
-}: ScreenProps & { onLanguage: (() => void) | null; onStartOver: (() => void) | null }) {
+}: ScreenProps & { step: Step; onBack: (() => void) | null; onLanguage: (() => void) | null; onStartOver: (() => void) | null }) {
+  const now = STOPS.findIndex((stop) => stop.steps.includes(step));
   return (
     <header className="header">
-      <span className="brand">
-        <BrandMark />
-        <span className="brand-name">FormBridge</span>
+      <span className="header-start">
+        <span className="brand">
+          <BrandMark />
+          <span className="brand-name">FormBridge</span>
+        </span>
+        {onBack && (
+          <button type="button" className="header-button" onClick={onBack}>
+            <BackIcon />
+            {t("goBack")}
+          </button>
+        )}
       </span>
+      {/* Pictures only, for the eye. The title of each screen says the same in words. */}
+      {now >= 0 && (
+        <span className="steps" aria-hidden="true">
+          {STOPS.map(({ Icon }, i) => (
+            <span key={i} className={i < now ? "is-done" : i === now ? "is-now" : ""}>
+              <Icon />
+            </span>
+          ))}
+        </span>
+      )}
       <span className="header-actions">
         {onLanguage && (
           <button

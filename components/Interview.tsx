@@ -192,8 +192,7 @@ export function Interview({
                   <SendIcon />
                 </button>
               </form>
-              {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
-              <div className="row">
+              <div className="row row--quiet">
                 <button type="button" className="button button--small" onClick={() => send(t("dontKnow"))}>
                   {t("dontKnow")}
                 </button>
@@ -201,6 +200,7 @@ export function Interview({
                   {t("skipThis")}
                 </button>
               </div>
+              {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
               {field && (
                 <Meaning key={field.id} t={t} language={language} explanation={explanations[field.id]} />
               )}
