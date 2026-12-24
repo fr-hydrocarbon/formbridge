@@ -215,6 +215,21 @@ class Visit {
     await this.page.setViewportSize(normal);
   }
 
+  /**
+   * Whoever had to tap their language could not read the first screen. So the next one says in that
+   * language what this is, and that it is not private, before anybody takes a photo.
+   */
+  async saysItBeforeThePhoto() {
+    const normal = this.page.viewportSize()!;
+    await this.page.setViewportSize({ width: 360, height: 640 });
+    const bottom = await this.page
+      .locator(".add .free-answers", { hasText: this.t("freeAnswers") })
+      .evaluate((warning) => Math.round(warning.getBoundingClientRect().bottom));
+    this.check(bottom <= 640, `the warning before the photo ends at ${bottom} of 640 px`);
+    this.check(await this.page.locator(".add .lead", { hasText: this.t("intro") }).isVisible(), "the screen for the photo does not say what this is");
+    await this.page.setViewportSize(normal);
+  }
+
   private async wrongInPicture() {
     const [title, label, digits, date, slip, tip, paper, signature] = (await this.page.evaluate(
       (parts) =>
@@ -906,6 +921,7 @@ const languageRun = (code: LanguageCode): Run => ({
     await visit.page.waitForTimeout(500); // A tap right after the change of the language does not count.
     await visit.chooseLanguage();
     await visit.fits("2-add");
+    await visit.saysItBeforeThePhoto();
     await visit.openSample(labels.get("address-change")!);
     await visit.fits("3-ready");
     await visit.button("readMyForm").click();

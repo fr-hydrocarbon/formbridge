@@ -304,6 +304,12 @@ button:disabled {
   color: var(--ink-soft);
   font-size: 0.86rem;
 }
+/* Before the photo it must not be overlooked. Later it is only a reminder. */
+:is(.hero, .add) .free-answers {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
 .promise input {
   width: 1.6rem;
   height: 1.6rem;
@@ -774,6 +780,10 @@ button:disabled {
 .drafts,
 .samples {
   margin-top: 2rem;
+}
+.add-buttons + .free-answers,
+.add-buttons + .lead {
+  margin-top: 0.8rem;
 }
 .drafts {
   display: grid;

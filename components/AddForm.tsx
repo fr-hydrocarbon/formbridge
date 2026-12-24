@@ -183,7 +183,14 @@ export function AddForm({
         </section>
       )}
 
-      {pages.length === 0 && addButtons}
+      {pages.length === 0 && (
+        <>
+          {addButtons}
+          {/* People who had to tap their language could not read either of these on the first screen. */}
+          {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
+          <p className="lead">{t("intro")}</p>
+        </>
+      )}
 
       {pages.length === 0 && samples.length > 0 && (
         <section className="samples">
