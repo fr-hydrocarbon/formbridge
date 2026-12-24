@@ -15,6 +15,7 @@ import { availableParallelism } from "node:os";
 import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { chromium, type Browser, type Page } from "playwright-core";
+import sharp from "sharp";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
@@ -405,6 +406,58 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
   },
 });
 
+/** The same clinic form, the way phones, messengers and other programs save it. All of them have to come out upright, on white. */
+async function clinicFiles(): Promise<{ name: string; mimeType: string; buffer: Buffer }[]> {
+  const page = readFileSync(path.join(SAMPLES_DIR, "forms/clinic-intake.jpg"));
+  const small = await sharp(page).resize({ width: 1200 }).toBuffer();
+  const { data, info } = await sharp(page).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const ink = Buffer.alloc(data.length * 4); // Black where there is print, nothing at all where there is paper.
+  data.forEach((light, i) => (ink[i * 4 + 3] = 255 - light));
+  return Promise.all(
+    [
+      { name: "held-sideways.jpg", mimeType: "image/jpeg", picture: sharp(await sharp(small).rotate(270).toBuffer()).withMetadata({ orientation: 6 }).jpeg() },
+      { name: "from-a-website.webp", mimeType: "image/webp", picture: sharp(small).webp() },
+      { name: "old-scanner.gif", mimeType: "image/gif", picture: sharp(small).gif() },
+      { name: "see-through.png", mimeType: "image/png", picture: sharp(ink, { raw: { width: info.width, height: info.height, channels: 4 } }).png() },
+      { name: "12-megapixels.jpg", mimeType: "image/jpeg", picture: sharp(page).resize({ width: 3024 }).jpeg({ quality: 97 }) },
+      { name: "over-4-megabytes.png", mimeType: "image/png", picture: sharp(page).sharpen({ sigma: 6, m1: 9, m2: 9 }).removeAlpha().png({ compressionLevel: 0 }) },
+    ].map(async ({ picture, ...file }) => ({ ...file, buffer: await picture.toBuffer() })),
+  );
+}
+
+const filesRun: Run = {
+  name: "files: as phones and programs save them",
+  async go(browser) {
+    const visit = await Visit.start(browser, this.name, "en");
+    await visit.chooseLanguage();
+    for (const file of await clinicFiles()) {
+      await visit.upload(file);
+      const drafts = visit.page.locator(".drafts li");
+      const note = visit.page.locator(".error-note");
+      await drafts.or(note).first().waitFor();
+      if (await note.isVisible()) {
+        visit.check(false, `${file.name}: ${(await note.innerText()).split("\n")[0]}`);
+        continue;
+      }
+      const seen = await drafts.locator("img").evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+        const context = canvas.getContext("2d")!;
+        context.fillStyle = "black"; // Shows through wherever the page has no paper of its own.
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(img, 0, 0);
+        const corner = context.getImageData(20, 20, 1, 1).data;
+        return { upright: canvas.height > canvas.width, white: Math.min(corner[0]!, corner[1]!, corner[2]!) > 200 };
+      });
+      visit.check(seen.upright, `${file.name} is not upright`);
+      visit.check(seen.white, `${file.name} has no white paper`);
+      await visit.button("remove").click();
+      await drafts.first().waitFor({ state: "detached" });
+    }
+    await visit.close();
+  },
+};
+
 /** Browsers name these two differently. */
 const LOCALES: Partial<Record<LanguageCode, string>> = { tl: "fil-PH", zh: "zh-CN" };
 
@@ -494,6 +547,7 @@ const inParallel: Run[] = [
     const secrets = await visit.page.getByText(visit.t("secretHere")).count();
     visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
   }),
+  filesRun,
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),
   failRun("unreadable", uploadAndRead("not-forms/too-blurred.jpg")),
   failRun("unsupported_file", (visit) => visit.upload({ name: "notes.txt", mimeType: "image/png", buffer: Buffer.from("just text") })),

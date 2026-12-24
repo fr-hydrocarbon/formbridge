@@ -20,6 +20,22 @@ export function probeImage(bytes: Uint8Array): Probe | null {
   }
 }
 
+/**
+ * True if a PNG can have see-through parts. Some programs export black print on nothing at all,
+ * and without a white sheet behind it a model may see black on black.
+ */
+export function maybeSeeThrough(bytes: Uint8Array): boolean {
+  if (probeImage(bytes)?.type !== "image/png") return false;
+  if (bytes[25] === 4 || bytes[25] === 6) return true; // The two kinds of PNG that store it for every dot.
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 8; at + 8 <= bytes.length; at += 12 + view.getUint32(at)) {
+    const block = ascii(bytes, at + 4, 4);
+    if (block === "tRNS") return true; // The others say so in a block of its own, before the picture.
+    if (block === "IDAT") return false;
+  }
+  return false;
+}
+
 /** iPhone photos arrive as HEIC, which browsers other than Safari cannot open. */
 export function isHeic(bytes: Uint8Array): boolean {
   return ascii(bytes, 4, 4) === "ftyp" && /^(heic|heix|hevc|hevx|mif1|msf1|heim|heis)$/.test(ascii(bytes, 8, 4));

@@ -15,8 +15,9 @@ export const fitsModel = ({ width, height }: Size): boolean =>
 
 /** The largest size with the same proportions that is still allowed. Never enlarges. */
 export function fitForModel(size: Size): Size {
-  if (fitsModel(size)) return { ...size };
   const { width, height } = size;
+  // Not { ...size }: an opened picture has a width and a height, but a copy made that way has neither.
+  if (fitsModel(size)) return { width, height };
   const scale = Math.min(PAGE_IMAGE.maxEdge / Math.max(width, height), Math.sqrt(PAGE_IMAGE.maxPixels / (width * height)));
   return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
 }

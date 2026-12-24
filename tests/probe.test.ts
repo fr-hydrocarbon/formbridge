@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 import { describe, expect, it } from "vitest";
-import { isHeic, isPdf, probeImage } from "@/lib/image/probe";
+import { isHeic, isPdf, maybeSeeThrough, probeImage } from "@/lib/image/probe";
 
 const picture = () => sharp({ create: { width: 321, height: 123, channels: 3, background: "#fff" } });
 const sample = (name: string) => new Uint8Array(readFileSync(path.join(process.cwd(), "samples", name)));
@@ -23,6 +23,16 @@ describe("file detection", () => {
   it("reads the note a phone leaves when it was held sideways", async () => {
     const turned = await picture().jpeg().withMetadata({ orientation: 6 }).toBuffer();
     expect(probeImage(new Uint8Array(turned))).toMatchObject({ width: 321, height: 123, orientation: 6 });
+  });
+
+  it("notices a PNG that can be see-through, in each of the ways a PNG can say so", async () => {
+    const see = async (make: Sharp) => maybeSeeThrough(new Uint8Array(await make.toBuffer()));
+    expect(await see(picture().png())).toBe(false);
+    expect(await see(picture().png({ palette: true }))).toBe(false);
+    expect(await see(picture().ensureAlpha(0.5).png())).toBe(true);
+    expect(await see(picture().ensureAlpha(0.5).png({ palette: true }))).toBe(true);
+    expect(await see(picture().jpeg())).toBe(false);
+    expect(maybeSeeThrough(new Uint8Array())).toBe(false);
   });
 
   it("knows a PDF and an iPhone photo, whatever the file name says", () => {

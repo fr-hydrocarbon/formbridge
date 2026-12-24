@@ -10,6 +10,18 @@ describe("page image size", () => {
     expect(scan.height).toBeLessThan(2250);
   });
 
+  it("measures an opened picture, which has a width and a height but lists neither as its own", () => {
+    class OpenedPicture {
+      get width() {
+        return 1200;
+      }
+      get height() {
+        return 1600;
+      }
+    }
+    expect(fitForModel(new OpenedPicture())).toEqual({ width: 1200, height: 1600 });
+  });
+
   it("always returns something that fits, and never enlarges", () => {
     for (const [width, height] of [[1, 1], [4032, 3024], [3024, 4032], [9000, 300], [300, 9000], [2576, 2576], [1, 90_000]]) {
       const size = fitForModel({ width: width!, height: height! });

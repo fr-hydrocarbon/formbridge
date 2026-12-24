@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { fitForModel, fitsModel, renderSizeFor, type Size } from "@/lib/image/fit";
-import { isHeic, isPdf, probeImage } from "@/lib/image/probe";
+import { isHeic, isPdf, maybeSeeThrough, probeImage } from "@/lib/image/probe";
 
 /**
  * Prepares pages in the browser: turns them upright, resizes them to exactly what the
@@ -41,7 +41,8 @@ export async function pagesFromFile(file: File, roomFor: number): Promise<PageDr
     (probe.type === "image/png" || probe.type === "image/jpeg") &&
     probe.orientation === 1 &&
     fitsModel(probe) &&
-    bytes.length <= MAX_PAGE_BYTES
+    bytes.length <= MAX_PAGE_BYTES &&
+    !maybeSeeThrough(bytes)
   ) {
     // Already right. Leaving it untouched also means the same photo always has the same hash.
     (await openPicture(file, bytes)).close(); // But it still has to open: half a download has the right size too.
