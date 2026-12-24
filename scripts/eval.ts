@@ -19,6 +19,7 @@ import { AppError } from "@/lib/errors";
 import { assembleForm, type PageCheck, type PageRead } from "@/lib/form/merge";
 import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
+import { readUpright } from "@/lib/image/upright";
 import type { UsageRecord } from "@/lib/ai/models";
 import { averageGrade, readingGrade } from "@/lib/text/readability";
 import { loadLabels, pagesOf, SAMPLES_DIR, turnFields, turnPicture, type Label } from "./lib/labels";
@@ -60,7 +61,9 @@ if (fake) {
   process.env.FORMBRIDGE_DEV_CACHE = "1";
   if (flags.has("--ship")) process.env.FORMBRIDGE_SHIP_CACHE = "1";
   if (flags.has("--fresh")) {
-    for (const folder of ["answers", "interviews"]) rmSync(path.join(root, ".cache", folder), { recursive: true, force: true });
+    process.env.FORMBRIDGE_FRESH = "1";
+    const old = [".cache/answers", ".cache/interviews", ...(flags.has("--ship") ? ["data/cache"] : [])];
+    for (const folder of old) rmSync(path.join(root, folder), { recursive: true, force: true });
   }
 }
 process.env.MAX_MODEL_CALLS_PER_DAY = "2000";
@@ -105,18 +108,19 @@ async function readForm(label: Label): Promise<Reading> {
     pages.map(async (original, i): Promise<PageRead> => {
       const number = i + 1;
       const mine: UsageRecord[] = [];
-      let page = original;
-      let answer = await extractPage(asImage(page, number, pages.length), signal());
-      mine.push(...answer.usage);
-      if (answer.kind === "turn") {
-        page = await turnPicture(page, answer.degrees);
-        const { degrees } = answer;
-        truth = truth.map((f) => (f.page === number ? turnFields([f], degrees)[0]! : f));
+      const { page, turned: clockwise, answer } = await readUpright(
+        original,
+        async (one) => {
+          const answer = await extractPage(asImage(one, number, pages.length), signal());
+          mine.push(...answer.usage);
+          return answer;
+        },
+        turnPicture,
+      );
+      if (clockwise) {
+        truth = truth.map((f) => (f.page === number ? turnFields([f], clockwise)[0]! : f));
         turned = true;
-        answer = await extractPage(asImage(page, number, pages.length), signal());
-        mine.push(...answer.usage);
       }
-      if (answer.kind === "turn") throw new AppError("sideways");
       if (answer.retriedBecause) retries++;
       let { read } = answer;
       if (read.fields.length) {

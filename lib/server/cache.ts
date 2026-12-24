@@ -13,12 +13,15 @@ import type { Component } from "@/lib/ai/models";
  *   FORMBRIDGE_DEV_CACHE=1, and it is git-ignored. `npm run eval -- --ship` writes to
  *   data/cache as well.
  *
- * On a deployed server nothing is ever written. A person's own form is never cached here.
+ * When a script plays the AI, in tests and practice mode, stored answers of the real models are
+ * left alone. On a deployed server nothing is ever written, and a person's own form is never cached.
  */
 const SHIPPED = path.join(process.cwd(), "data", "cache");
 const LOCAL = path.join(process.cwd(), ".cache", "answers");
 const localCacheOn = () => process.env.FORMBRIDGE_DEV_CACHE === "1" && process.env.VERCEL === undefined;
 const shipping = () => localCacheOn() && process.env.FORMBRIDGE_SHIP_CACHE === "1";
+/** `npm run eval -- --fresh` must not find the answers of the last measurement. */
+const mayReadShipped = () => !process.env.GEMINI_BASE_URL && process.env.FORMBRIDGE_FRESH !== "1";
 
 /**
  * The parts include the prompt and the schema, so a change to either makes old answers invalid
@@ -35,7 +38,7 @@ export function cacheKey(component: Component, parts: readonly (string | Uint8Ar
 }
 
 export async function readCache<T>(key: string): Promise<T | null> {
-  for (const folder of localCacheOn() ? [SHIPPED, LOCAL] : [SHIPPED]) {
+  for (const folder of [...(mayReadShipped() ? [SHIPPED] : []), ...(localCacheOn() ? [LOCAL] : [])]) {
     try {
       const value = JSON.parse(await readFile(path.join(folder, `${key}.json`), "utf8")) as T;
       if (shipping() && folder === LOCAL) await writeCache(key, value);
