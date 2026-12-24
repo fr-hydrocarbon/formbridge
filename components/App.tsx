@@ -256,6 +256,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           pages={pages}
           answers={answers}
           explanations={explanations}
+          finePrint={small.finePrint}
           isFree={service.free}
           talk={talk}
           onFinish={() => goTo("finish")}

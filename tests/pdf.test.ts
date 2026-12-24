@@ -16,7 +16,7 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
+  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "scamTitle", "scamText", "bringThese", "byWhen", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
 ) as Record<Exclude<keyof SheetWords, "page" | "risk">, string>;
 
 const painted: string[] = [];
@@ -312,6 +312,23 @@ describe("filled PDF", () => {
     for (const part of ["[pay]", "Usted paga el resto.", "[agreeHere]", "“Do not tell your bank”", "[pressure]", "Quieren un secreto."]) expect(text).toContain(part);
     expect(text).not.toContain("[finePrintFailed]");
     expect(await sheet(true)).toContain("[finePrintFailed]");
+  });
+
+  it("prints what to bring and until when, and warns of a scam only if there is a reason", async () => {
+    const bring = { page: 1, quote: "Bring your lease", english: "Your lease", translated: "Su contrato de alquiler" };
+    const until = { page: 1, quote: "within 10 days", english: "Within 10 days", translated: "Dentro de 10 días" };
+    const secret = { page: 1, quote: "Your password", english: "A secret.", translated: "Un secreto.", kind: "secret" as const, fieldId: null };
+    const sheet = async (finePrint: Partial<FinePrint>) => {
+      const { bytes } = await build([field({ id: "n" })], {}, undefined, "en", { finePrint: { ...NOTHING, ...finePrint }, scanFailed: false });
+      return (await read(bytes, 2)).map((t) => t.text).join(" ");
+    };
+    const text = await sheet({ toBring: [bring], deadlines: [until] });
+    for (const part of ["[bringThese]", "Su contrato de alquiler", "“Bring your lease”", "[byWhen]", "Dentro de 10 días"]) expect(text).toContain(part);
+    expect(text).not.toContain("[scamTitle]");
+    const warned = await sheet({ flags: [secret] });
+    expect(warned).toContain("[scamTitle]");
+    expect(warned).toContain("[scamText]");
+    expect(warned).not.toContain("[bringThese]");
   });
 
   it("survives a form with 90 fields and long labels", async () => {

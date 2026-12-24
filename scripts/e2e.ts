@@ -245,6 +245,18 @@ class Visit {
     const wanted = smallPrint[label.id]!.flags.map((f) => this.t(RISK_TITLES[f.kind]));
     if (real) console.log(`  ${this.name}: ${found.length} flags in the fine print, ${wanted.length} labelled`);
     else this.check([...found].sort().join() === [...wanted].sort().join(), `fine print in ${list}: "${found.join(", ")}" instead of "${wanted.join(", ")}"`);
+    await this.scamWarning(label);
+    if (list === ".review-list") return;
+    const { to_bring: bring, deadlines } = smallPrint[label.id]!;
+    const [toTick, all] = [await this.page.locator(".reminders--tick li").count(), await this.page.locator(".reminders li").count()];
+    if (real) console.log(`  ${this.name}: ${toTick} papers to bring and ${all - toTick} deadlines, ${bring.length} and ${deadlines.length} labelled`);
+    else this.check(toTick === bring.length && all - toTick === deadlines.length, `${toTick} papers and ${all - toTick} deadlines instead of ${bring.length} and ${deadlines.length}`);
+  }
+
+  /** On every screen of a scam form, and never on an honest one. */
+  async scamWarning(label: Label) {
+    const warnings = await this.page.locator(".scam-warning", { hasText: this.t("scamTitle") }).count();
+    this.check(warnings === (label.kind === "scam" ? 1 : 0), `${warnings} scam warnings on ${label.id}`);
   }
 
   /** Looks at each open decision and picks the reading that matches the paper, as a person would. */
@@ -340,8 +352,6 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     await visit.finePrint(label, ".review-list");
     await shot("4-review");
     await shot("4-review-long", true);
-    // A real disagreement, not a staged one. If there is none in any run, there is no such picture.
-    if (pictures && (await visit.page.locator(".decision").count()) > 0) keep(`${pictures}-4-review`, "1-review");
     await visit.accessible("review");
     await visit.decide(label);
     await visit.button("startQuestions").click();
@@ -391,6 +401,27 @@ async function checkPaper(visit: Visit, pdf: Uint8Array, label: Label, person: P
   }
 }
 
+/** Only for the real AI: a digit that somebody wrote over. Whether the two readers disagree about it is up to them. */
+const correctedRun: Run = {
+  name: "corrected digits",
+  async go(browser) {
+    const visit = await Visit.start(browser, this.name, "en");
+    await visit.chooseLanguage();
+    await visit.upload(path.join(SAMPLES_DIR, "hard/corrected-3.jpg"));
+    await visit.page.locator(".drafts li").waitFor();
+    await visit.read();
+    const decisions = visit.page.locator(".decision");
+    console.log(`  ${this.name}: ${await decisions.count()} to decide`);
+    if (await decisions.first().isVisible()) {
+      await visit.page.waitForTimeout(9000); // Explanations and the fine print arrive a moment later.
+      await visit.shot("corrected-review");
+      keep("corrected-review", "1-review");
+      await visit.accessible("review, corrected digits");
+    }
+    await visit.close();
+  },
+};
+
 /** Upload, read, answer a few questions, stop early, download. */
 const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, label: Label) => Promise<void> = async () => {}): Run => ({
   name: `quick: ${id}`,
@@ -411,10 +442,12 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
     await visit.decide(label);
     await visit.button("startQuestions").click();
     await visit.answer(label, null, 4);
+    await visit.scamWarning(label);
     await visit.shot(`${id}-interview`);
     await visit.button("stopHere").click();
     await visit.shot(`${id}-finish`, true);
     await visit.finePrint(label, ".copy--pink");
+    if (label.kind === "scam") await visit.accessible("finish, scam form");
     const pdf = await visit.downloadPdf(`${id}-filled`);
     visit.check(pdf.length > 10_000, "the PDF is nearly empty");
     await visit.close();
@@ -718,6 +751,75 @@ const languageRun = (code: LanguageCode): Run => ({
   },
 });
 
+/** Gives the browser voices of our choice. They write down what they should say, so that a test can read it. */
+const withVoices = (...voices: { lang: string; name: string; localService: boolean }[]) => async (page: Page) =>
+  void (await page.addInitScript(`(() => {
+    const list = ${JSON.stringify(voices.map((v) => ({ ...v, voiceURI: v.name })))};
+    let current = null;
+    window.spoken = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, "speechSynthesis", { value: Object.assign(new EventTarget(), {
+      getVoices: () => [...list],
+      speak(words) { current = words; window.spoken.push(words.voice.name + ": " + words.text); },
+      cancel() { const last = current; current = null; last?.onerror?.(); },
+      isSpeaking: () => current !== null,
+    }) });
+  })();`));
+
+const speechRun: Run = {
+  name: "speech: reads aloud, only with voices on the device",
+  async go(browser) {
+    const label = labels.get("clinic-intake")!;
+    const online = { lang: "es-MX", name: "Dalia Online", localService: false };
+    const near = { lang: "es_US", name: "Paulina", localService: true };
+    const english = { lang: "en-US", name: "Samantha", localService: true };
+    for (const [voices, reader] of [
+      [[online, near, english], "Paulina"],
+      [[online, english], null],
+    ] as const) {
+      const visit = await Visit.start(browser, this.name, "es", { phone: true, prepare: withVoices(...voices) });
+      const { page } = visit;
+      const has = `with ${voices.map((v) => v.name).join(", ")}`;
+      const spoken = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+      const isSpeaking = () => page.evaluate(() => (speechSynthesis as unknown as { isSpeaking: () => boolean }).isSpeaking());
+      await visit.chooseLanguage();
+      await visit.openSample(label);
+      await visit.button("readMyForm").click();
+      await page.locator(".review").waitFor();
+      await visit.finePrint(label, ".review-list");
+
+      const reason = page.locator(".review-list .reason").first();
+      visit.check((await reason.locator(".listen").count()) === (reader ? 1 : 0), `${has}: wrong number of buttons beside a reason`);
+      if (reader) {
+        await reason.locator(".listen").click();
+        const words = (await reason.innerText()).split("\n").map((line) => line.trim()).filter(Boolean).join(". ");
+        visit.check((await spoken()).at(-1) === `${reader}: ${words}`, `${has}: said "${(await spoken()).at(-1)}"`);
+        await reason.getByRole("button", { name: visit.t("stopListening") }).click();
+        visit.check(!(await isSpeaking()), `${has}: did not stop`);
+        await reason.getByRole("button", { name: visit.t("listen") }).waitFor();
+        await visit.shot("speech-review");
+        await visit.accessible("review, with voices");
+      }
+
+      await visit.decide(label);
+      await visit.button("startQuestions").click();
+      await page.locator(".question").waitFor();
+      const ask = page.locator(".interview-talk .listen--label");
+      visit.check((await ask.count()) === (reader ? 1 : 0), `${has}: wrong number of buttons at the question`);
+      if (reader) {
+        const question = await page.locator(".question").innerText();
+        await ask.click();
+        visit.check((await spoken()).at(-1) === `${reader}: ${question}`, `${has}: said "${(await spoken()).at(-1)}"`);
+        await visit.shot("speech-interview");
+        await visit.accessible("interview, with voices");
+        await visit.answer(label, MARIA, 1);
+        visit.check(!(await isSpeaking()), `${has}: went on reading a question that is gone`);
+      }
+      await visit.close();
+    }
+  },
+};
+
 /** Silence would look like "nothing to worry about". So a scan that failed is named everywhere, until it works. */
 const scanFailsRun: Run = {
   name: "scan: fails, says so, and can be tried again",
@@ -797,6 +899,7 @@ const inParallel: Run[] = [
     visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
   }),
   filesRun,
+  speechRun,
   backRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
@@ -856,7 +959,7 @@ async function attempt(run: Run) {
 
 try {
   await siteIsUp();
-  if (real) for (const run of [...threeInARow, fullRun(MARIA, "phone", true)]) await attempt(run);
+  if (real) for (const run of [...threeInARow, fullRun(MARIA, "phone", true), correctedRun]) await attempt(run);
   else {
     // A script gives the same answers every time, so the order proves nothing and runs can overlap.
     const waiting = [...threeInARow, fullRun(MARIA, "phone", true), ...inParallel];

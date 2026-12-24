@@ -18,6 +18,17 @@ const Icon = ({ children, ...props }: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+export const SpeakerIcon = () => (
+  <Icon>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    <path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.5a8 8 0 0 1 0 11" />
+  </Icon>
+);
+export const StopIcon = () => (
+  <Icon>
+    <path d="M7 7h10v10H7z" fill="currentColor" />
+  </Icon>
+);
 export const CameraIcon = () => (
   <Icon>
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" />

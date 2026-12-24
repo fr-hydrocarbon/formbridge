@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayValue, maskNumbersInText } from "@/lib/form/mask";
-import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
+import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
 import { progress } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import { LANGUAGES } from "@/lib/i18n/languages";
 import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
+import { ScamWarning } from "./FinePrint";
 import { QuestionIcon, SendIcon } from "./icons";
+import { Listen } from "./Listen";
 import { PagePaper } from "./PagePaper";
 import type { useInterview } from "./useInterview";
 
@@ -20,6 +22,7 @@ export function Interview({
   pages,
   answers,
   explanations,
+  finePrint,
   isFree,
   talk,
   onFinish,
@@ -28,6 +31,7 @@ export function Interview({
   pages: PageDraft[];
   answers: Answers;
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
   isFree: boolean;
   talk: ReturnType<typeof useInterview>;
   onFinish: () => void;
@@ -95,6 +99,7 @@ export function Interview({
           <span style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
         </div>
         <p className="progress-text">{t("answeredCount", { done, total })}</p>
+        <ScamWarning t={t} finePrint={finePrint} />
 
         {said && (
           <div className="slip">
@@ -135,6 +140,7 @@ export function Interview({
             )
           )}
         </div>
+        {!busy && reply && <Listen t={t} language={language} text={reply.message} withLabel />}
 
         {error && (
           <ErrorNote error={error} language={language}>
@@ -224,11 +230,11 @@ function Meaning({ t, language, explanation }: ScreenProps & { explanation: Expl
         <>
           {language !== "en" && (
             <p lang={language} dir={LANGUAGES[language].dir}>
-              {explanation.translated}
+              {explanation.translated} <Listen t={t} language={language} text={explanation.translated} />
             </p>
           )}
           <p lang="en" dir="ltr">
-            {explanation.english}
+            {explanation.english} {language === "en" && <Listen t={t} language={language} text={explanation.english} />}
           </p>
         </>
       ) : (

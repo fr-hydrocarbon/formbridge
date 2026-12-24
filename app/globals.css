@@ -330,6 +330,41 @@ button:disabled {
 .link--start {
   justify-self: start;
 }
+.listen {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-block: -0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--pen);
+  vertical-align: middle;
+}
+.listen:hover {
+  background: var(--desk);
+  color: var(--pen-dark);
+}
+.listen--label {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.45rem;
+  width: auto;
+  height: auto;
+  min-height: 2.4rem;
+  margin-block: 0;
+  padding: 0.2rem 0.9rem 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--sheet);
+  font-weight: 600;
+}
+.listen--label:hover {
+  background: var(--sheet);
+  text-decoration: underline;
+}
 .link:hover {
   color: var(--pen-dark);
   text-decoration-thickness: 2px;
@@ -951,7 +986,7 @@ button:disabled {
   margin-bottom: 0.15rem;
   padding: 0.05rem 0.5rem;
   border-radius: 3px;
-  background: var(--pink);
+  background: var(--pink-wash);
   color: var(--pink-ink);
   font-size: 0.92rem;
 }
@@ -1069,6 +1104,24 @@ button:disabled {
 }
 .error-note .row {
   margin-top: 0.7rem;
+}
+/* The strongest colour of the page, and it is used for nothing else. */
+.scam-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  margin-top: 1rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 4px;
+  background: var(--pink-ink);
+  color: #fff;
+}
+.scam-warning svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.scam-warning strong {
+  font-size: 1.25rem;
 }
 .error-detail {
   color: var(--ink-soft);
@@ -1272,6 +1325,35 @@ button:disabled {
 }
 .todo span {
   color: var(--pink-ink);
+}
+.reminders {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.6rem;
+}
+.reminders + h2 {
+  margin-top: 1.4rem;
+}
+.reminders li {
+  position: relative;
+  display: grid;
+}
+.reminders span {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.reminders--tick li {
+  padding-inline-start: 2.1rem;
+}
+.reminders--tick li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.22rem;
+  inset-inline-start: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
 }
 .parts {
   display: grid;

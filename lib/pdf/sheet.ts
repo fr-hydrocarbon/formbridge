@@ -1,5 +1,5 @@
-import { sortFlags } from "@/lib/form/fine-print";
-import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, RiskKind } from "@/lib/form/schema";
+import { looksLikeScam, sortFlags } from "@/lib/form/fine-print";
+import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, Reminder, RiskKind } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import type { NotPlaced } from "./fill";
@@ -24,6 +24,10 @@ export type SheetWords = {
   /** "You may have to pay" */
   risk: (kind: RiskKind) => string;
   finePrintFailed: string;
+  scamTitle: string;
+  scamText: string;
+  bringThese: string;
+  byWhen: string;
   someoneElse: string;
   someoneElseIntro: string;
   stillBlank: string;
@@ -50,7 +54,7 @@ export async function writeSheet(options: {
   answers: Answers;
   explanations: Record<string, Explanation>;
   finePrint: FinePrint;
-  /** The small print of a page could not be read, so the list below may lack something. */
+  /** The small print of a page could not be read, or not yet, so the lists may lack something. */
   scanFailed: boolean;
   /** Show the translated explanation under each label. False when the person chose English. */
   translated: boolean;
@@ -144,6 +148,31 @@ export async function writeSheet(options: {
     top += 5;
   };
 
+  /** Something to bring gets a box to tick off with a pen. */
+  const remind = async (item: Reminder, withBox: boolean) => {
+    const indent = withBox ? 20 : 0;
+    const width = full - indent;
+    const lines: Block[] = [
+      [inTheirWords(item), { width, size: 10.5, bold: true, color: INK, align }],
+      [`“${item.quote}”`, { width, size: 8.5, color: SOFT, align }],
+      [words.page(item.page), { width, size: 7.5, color: SOFT, align }],
+    ];
+    await room((await heightOf(lines)) + 8);
+    if (withBox) {
+      const [left, right] = rightToLeft ? [MARGIN + full - 10, MARGIN + full] : [MARGIN, MARGIN + 10];
+      const [high, low] = [top + 2, top + 12];
+      for (const [x1, y1, x2, y2] of [[left, high, right, high], [right, high, right, low], [right, low, left, low], [left, low, left, high]] as const) {
+        pen.line(x1, y1, x2, y2, 1, INK);
+      }
+    }
+    top = (await draw(lines, rightToLeft ? MARGIN : MARGIN + indent)) + 8;
+  };
+
+  if (looksLikeScam(options.finePrint)) {
+    await heading(words.scamTitle, PINK);
+    top += 5 + (await pen.paragraph(words.scamText, MARGIN, top, { width: full, size: 11, bold: true, color: INK, align }));
+  }
+
   const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
   const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${field.label}`, help, page: field.page });
   const report = validateForm(form, answers);
@@ -163,6 +192,10 @@ export async function writeSheet(options: {
       await row(titled(field, flags && reasons(flags)), what, null, PINK);
     }
     for (const flag of loose) await row({ title: `“${flag.quote}”`, help: reasons([flag]), page: flag.page }, "", null, PINK);
+  }
+  for (const [title, items] of [[words.byWhen, options.finePrint.deadlines], [words.bringThese, options.finePrint.toBring]] as const) {
+    if (items.length) await heading(title);
+    for (const item of items) await remind(item, title === words.bringThese);
   }
   if (report.forSomeoneElse.length) {
     await heading(words.someoneElse);

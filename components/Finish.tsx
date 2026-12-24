@@ -12,7 +12,7 @@ import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from
 import { handsOff, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
 import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
-import { Reasons, ScanFailed, type ScanState } from "./FinePrint";
+import { Reasons, Reminders, ScamWarning, ScanNote, type ScanState } from "./FinePrint";
 import { DownloadIcon, HandIcon } from "./icons";
 import { PagePaper } from "./PagePaper";
 
@@ -47,6 +47,7 @@ export function Finish({
   const [notPlaced, setNotPlaced] = useState<ReadonlySet<string>>(new Set());
   const report = validateForm(form, answers);
   const complete = report.openRequired.length + report.openOptional.length === 0;
+  const scanOpen = scan.waiting || scan.failed.length > 0;
   const { byField, loose } = sortFlags(form, finePrint);
 
   useEffect(() => {
@@ -57,7 +58,7 @@ export function Finish({
     setMaking(true);
     setError(null);
     try {
-      const result = await downloadFilledForm({ pages, form, answers, explanations, finePrint, scanFailed: scan.failed.length > 0, language });
+      const result = await downloadFilledForm({ pages, form, answers, explanations, finePrint, scanFailed: scanOpen, language });
       setNotPlaced(new Set(result.notPlaced));
     } catch (e) {
       setError(asAppError(e));
@@ -71,6 +72,7 @@ export function Finish({
       <div className="finish-head">
         <h1>{complete ? t("finishTitle") : t("finishTitleOpen")}</h1>
         <p className="lead">{t("finishHelp")}</p>
+        <ScamWarning t={t} finePrint={finePrint} />
         <div className="row">
           <button type="button" className="button button--main" disabled={making} onClick={() => void download()}>
             <DownloadIcon />
@@ -99,7 +101,7 @@ export function Finish({
         </div>
 
         <div>
-          {report.forThePerson.length + loose.length + scan.failed.length > 0 && (
+          {(report.forThePerson.length + loose.length > 0 || scanOpen) && (
             <section className="copy copy--pink">
               <h2>
                 <HandIcon />
@@ -134,9 +136,11 @@ export function Finish({
                   </li>
                 ))}
               </ul>
-              <ScanFailed t={t} scan={scan} />
+              <ScanNote t={t} scan={scan} />
             </section>
           )}
+
+          <Reminders t={t} language={language} formLanguage={form.language} finePrint={finePrint} />
 
           {report.forSomeoneElse.length > 0 && (
             <section className="copy copy--white">

@@ -1,10 +1,12 @@
 "use client";
 
-import type { Flag, Reminder } from "@/lib/form/schema";
+import { looksLikeScam } from "@/lib/form/fine-print";
+import type { FinePrint, Flag, Reminder } from "@/lib/form/schema";
 import type { LanguageCode } from "@/lib/i18n/languages";
 import { RISK_TITLES } from "@/lib/i18n/strings";
 import type { ScreenProps } from "./common";
-import { HandIcon } from "./icons";
+import { HandIcon, LookIcon } from "./icons";
+import { Listen } from "./Listen";
 
 /** How the scan is doing. A page that failed has to be named, or silence would look like "nothing to worry about". */
 export type ScanState = { waiting: boolean; failed: number[]; onRetry: () => void };
@@ -16,7 +18,7 @@ export const Reasons = ({ t, language, flags }: ScreenProps & { flags: readonly 
   flags.map((flag) => (
     <p key={`${flag.kind} ${flag.quote}`} className="reason" lang={language} dir="auto">
       <b>{t(RISK_TITLES[flag.kind])}</b>
-      {textFor(language, flag)}
+      {textFor(language, flag)} <Listen t={t} language={language} text={`${t(RISK_TITLES[flag.kind])}. ${textFor(language, flag)}`} />
     </p>
   ));
 
@@ -35,12 +37,7 @@ export function LooseFlags({
         <HandIcon />
         {t("finePrint")} {flags.length > 0 && `(${flags.length})`}
       </h2>
-      {scan.waiting && (
-        <p className="working" role="status">
-          {t("finePrintWait")}
-        </p>
-      )}
-      <ScanFailed t={t} scan={scan} />
+      <ScanNote t={t} scan={scan} />
       <ul className="fields">
         {flags.map((flag) => (
           <li key={`${flag.page} ${flag.kind} ${flag.quote}`} className="field field--quote">
@@ -58,7 +55,15 @@ export function LooseFlags({
   );
 }
 
-export function ScanFailed({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState }) {
+/** "Still reading", or which page could not be read. */
+export function ScanNote({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState }) {
+  if (scan.waiting) {
+    return (
+      <p className="working" role="status">
+        {t("finePrintWait")}
+      </p>
+    );
+  }
   if (scan.failed.length === 0) return null;
   return (
     <div className="scan-failed" role="alert">
@@ -70,5 +75,50 @@ export function ScanFailed({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanSta
         </button>
       </p>
     </div>
+  );
+}
+
+/** The scan names what it sees. When that adds up to a warning is decided in code. */
+export function ScamWarning({ t, finePrint }: Pick<ScreenProps, "t"> & { finePrint: FinePrint }) {
+  if (!looksLikeScam(finePrint)) return null;
+  return (
+    <div className="scam-warning" role="alert">
+      <LookIcon />
+      <div>
+        <strong>{t("scamTitle")}</strong>
+        <p>{t("scamText")}</p>
+      </div>
+    </div>
+  );
+}
+
+/** What the form itself says about papers and dates. Nothing is added from general knowledge. */
+export function Reminders({ t, language, formLanguage, finePrint }: ScreenProps & { formLanguage: string; finePrint: FinePrint }) {
+  const { deadlines, toBring } = finePrint;
+  if (deadlines.length + toBring.length === 0) return null;
+  const list = (items: readonly Reminder[], className: string) => (
+    <ul className={className}>
+      {items.map((item) => (
+        <li key={`${item.page} ${item.english}`}>
+          <b lang={language} dir="auto">
+            {textFor(language, item)}
+          </b>
+          <span>
+            <q lang={formLanguage} dir="auto">
+              {item.quote}
+            </q>{" "}
+            {t("page", { n: item.page })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="copy copy--white">
+      {deadlines.length > 0 && <h2>{t("byWhen")}</h2>}
+      {deadlines.length > 0 && list(deadlines, "reminders")}
+      {toBring.length > 0 && <h2>{t("bringThese")}</h2>}
+      {toBring.length > 0 && list(toBring, "reminders reminders--tick")}
+    </section>
   );
 }

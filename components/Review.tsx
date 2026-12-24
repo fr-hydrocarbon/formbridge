@@ -8,7 +8,8 @@ import { sortFlags } from "@/lib/form/fine-print";
 import type { Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import type { ScreenProps } from "./common";
-import { LooseFlags, Reasons, type ScanState } from "./FinePrint";
+import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
+import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
 import { PagePaper, type Marker } from "./PagePaper";
 
@@ -109,6 +110,7 @@ export function Review({
         )}
         <p className="lead">{toDecide ? t("reviewDecide") : t("reviewAllGood")}</p>
 
+        <ScamWarning t={t} finePrint={finePrint} />
         {decoys.caught < decoys.planted && <Notice>{t("decoyWarning")}</Notice>}
         {form.textAimedAtAi.length > 0 && (
           <Notice>
@@ -260,6 +262,7 @@ function FieldItem({
   children?: ReactNode;
 }) {
   const confidence = { high: t("sure"), medium: t("someDoubt"), low: t("unsure") }[field.confidence];
+  const help = explanation && (language === "en" ? explanation.english : explanation.translated);
   const reserved = handsOff(field);
   const todo =
     reserved && { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[reserved];
@@ -274,9 +277,9 @@ function FieldItem({
         {flags ? (
           <Reasons t={t} language={language} flags={flags} />
         ) : (
-          explanation && (
+          help && (
             <p className="field-help" lang={language} dir="auto">
-              {language === "en" ? explanation.english : explanation.translated}
+              {help} <Listen t={t} language={language} text={help} />
             </p>
           )
         )}
