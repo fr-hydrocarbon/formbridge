@@ -1,4 +1,5 @@
 import type { ErrorCode } from "@/lib/errors";
+import type { RiskKind } from "@/lib/form/schema";
 import type { SheetWords } from "@/lib/pdf/sheet";
 import { LANGUAGES, type LanguageCode } from "./languages";
 import { errors as englishErrors, strings as english } from "./text/en";
@@ -58,6 +59,18 @@ export const errorText = (language: LanguageCode, code: ErrorCode): ErrorText =>
 /** The language the buttons are in, for screen readers and text direction. */
 export const interfaceLanguage = (language: LanguageCode): LanguageCode => (loaded[language] ? language : "en");
 
+export const RISK_TITLES: Record<RiskKind, StringKey> = {
+  secret: "riskSecret",
+  gift_card: "riskGiftCard",
+  pay_first: "riskPayFirst",
+  pressure: "riskPressure",
+  give_up: "riskGiveUp",
+  pay: "riskPay",
+  swear: "riskSwear",
+  permission: "riskPermission",
+  duty: "riskDuty",
+};
+
 export const ENGLISH_DISCLAIMER = english.disclaimer;
 export function sheetWords(language: LanguageCode): SheetWords {
   const t = translator(language);
@@ -71,6 +84,8 @@ export function sheetWords(language: LanguageCode): SheetWords {
     signHere: t("signHere"),
     agreeHere: t("agreeHere"),
     secretHere: t("secretHere"),
+    risk: (kind) => t(RISK_TITLES[kind]),
+    finePrintFailed: t("finePrintFailed"),
     someoneElse: t("someoneElse"),
     someoneElseIntro: t("someoneElseIntro"),
     stillBlank: t("stillBlank"),

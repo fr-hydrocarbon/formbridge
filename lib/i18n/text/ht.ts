@@ -100,6 +100,28 @@ const haitianCreole: Table = {
     someoneElse: "Pou yon lòt moun ranpli",
     someoneElseIntro: "Pati sa yo se pou yon lòt moun oswa yon lòt biwo. Kite yo vid epi pote fòm nan ba yo.",
 
+    riskSecret: "Li mande yon sekrè",
+    riskGiftCard: "Li vle kat kado oswa yon transfè lajan",
+    riskPayFirst: "Li vle lajan anvan",
+    riskPressure: "Li mete presyon sou ou",
+    riskGiveUp: "Ou renonse ak yon dwa",
+    riskPay: "Ou ka oblije peye",
+    riskSwear: "Ou di se verite",
+    riskPermission: "Ou bay pèmisyon",
+    riskDuty: "Ou pwomèt pou fè yon bagay pita",
+
+    finePrint: "Li sa a tou anvan ou siyen",
+    finePrintWait: "N ap li ti lèt yo toujou.",
+    finePrintFailed: "Nou pa t ka verifye ti lèt yo. Li yo ou menm anvan ou siyen, oswa mande biwo a esplike w yo.",
+    bringThese: "Pote bagay sa yo avè w",
+    byWhen: "Pa rate dat sa a",
+    scamTitle: "Fè atansyon ak fòm sa a",
+    scamText:
+      "Yon vrè biwo pa mande bagay sa yo. Pa peye, epi pa ekri okenn modpas ni kòd. Pale anvan ak yon moun ou fè konfyans. Si w ap rele biwo a, chèche nimewo telefòn nan ou menm.",
+
+    listen: "Koute",
+    stopListening: "Sispann",
+
     answeredCount: "{done} repons sou {total}",
     onYourForm: "Sou fòm ou a, paj {n}",
     yourAnswer: "Repons ou",

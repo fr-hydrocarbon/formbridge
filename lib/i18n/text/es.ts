@@ -104,6 +104,29 @@ const spanish: Table = {
     someoneElseIntro:
       "El formulario deja estas partes a otra persona u oficina. Déjelas en blanco y lléveles el formulario.",
 
+    riskSecret: "Pide un dato secreto",
+    riskGiftCard: "Quiere tarjetas de regalo o una transferencia",
+    riskPayFirst: "Quiere que pague primero",
+    riskPressure: "Le pone presión",
+    riskGiveUp: "Usted renuncia a un derecho",
+    riskPay: "Es posible que tenga que pagar",
+    riskSwear: "Usted afirma que es verdad",
+    riskPermission: "Usted da permiso",
+    riskDuty: "Usted promete hacer algo después",
+
+    finePrint: "Lea también esto antes de firmar",
+    finePrintWait: "Todavía estamos leyendo la letra pequeña.",
+    finePrintFailed:
+      "No pudimos revisar la letra pequeña. Léala usted antes de firmar o pida en la oficina que se la expliquen.",
+    bringThese: "Lleve esto con usted",
+    byWhen: "No deje pasar esta fecha",
+    scamTitle: "Tenga cuidado con este formulario",
+    scamText:
+      "Una oficina de verdad no pide estas cosas. No pague y no escriba ninguna contraseña ni código. Hable antes con alguien de confianza. Si llama a la oficina, busque usted el número de teléfono.",
+
+    listen: "Escuchar",
+    stopListening: "Parar",
+
     answeredCount: "{done} de {total} respondidas",
     onYourForm: "En su formulario, página {n}",
     yourAnswer: "Su respuesta",

@@ -103,6 +103,29 @@ const vietnamese: Table = {
     someoneElse: "Để người khác điền",
     someoneElseIntro: "Những phần này dành cho người khác hoặc cơ quan khác. Hãy để trống và mang mẫu đơn đến cho họ.",
 
+    riskSecret: "Đòi thông tin bí mật",
+    riskGiftCard: "Đòi thẻ quà tặng hoặc chuyển tiền",
+    riskPayFirst: "Đòi tiền trước",
+    riskPressure: "Gây áp lực cho quý vị",
+    riskGiveUp: "Quý vị từ bỏ một quyền",
+    riskPay: "Quý vị có thể phải trả tiền",
+    riskSwear: "Quý vị xác nhận đó là sự thật",
+    riskPermission: "Quý vị cho phép",
+    riskDuty: "Quý vị hứa làm một việc sau này",
+
+    finePrint: "Cũng hãy đọc phần này trước khi ký",
+    finePrintWait: "Chúng tôi vẫn đang đọc phần chữ nhỏ.",
+    finePrintFailed:
+      "Chúng tôi không kiểm tra được phần chữ nhỏ. Hãy tự đọc trước khi ký, hoặc nhờ nơi cấp mẫu đơn giải thích.",
+    bringThese: "Mang theo những thứ này",
+    byWhen: "Đừng để lỡ ngày này",
+    scamTitle: "Hãy cẩn thận với mẫu đơn này",
+    scamText:
+      "Cơ quan thật không đòi những thứ này. Đừng trả tiền và đừng viết mật khẩu hay mã nào. Trước hết hãy nói chuyện với người quý vị tin cậy. Nếu gọi cho cơ quan, hãy tự tìm số điện thoại.",
+
+    listen: "Nghe",
+    stopListening: "Dừng",
+
     answeredCount: "Đã trả lời {done} trên {total}",
     onYourForm: "Trên mẫu đơn của quý vị, trang {n}",
     yourAnswer: "Câu trả lời của quý vị",

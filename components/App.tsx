@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ServiceStatus } from "@/app/api/status/route";
-import { explain } from "@/lib/client/api";
+import { explain, scan } from "@/lib/client/api";
 import type { PageDraft } from "@/lib/client/pages";
 import { readForm, type PageProgress } from "@/lib/client/reader";
 import type { UsageRecord } from "@/lib/ai/models";
-import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { joinFinePrint } from "@/lib/form/fine-print";
+import type { Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
 import { LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { Sample } from "@/lib/samples";
 import { AddForm } from "./AddForm";
 import { Banner, Header } from "./common";
+import type { ScanState } from "./FinePrint";
 import { Finish } from "./Finish";
 import { Interview } from "./Interview";
 import { ReadingScreen } from "./ReadingScreen";
@@ -32,6 +34,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [missed, setMissed] = useState<FormField[]>([]);
   const [decoys, setDecoys] = useState({ planted: 0, caught: 0 });
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
+  /** The fine print of each page, once it has been read. */
+  const [scans, setScans] = useState<Record<number, FinePrint | "failed">>({});
   const [answers, setAnswers] = useState<Answers>({});
   const [usage, setUsage] = useState<UsageRecord[]>([]);
   const [service, setService] = useState<ServiceStatus>({ problem: null, free: true, scripted: false });
@@ -96,6 +100,22 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     }
   };
 
+  /** Reads the fine print. A page of instructions counts too: it may say what to bring. */
+  const scanPages = (all: readonly PageDraft[], numbers: readonly number[], fields: readonly FormField[], signal: AbortSignal) => {
+    setScans((now) => Object.fromEntries(Object.entries(now).filter(([n]) => !numbers.includes(Number(n)))));
+    for (const number of numbers) {
+      const own = fields.filter((f) => f.page === number);
+      const finish = (result: FinePrint | "failed") => signal.aborted || setScans((now) => ({ ...now, [number]: result }));
+      void scan(all[number - 1]!, number, all.length, own, language, signal).then(
+        ({ finePrint, usage: used }) => {
+          addUsage(used);
+          finish(finePrint);
+        },
+        () => finish("failed"),
+      );
+    }
+  };
+
   const read = async (drafts: PageDraft[]) => {
     work.current?.abort();
     const controller = new AbortController();
@@ -104,6 +124,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setForm(null);
     setAnswers({});
     setExplanations({});
+    setScans({});
     setProgress(Object.fromEntries(drafts.map((_, i) => [i + 1, { stage: "waiting", found: 0, error: null }])));
     if (step === "reading") swapTo("reading");
     else goTo("reading");
@@ -122,6 +143,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       addUsage(result.usage);
       swapTo("review");
       void explainAll([...result.form.fields, ...result.missed], controller.signal);
+      scanPages(result.pages, result.pages.map((_, i) => i + 1), result.form.fields, controller.signal);
     } catch {
       // Each page shows its own reason on the reading screen.
     }
@@ -136,6 +158,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setForm(null);
     setMissed([]);
     setExplanations({});
+    setScans({});
     setAnswers({});
     setUsage([]);
     startAgain();
@@ -147,6 +170,16 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setAnswers((now) => ({ ...seedAnswers(form), ...now }));
     goTo("interview");
     talk.begin();
+  };
+
+  const failedScans = pages.flatMap((_, i) => (scans[i + 1] === "failed" ? [i + 1] : []));
+  const small = {
+    finePrint: joinFinePrint(Object.values(scans).filter((s) => s !== "failed")),
+    scan: {
+      waiting: pages.some((_, i) => !scans[i + 1]),
+      failed: failedScans,
+      onRetry: () => form && work.current && scanPages(pages, failedScans, form.fields, work.current.signal),
+    } satisfies ScanState,
   };
 
   const canGoBack: readonly Step[] = ["add", "review", "interview"];
@@ -210,6 +243,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           missed={missed}
           decoys={decoys}
           explanations={explanations}
+          {...small}
           onForm={setForm}
           onMissed={setMissed}
           onNext={startQuestions}
@@ -234,6 +268,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           pages={pages}
           answers={answers}
           explanations={explanations}
+          {...small}
           usage={usage}
           isFree={service.free}
           onEdit={talk.edit}

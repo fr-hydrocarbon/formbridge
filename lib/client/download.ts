@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
+import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, interfaceLanguage, sheetWords } from "@/lib/i18n/strings";
 import type { PageDraft } from "./pages";
@@ -28,15 +28,19 @@ export async function downloadFilledForm(options: {
   form: FormDoc;
   answers: Answers;
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
+  scanFailed: boolean;
   language: LanguageCode;
 }): Promise<{ notPlaced: string[] }> {
-  const { pages, form, answers, explanations, language } = options;
+  const { pages, form, answers, explanations, finePrint, scanFailed, language } = options;
   const [{ buildFilledPdf }, regular, bold] = await prepareDownload();
   const { bytes, notPlaced } = await buildFilledPdf({
     pages: pages.map((p) => ({ image: { bytes: p.bytes, type: p.type, width: p.width, height: p.height }, pdf: p.pdf })),
     form,
     answers,
     explanations,
+    finePrint,
+    scanFailed,
     translated: language !== "en",
     words: sheetWords(language),
     englishDisclaimer: ENGLISH_DISCLAIMER,

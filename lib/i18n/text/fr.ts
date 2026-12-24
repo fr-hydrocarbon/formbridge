@@ -105,6 +105,29 @@ const french: Table = {
     someoneElseIntro:
       "Le formulaire réserve ces parties à une autre personne ou à un autre bureau. Laissez-les vides et apportez-leur le formulaire.",
 
+    riskSecret: "On vous demande un secret",
+    riskGiftCard: "On veut des cartes cadeaux ou un virement",
+    riskPayFirst: "On veut de l'argent d'abord",
+    riskPressure: "On vous met sous pression",
+    riskGiveUp: "Vous renoncez à un droit",
+    riskPay: "Vous devrez peut-être payer",
+    riskSwear: "Vous affirmez que c'est vrai",
+    riskPermission: "Vous donnez une autorisation",
+    riskDuty: "Vous promettez de faire quelque chose plus tard",
+
+    finePrint: "À lire aussi avant de signer",
+    finePrintWait: "Nous lisons encore les petits caractères.",
+    finePrintFailed:
+      "Nous n'avons pas pu vérifier les petits caractères. Lisez-les vous-même avant de signer, ou demandez au bureau de les expliquer.",
+    bringThese: "Apportez ceci",
+    byWhen: "Ne manquez pas cette date",
+    scamTitle: "Méfiez-vous de ce formulaire",
+    scamText:
+      "Un vrai bureau ne demande pas ces choses. Ne payez pas et n'écrivez ni mot de passe ni code. Parlez-en d'abord à une personne de confiance. Si vous appelez le bureau, cherchez vous-même son numéro.",
+
+    listen: "Écouter",
+    stopListening: "Arrêter",
+
     answeredCount: "{done} réponses sur {total}",
     onYourForm: "Sur votre formulaire, page {n}",
     yourAnswer: "Votre réponse",

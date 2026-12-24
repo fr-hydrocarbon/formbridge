@@ -3,7 +3,8 @@ import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import type { Answer, Answers, FormField } from "@/lib/form/schema";
+import { NOTHING } from "@/lib/form/fine-print";
+import type { Answer, Answers, FinePrint, FormField } from "@/lib/form/schema";
 import { buildFilledPdf, type PageBackground } from "@/lib/pdf/build";
 import { fitText, paperFor, toPdfPoint, toRotation, wrapText, type Measure } from "@/lib/pdf/layout";
 import type { TextPainter } from "@/lib/pdf/pen";
@@ -15,8 +16,8 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
-) as Record<Exclude<keyof SheetWords, "page">, string>;
+  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "disclaimer"].map((k) => [k, `[${k}]`]),
+) as Record<Exclude<keyof SheetWords, "page" | "risk">, string>;
 
 const painted: string[] = [];
 const paint: TextPainter = async ({ text, size, maxWidth }) => {
@@ -42,15 +43,22 @@ function blankImage(width = 850, height = 1100): PageBackground {
   return { image: { bytes: new Uint8Array(canvas.toBuffer("image/png")), type: "image/png", width, height }, pdf: null };
 }
 
-async function build(fields: FormField[], answers: Answers, pages: PageBackground[] = [blankImage()], language = "en") {
+async function build(
+  fields: FormField[],
+  answers: Answers,
+  pages: PageBackground[] = [blankImage()],
+  language = "en",
+  small: { finePrint: FinePrint; scanFailed: boolean } = { finePrint: NOTHING, scanFailed: false },
+) {
   painted.length = 0;
   return buildFilledPdf({
     pages,
     form: form(fields, { language, pageCount: pages.length }),
     answers,
     explanations: {},
+    ...small,
     translated: true,
-    words: { ...words, page: (n) => `[page ${n}]` },
+    words: { ...words, page: (n) => `[page ${n}]`, risk: (kind) => `[${kind}]` },
     englishDisclaimer: "[english]",
     rightToLeft: false,
     fonts,
@@ -287,6 +295,23 @@ describe("filled PDF", () => {
       expect(sheet, part).toContain(part);
     }
     expect(sheet).not.toContain("Social Security number");
+  });
+
+  it("prints why to stop at a clause, also at one between the questions", async () => {
+    const pay = field({ id: "pay", label: "I agree to pay the rest", type: "checkbox", consent: true });
+    const flag = { page: 1, quote: "Do not tell your bank", english: "They want a secret.", translated: "Quieren un secreto.", fieldId: null };
+    const flags = [
+      { ...flag, kind: "pressure" as const },
+      { ...flag, kind: "pay" as const, quote: pay.label, translated: "Usted paga el resto.", fieldId: "pay" },
+    ];
+    const sheet = async (scanFailed: boolean) => {
+      const { bytes } = await build([pay], {}, undefined, "en", { finePrint: { ...NOTHING, flags }, scanFailed });
+      return (await read(bytes, 2)).map((t) => t.text).join(" ");
+    };
+    const text = await sheet(false);
+    for (const part of ["[pay]", "Usted paga el resto.", "[agreeHere]", "“Do not tell your bank”", "[pressure]", "Quieren un secreto."]) expect(text).toContain(part);
+    expect(text).not.toContain("[finePrintFailed]");
+    expect(await sheet(true)).toContain("[finePrintFailed]");
   });
 
   it("survives a form with 90 fields and long labels", async () => {

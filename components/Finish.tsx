@@ -7,10 +7,12 @@ import { asAppError } from "@/lib/client/reader";
 import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
-import type { Answer, Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { sortFlags } from "@/lib/form/fine-print";
+import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
 import { AS_TYPED, ErrorNote, type ScreenProps } from "./common";
+import { Reasons, ScanFailed, type ScanState } from "./FinePrint";
 import { DownloadIcon, HandIcon } from "./icons";
 import { PagePaper } from "./PagePaper";
 
@@ -22,6 +24,8 @@ export function Finish({
   pages,
   answers,
   explanations,
+  finePrint,
+  scan,
   usage,
   isFree,
   onEdit,
@@ -31,6 +35,8 @@ export function Finish({
   pages: PageDraft[];
   answers: Answers;
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
+  scan: ScanState;
   usage: UsageRecord[];
   isFree: boolean;
   onEdit: (fieldId: string, value: string | null) => boolean;
@@ -41,6 +47,7 @@ export function Finish({
   const [notPlaced, setNotPlaced] = useState<ReadonlySet<string>>(new Set());
   const report = validateForm(form, answers);
   const complete = report.openRequired.length + report.openOptional.length === 0;
+  const { byField, loose } = sortFlags(form, finePrint);
 
   useEffect(() => {
     prepareDownload().catch(() => {}); // Only a head start. The button tries again and says what is wrong.
@@ -50,7 +57,7 @@ export function Finish({
     setMaking(true);
     setError(null);
     try {
-      const result = await downloadFilledForm({ pages, form, answers, explanations, language });
+      const result = await downloadFilledForm({ pages, form, answers, explanations, finePrint, scanFailed: scan.failed.length > 0, language });
       setNotPlaced(new Set(result.notPlaced));
     } catch (e) {
       setError(asAppError(e));
@@ -92,7 +99,7 @@ export function Finish({
         </div>
 
         <div>
-          {report.forThePerson.length > 0 && (
+          {report.forThePerson.length + loose.length + scan.failed.length > 0 && (
             <section className="copy copy--pink">
               <h2>
                 <HandIcon />
@@ -105,6 +112,7 @@ export function Finish({
                     <b lang={form.language} dir="auto">
                       {field.label}
                     </b>
+                    <Reasons t={t} language={language} flags={byField.get(field.id) ?? []} />
                     <span>
                       {
                         { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
@@ -116,7 +124,17 @@ export function Finish({
                     </span>
                   </li>
                 ))}
+                {loose.map((flag) => (
+                  <li key={`${flag.page} ${flag.kind} ${flag.quote}`}>
+                    <q lang={form.language} dir="auto">
+                      {flag.quote}
+                    </q>
+                    <Reasons t={t} language={language} flags={[flag]} />
+                    <span>{t("page", { n: flag.page })}</span>
+                  </li>
+                ))}
               </ul>
+              <ScanFailed t={t} scan={scan} />
             </section>
           )}
 

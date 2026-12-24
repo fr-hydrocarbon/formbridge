@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ErrorCode } from "@/lib/errors";
+import { RISK_KINDS } from "@/lib/form/schema";
 import { LANGUAGE_CODES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { errorText, interfaceLanguage, loadLanguage, sheetWords, translator, type StringKey } from "@/lib/i18n/strings";
 import { errors, strings } from "@/lib/i18n/text/en";
@@ -70,8 +71,9 @@ describe.each(TRANSLATED)("the texts in %s", (code) => {
   });
 
   it("fill the answer sheet", () => {
-    const { page, ...words } = sheetWords(code);
+    const { page, risk, ...words } = sheetWords(code);
     expect(page(2)).toContain("2");
+    expect(new Set(RISK_KINDS.map(risk)).size).toBe(RISK_KINDS.length);
     expect(Object.values(words).every((text) => text.length > 0 && !text.includes("{"))).toBe(true);
   });
 });

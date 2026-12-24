@@ -97,6 +97,27 @@ const chinese: Table = {
     someoneElse: "由其他人填写",
     someoneElseIntro: "这些部分要由其他人或其他机构填写。请留空，并把表格带去给他们。",
 
+    riskSecret: "要求您提供秘密信息",
+    riskGiftCard: "要求礼品卡或转账",
+    riskPayFirst: "要求先付钱",
+    riskPressure: "给您施加压力",
+    riskGiveUp: "您会放弃一项权利",
+    riskPay: "您可能要付钱",
+    riskSwear: "您声明内容属实",
+    riskPermission: "您给予许可",
+    riskDuty: "您承诺以后要做某件事",
+
+    finePrint: "签名之前也请读这些",
+    finePrintWait: "我们还在看小字部分。",
+    finePrintFailed: "我们没能检查小字部分。签名之前请您自己读一遍，或请发放表格的机构解释。",
+    bringThese: "请带上这些",
+    byWhen: "不要错过这个日期",
+    scamTitle: "请小心这份表格",
+    scamText: "真正的机构不会要求这些。不要付钱，也不要写下任何密码或验证码。请先和您信任的人谈谈。如果要打电话给该机构，请自己查找电话号码。",
+
+    listen: "听",
+    stopListening: "停止",
+
     answeredCount: "已回答 {done} 个，共 {total} 个",
     onYourForm: "在您的表格上，第 {n} 页",
     yourAnswer: "您的回答",

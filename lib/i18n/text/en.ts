@@ -102,6 +102,29 @@ export const strings = {
   someoneElse: "For someone else to fill in",
   someoneElseIntro: "The form gives these parts to another person or office. Leave them empty and take the form to them.",
 
+  riskSecret: "Asks for a secret",
+  riskGiftCard: "Wants gift cards or a money transfer",
+  riskPayFirst: "Wants money first",
+  riskPressure: "Puts you under pressure",
+  riskGiveUp: "You give up a right",
+  riskPay: "You may have to pay",
+  riskSwear: "You say that it is true",
+  riskPermission: "You give permission",
+  riskDuty: "You promise to do something later",
+
+  finePrint: "Also read this before you sign",
+  finePrintWait: "We are still reading the small print.",
+  finePrintFailed:
+    "We could not check the small print. Read it yourself before you sign, or ask the office to explain it.",
+  bringThese: "Bring these with you",
+  byWhen: "Do not miss this date",
+  scamTitle: "Be careful with this form",
+  scamText:
+    "A real office does not ask for these things. Do not pay, and do not write down a password or a code. Talk to someone you trust first. If you call the office, look up its phone number yourself.",
+
+  listen: "Listen",
+  stopListening: "Stop",
+
   answeredCount: "{done} of {total} answered",
   onYourForm: "On your form, page {n}",
   yourAnswer: "Your answer",

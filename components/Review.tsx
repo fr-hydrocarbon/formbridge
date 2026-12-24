@@ -4,9 +4,11 @@ import { useState, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayPair, displayValue } from "@/lib/form/mask";
 import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
-import type { Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { sortFlags } from "@/lib/form/fine-print";
+import type { Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import type { ScreenProps } from "./common";
+import { LooseFlags, Reasons, type ScanState } from "./FinePrint";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
 import { PagePaper, type Marker } from "./PagePaper";
 
@@ -19,6 +21,8 @@ export function Review({
   missed,
   decoys,
   explanations,
+  finePrint,
+  scan,
   onForm,
   onMissed,
   onNext,
@@ -28,6 +32,8 @@ export function Review({
   missed: FormField[];
   decoys: { planted: number; caught: number };
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
+  scan: ScanState;
   onForm: (form: FormDoc) => void;
   onMissed: (missed: FormField[]) => void;
   onNext: () => void;
@@ -45,6 +51,7 @@ export function Review({
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
   const agreed = rest.filter((f) => f.check?.verdict !== "not_checked");
   const toDecide = decisions.length + missed.length;
+  const { byField, loose } = sortFlags(form, finePrint);
 
   const markers = (page: number): Marker[] =>
     form.fields
@@ -68,6 +75,7 @@ export function Review({
       field={field}
       number={numbers.get(field.id)}
       explanation={explanations[field.id]}
+      flags={byField.get(field.id)}
       isPicked={picked === field.id}
       onPick={() => setPicked(field.id)}
     >
@@ -181,6 +189,8 @@ export function Review({
           </section>
         )}
 
+        <LooseFlags t={t} language={language} formLanguage={form.language} flags={loose} scan={scan} />
+
         {others.length > 0 && (
           <details className="fields-more">
             <summary className="group">
@@ -235,6 +245,7 @@ function FieldItem({
   field,
   number,
   explanation,
+  flags,
   isPicked,
   onPick,
   children,
@@ -243,6 +254,7 @@ function FieldItem({
   field: FormField;
   number: number | undefined;
   explanation: Explanation | undefined;
+  flags: readonly Flag[] | undefined;
   isPicked: boolean;
   onPick: () => void;
   children?: ReactNode;
@@ -259,10 +271,14 @@ function FieldItem({
           {field.label}
           {field.required && <em lang={language}>{t("required")}</em>}
         </p>
-        {explanation && (
-          <p className="field-help" lang={language} dir="auto">
-            {language === "en" ? explanation.english : explanation.translated}
-          </p>
+        {flags ? (
+          <Reasons t={t} language={language} flags={flags} />
+        ) : (
+          explanation && (
+            <p className="field-help" lang={language} dir="auto">
+              {language === "en" ? explanation.english : explanation.translated}
+            </p>
+          )
         )}
         {field.options.length > 0 && (
           <p className="field-options" lang={formLanguage} dir="auto">

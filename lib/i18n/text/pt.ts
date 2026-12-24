@@ -104,6 +104,29 @@ const portuguese: Table = {
     someoneElse: "Para outra pessoa preencher",
     someoneElseIntro: "O formulário deixa estas partes para outra pessoa ou instituição. Deixe em branco e leve o formulário até eles.",
 
+    riskSecret: "Pede um dado secreto",
+    riskGiftCard: "Quer cartões-presente ou uma transferência",
+    riskPayFirst: "Quer dinheiro antes",
+    riskPressure: "Faz pressão sobre você",
+    riskGiveUp: "Você abre mão de um direito",
+    riskPay: "Talvez você tenha que pagar",
+    riskSwear: "Você afirma que é verdade",
+    riskPermission: "Você dá autorização",
+    riskDuty: "Você promete fazer algo depois",
+
+    finePrint: "Leia isto também antes de assinar",
+    finePrintWait: "Ainda estamos lendo as letras miúdas.",
+    finePrintFailed:
+      "Não conseguimos conferir as letras miúdas. Leia tudo antes de assinar ou peça uma explicação à instituição.",
+    bringThese: "Leve isto com você",
+    byWhen: "Não perca esta data",
+    scamTitle: "Cuidado com este formulário",
+    scamText:
+      "Uma instituição de verdade não pede essas coisas. Não pague e não escreva nenhuma senha nem código. Converse antes com alguém de confiança. Se ligar para a instituição, procure o número de telefone por conta própria.",
+
+    listen: "Ouvir",
+    stopListening: "Parar",
+
     answeredCount: "{done} de {total} respondidas",
     onYourForm: "No seu formulário, página {n}",
     yourAnswer: "A sua resposta",

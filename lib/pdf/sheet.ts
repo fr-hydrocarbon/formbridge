@@ -1,4 +1,5 @@
-import type { Answers, Explanation, FormDoc, FormField } from "@/lib/form/schema";
+import { sortFlags } from "@/lib/form/fine-print";
+import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, RiskKind } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import type { NotPlaced } from "./fill";
@@ -20,6 +21,9 @@ export type SheetWords = {
   signHere: string;
   agreeHere: string;
   secretHere: string;
+  /** "You may have to pay" */
+  risk: (kind: RiskKind) => string;
+  finePrintFailed: string;
   someoneElse: string;
   someoneElseIntro: string;
   stillBlank: string;
@@ -45,6 +49,9 @@ export async function writeSheet(options: {
   form: FormDoc;
   answers: Answers;
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
+  /** The small print of a page could not be read, so the list below may lack something. */
+  scanFailed: boolean;
   /** Show the translated explanation under each label. False when the person chose English. */
   translated: boolean;
   notPlaced: ReadonlyMap<string, NotPlaced>;
@@ -109,13 +116,21 @@ export async function writeSheet(options: {
     for (const [text, style] of blocks) if (text) y += await pen.paragraph(text, x, y, style);
     return y;
   };
-  const row = async (field: FormField, number: number, answer: string, note: string | null, color: string) => {
-    const explanation = options.explanations[field.id];
-    const help = explanation ? (options.translated ? explanation.translated : explanation.english) : null;
+  const inTheirWords = (item: Explanation) => (options.translated ? item.translated : item.english);
+  const explained = ({ id }: FormField): Block[] => {
+    const explanation = options.explanations[id];
+    return explanation ? [[inTheirWords(explanation), { width: labelWidth, size: 8.5, color: SOFT, align }]] : [];
+  };
+  const reasons = (flags: readonly Flag[]): Block[] =>
+    flags.flatMap((flag): Block[] => [
+      [words.risk(flag.kind), { width: labelWidth, size: 9, bold: true, color: PINK, align }],
+      [inTheirWords(flag), { width: labelWidth, size: 8.5, color: SOFT, align }],
+    ]);
+  const row = async (what: { title: string; help: Block[]; page: number }, answer: string, note: string | null, color: string) => {
     const label: Block[] = [
-      [`${number}. ${field.label}`, { width: labelWidth, size: 9.5, bold: true, color: INK, align }],
-      [help, { width: labelWidth, size: 8.5, color: SOFT, align }],
-      [words.page(field.page), { width: labelWidth, size: 7.5, color: SOFT, align }],
+      [what.title, { width: labelWidth, size: 9.5, bold: true, color: INK, align }],
+      ...what.help,
+      [words.page(what.page), { width: labelWidth, size: 7.5, color: SOFT, align }],
     ];
     const reply: Block[] = [
       [answer, { width: answerWidth, size: 11, color, align }],
@@ -129,18 +144,25 @@ export async function writeSheet(options: {
     top += 5;
   };
 
-  const numbered = new Map(form.fields.map((f, i) => [f.id, i + 1]));
+  const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
+  const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${field.label}`, help, page: field.page });
   const report = validateForm(form, answers);
+  const { byField, loose } = sortFlags(form, options.finePrint);
 
-  if (report.forThePerson.length) {
+  if (report.forThePerson.length || loose.length || options.scanFailed) {
     await heading(words.onlyYou, PINK);
     top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
+    if (options.scanFailed) {
+      top += 5 + (await pen.paragraph(words.finePrintFailed, MARGIN, top + 2, { width: full, size: 9.5, bold: true, color: PINK, align }));
+    }
     for (const field of report.forThePerson) {
       const what = { signature: words.signHere, consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
         handsOff(field)!
       ];
-      await row(field, numbered.get(field.id)!, what, null, PINK);
+      const flags = byField.get(field.id);
+      await row(titled(field, flags && reasons(flags)), what, null, PINK);
     }
+    for (const flag of loose) await row({ title: `“${flag.quote}”`, help: reasons([flag]), page: flag.page }, "", null, PINK);
   }
   if (report.forSomeoneElse.length) {
     await heading(words.someoneElse);
@@ -159,7 +181,7 @@ export async function writeSheet(options: {
     const answer = answers[field.id];
     if (!answer || answer.status !== "answered") {
       if (answer?.status === "not_applicable") continue;
-      await row(field, numbered.get(field.id)!, "", words.stillBlank, INK);
+      await row(titled(field), "", words.stillBlank, INK);
       continue;
     }
     const note = options.notPlaced.has(field.id)
@@ -169,7 +191,7 @@ export async function writeSheet(options: {
         : answer.via === "on_form"
           ? words.alreadyOnForm
           : null;
-    await row(field, numbered.get(field.id)!, textForPaper(field, answer.value, form.language), note, INK);
+    await row(titled(field), textForPaper(field, answer.value, form.language), note, INK);
   }
   return pages;
 }

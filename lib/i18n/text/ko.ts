@@ -99,6 +99,27 @@ const korean: Table = {
     someoneElse: "다른 사람이 작성할 부분",
     someoneElseIntro: "이 부분은 다른 사람이나 기관이 작성해야 합니다. 비워 두고 양식을 그쪽에 가져가세요.",
 
+    riskSecret: "비밀 정보를 요구합니다",
+    riskGiftCard: "기프트 카드나 송금을 요구합니다",
+    riskPayFirst: "돈을 먼저 요구합니다",
+    riskPressure: "압박을 줍니다",
+    riskGiveUp: "권리를 포기하게 됩니다",
+    riskPay: "돈을 내야 할 수 있습니다",
+    riskSwear: "사실이라고 확인하게 됩니다",
+    riskPermission: "허락하게 됩니다",
+    riskDuty: "나중에 할 일을 약속하게 됩니다",
+
+    finePrint: "서명하기 전에 이것도 읽으세요",
+    finePrintWait: "작은 글씨를 아직 읽고 있습니다.",
+    finePrintFailed: "작은 글씨를 확인하지 못했습니다. 서명하기 전에 직접 읽어 보거나 기관에 설명을 부탁하세요.",
+    bringThese: "가져갈 것",
+    byWhen: "이 날짜를 놓치지 마세요",
+    scamTitle: "이 양식을 조심하세요",
+    scamText: "진짜 기관은 이런 것을 요구하지 않습니다. 돈을 내지 말고, 비밀번호나 인증 코드를 적지 마세요. 먼저 믿을 수 있는 사람과 이야기하세요. 기관에 전화할 때는 전화번호를 직접 찾아보세요.",
+
+    listen: "듣기",
+    stopListening: "멈추기",
+
     answeredCount: "{total}개 중 {done}개 답변함",
     onYourForm: "양식의 {n}페이지",
     yourAnswer: "답변",

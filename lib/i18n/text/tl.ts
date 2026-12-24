@@ -105,6 +105,29 @@ const tagalog: Table = {
     someoneElse: "Ibang tao ang sasagot nito",
     someoneElseIntro: "Nakalaan ang mga bahaging ito sa ibang tao o opisina. Iwanang blangko at dalhin sa kanila ang form.",
 
+    riskSecret: "Humihingi ng lihim",
+    riskGiftCard: "Gusto ng gift card o padala ng pera",
+    riskPayFirst: "Gusto munang magpabayad",
+    riskPressure: "Pinipilit kayo",
+    riskGiveUp: "Isinusuko ninyo ang isang karapatan",
+    riskPay: "Baka kailangan ninyong magbayad",
+    riskSwear: "Sinasabi ninyong totoo ito",
+    riskPermission: "Nagbibigay kayo ng pahintulot",
+    riskDuty: "Nangangako kayong may gagawin pagkatapos",
+
+    finePrint: "Basahin din ito bago kayo pumirma",
+    finePrintWait: "Binabasa pa namin ang maliliit na letra.",
+    finePrintFailed:
+      "Hindi namin nasuri ang maliliit na letra. Basahin muna ninyo bago kayo pumirma, o hilinging ipaliwanag ito ng opisina.",
+    bringThese: "Dalhin ang mga ito",
+    byWhen: "Huwag palampasin ang petsang ito",
+    scamTitle: "Mag-ingat sa form na ito",
+    scamText:
+      "Hindi hinihingi ng totoong opisina ang mga ito. Huwag magbayad, at huwag magsulat ng password o code. Kausapin muna ang taong pinagkakatiwalaan ninyo. Kung tatawag kayo sa opisina, kayo mismo ang maghanap ng numero ng telepono.",
+
+    listen: "Pakinggan",
+    stopListening: "Itigil",
+
     answeredCount: "{done} sa {total} ang nasagot",
     onYourForm: "Sa inyong form, pahina {n}",
     yourAnswer: "Ang inyong sagot",

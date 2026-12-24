@@ -1,6 +1,6 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFPage } from "pdf-lib";
-import type { Answers, Explanation, FormDoc } from "@/lib/form/schema";
+import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
 import { fillPage, type NotPlaced } from "./fill";
 import { paperFor, toRotation, type Frame } from "./layout";
 import { Pen, type TextPainter } from "./pen";
@@ -25,6 +25,8 @@ export async function buildFilledPdf(options: {
   form: FormDoc;
   answers: Answers;
   explanations: Record<string, Explanation>;
+  finePrint: FinePrint;
+  scanFailed: boolean;
   translated: boolean;
   words: SheetWords;
   englishDisclaimer: string;
@@ -69,6 +71,8 @@ export async function buildFilledPdf(options: {
     form,
     answers,
     explanations: options.explanations,
+    finePrint: options.finePrint,
+    scanFailed: options.scanFailed,
     translated: options.translated,
     notPlaced,
     words: options.words,
