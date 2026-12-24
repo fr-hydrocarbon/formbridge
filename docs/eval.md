@@ -48,7 +48,13 @@ The line finder was built with these forms, so the two numbers about crosses and
 
 Time to read is the wait before the review screen: median 49 s, slowest 187 s. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most 13 s. The run cost nothing. On the paid plan both readers and the explanations would cost: median $0.033 for each form, total $0.368.
 
-Models that answered: `gemini-3.1-flash-lite`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-helium`.
+Who answered. The first model in each row is the first choice, the others are stand-bys. They step in when it is busy, or when it has not begun to answer after some seconds:
+
+| Component | Answers |
+| --- | ---: |
+| First reader | Gemini Helium: 5, Gemini 4 Hydrogen: 0, Gemini 3.1 Flash-Lite: 11 |
+| Second reader | Gemini 3.5 Flash-Lite: 10, Gemini 3.8 Flash: 0, Gemini 3.6 Flash: 1 |
+| Explanations | Gemini 3.1 Flash-Lite: 17, Gemini 3.5 Flash-Lite: 9 |
 
 ## Explanations
 

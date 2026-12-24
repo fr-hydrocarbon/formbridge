@@ -353,11 +353,13 @@ describe("report", () => {
     const read = (id: string, fromCache: boolean) => ({
       ...{ id, title: id, kind: "clean_scan" as const, origin: "made" as const, language: "en", pages: 1, turned: false, retries: 0, languageRight: true },
       ...{ aiTextReported: 0, score, planted: [], explanations: { count: 0, failed: 0, grade: null, aboveGrade8: 0 }, secondsToRead: 1, secondsToExplain: 1 },
-      ...{ paidPriceUsd: 0, models: ["m"], calls: 1, fromCache },
+      ...{ paidPriceUsd: 0, answers: { extract: { "gemini-helium": 1 } }, fromCache },
     });
     const run = { date: "2026-12-24", rehearsal: false, complete: true, interviews: [], refusals: [], failures: [] };
     expect(writeReport({ ...run, forms: [read("one", false), read("two", false)] })).not.toContain("earlier run");
-    expect(writeReport({ ...run, forms: [read("one", true), read("two", false)] })).toContain("1 of the 2 forms were scored from model answers that an earlier run had stored.");
+    const report = writeReport({ ...run, forms: [read("one", true), read("two", false)] });
+    expect(report).toContain("1 of the 2 forms were scored from model answers that an earlier run had stored.");
+    expect(report).toContain("| First reader | Gemini Helium: 2, Gemini 4 Hydrogen: 0, Gemini 3.1 Flash-Lite: 0 |");
   });
 
   it("puts a rehearsal under a heading nobody can mistake for a result", () => {

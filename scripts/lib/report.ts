@@ -1,5 +1,6 @@
 import type { Label } from "./labels";
 import { PLANTED_KINDS, type Planted, type PlantedKind } from "./planted";
+import { MODELS, modelName, type Component, type Role } from "@/lib/ai/models";
 import type { FormScore, InterviewScore } from "./scoring";
 
 /** Turns eval results into docs/eval.md. Failures get a section of their own, not a footnote. */
@@ -25,8 +26,8 @@ export type FormResult = {
   secondsToExplain: number;
   /** What the paid plan would have charged. The free plan charges nothing. */
   paidPriceUsd: number;
-  models: string[];
-  calls: number;
+  /** How many answers came from which model, by component. Stand-bys answer more often than one would think. */
+  answers: Partial<Record<Component, Record<string, number>>>;
   /** Time and cost come from the first time the answer was made. */
   fromCache: boolean;
 };
@@ -114,6 +115,11 @@ export function headline({ forms, interviews, failures }: EvalResult) {
   };
 }
 
+function answersOf(forms: readonly FormResult[], component: Component, role: Role, name: string): [string, string] {
+  const count = (model: string) => forms.reduce((n, f) => n + (f.answers[component]?.[model] ?? 0), 0);
+  return [name, MODELS[role].map((model) => `${modelName(model)}: ${count(model)}`).join(", ")];
+}
+
 export function writeReport(result: EvalResult): string {
   const { forms, interviews, failures, refusals } = result;
   const head = headline(result);
@@ -189,7 +195,8 @@ export function writeReport(result: EvalResult): string {
         ]),
       ),
       `Time to read is the wait before the review screen: median ${head.timeToRead}, slowest ${seconds(Math.max(...forms.map((f) => f.secondsToRead)))}. It includes every wait for a free place, because this run used the free plan. Explanations arrive after that and took at most ${seconds(Math.max(...forms.map((f) => f.secondsToExplain)))}. The run cost nothing. On the paid plan both readers and the explanations would cost: median ${dollars(median(prices))} for each form, total ${dollars(prices.reduce((a, b) => a + b, 0))}.`,
-      "Models that answered: " + [...new Set(forms.flatMap((f) => f.models))].map((m) => `\`${m}\``).join(", ") + ".",
+      "Who answered. The first model in each row is the first choice, the others are stand-bys. They step in when it is busy, or when it has not begun to answer after some seconds:",
+      table(["Component", "Answers"], [answersOf(forms, "extract", "first_reader", "First reader"), answersOf(forms, "verify", "second_reader", "Second reader"), answersOf(forms, "explain", "explainer", "Explanations")]),
     );
     const graded = forms.filter((f) => f.explanations.grade !== null);
     if (graded.length) {

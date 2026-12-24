@@ -179,11 +179,19 @@ async function readForm(label: Label): Promise<Reading> {
       secondsToRead: Math.max(...waits),
       secondsToExplain: explaining.length ? Math.max(...explaining.map((u) => u.milliseconds)) / 1000 : 0,
       paidPriceUsd: paidPrice(usage),
-      models: [...new Set(usage.map((u) => u.model))].sort(),
-      calls: usage.length,
+      answers: countAnswers(usage),
       fromCache: usage.some((u) => u.fromCache),
     },
   };
+}
+
+function countAnswers(usage: readonly UsageRecord[]): FormResult["answers"] {
+  const answers: FormResult["answers"] = {};
+  for (const { component, model } of usage) {
+    const own = (answers[component] ??= {});
+    own[model] = (own[model] ?? 0) + 1;
+  }
+  return answers;
 }
 
 /** The same page again, this time with mistakes put into the list. Does the second reader find them? */
