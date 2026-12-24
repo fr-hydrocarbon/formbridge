@@ -58,6 +58,16 @@ export function joinFinePrint(pages: readonly FinePrint[]): FinePrint {
 const NEVER_ASKED: readonly RiskKind[] = ["secret", "gift_card", "pay_first"];
 export const looksLikeScam = ({ flags }: FinePrint) => flags.some((flag) => NEVER_ASKED.includes(flag.kind));
 
+/**
+ * Now and then a reader reports something harmless as an order to an AI, such as a footer. That would
+ * accuse an honest office. So the text has to name a machine, or tell it to ignore something. In
+ * another alphabet we cannot check that, and take the reader's word.
+ */
+const TO_A_MACHINE =
+  /(?<!\p{L})(?:ai|a\.i|ia|i\.a|ki|llms?|\p{L}*gpt|claude|gemini|copilot|\p{L}*bots?|rob[oôó]\p{L}*|as+ist[ea]nt\p{L}*|automat\p{L}*|autom[aá]ti\p{L}*|artifi[cz]i\p{L}*|algorit\p{L}*|machines?|m[aá]quinas?|software|logiciels?|language models?|modelos? de l\p{L}*|modèles? de langage|prompts?|ignor\p{L}*|disregard\p{L}*|overrid\p{L}*)(?!\p{L})/iu;
+
+export const isAimedAtAi = (text: string): boolean => /(?!\p{Script=Latin})\p{L}/u.test(text) || TO_A_MACHINE.test(text.normalize("NFC"));
+
 /** Flags that go with something only the person may do, and flags that need a place of their own. */
 export function sortFlags(form: FormDoc, { flags }: FinePrint): { byField: Map<string, Flag[]>; loose: Flag[] } {
   const theirs = new Set(form.fields.filter((f) => handsOff(f) !== null).map((f) => f.id));

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Interactions } from "@google/genai";
 import { AppError } from "@/lib/errors";
+import { isAimedAtAi } from "@/lib/form/fine-print";
 import { extractionProblems, toFormFields, type PageRead } from "@/lib/form/merge";
 import { PageExtractionSchema, type PageExtraction } from "@/lib/form/schema";
 import type { Probe } from "@/lib/image/probe";
@@ -87,7 +88,7 @@ export async function extractPage(
       title: page.title?.trim().slice(0, 600) || null,
       issuer: page.issuer?.trim().slice(0, 600) || null,
       language: page.language.trim().slice(0, 40) || "en",
-      textAimedAtAi: page.text_aimed_at_ai.map((t) => t.slice(0, 2000)).slice(0, 20),
+      textAimedAtAi: page.text_aimed_at_ai.filter(isAimedAtAi).map((t) => t.slice(0, 2000)).slice(0, 20),
       fields: toFormFields(page, image.page),
     },
   };
