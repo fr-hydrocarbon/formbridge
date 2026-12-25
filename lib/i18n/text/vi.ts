@@ -121,8 +121,8 @@ const vietnamese: Table = {
 
     finePrint: "Cũng hãy đọc phần này trước khi ký",
     finePrintWait: "Chúng tôi vẫn đang đọc phần chữ nhỏ.",
-    finePrintFailed:
-      "Chúng tôi không kiểm tra được phần chữ nhỏ. Hãy tự đọc trước khi ký, hoặc nhờ nơi cấp mẫu đơn giải thích.",
+    finePrintFailed: "Chúng tôi không kiểm tra được phần chữ nhỏ.",
+    readItYourself: "Hãy tự đọc trước khi ký, hoặc nhờ nơi cấp mẫu đơn giải thích.",
     bringThese: "Mang theo những thứ này",
     byWhen: "Đừng để lỡ ngày này",
     scamTitle: "Hãy cẩn thận với mẫu đơn này",

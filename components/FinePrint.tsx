@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment } from "react";
-import { looksLikeScam } from "@/lib/form/fine-print";
-import type { FinePrint, Flag, Reminder } from "@/lib/form/schema";
+import { isSuspicious } from "@/lib/form/fine-print";
+import type { FinePrint, Flag, FormDoc, Reminder } from "@/lib/form/schema";
 import type { LanguageCode } from "@/lib/i18n/languages";
 import { RISK_TITLES } from "@/lib/i18n/strings";
 import { InEnglish, type ScreenProps } from "./common";
@@ -33,7 +33,8 @@ export function LooseFlags({
   formLanguage,
   flags,
   scan,
-}: ScreenProps & { formLanguage: string; flags: readonly Flag[]; scan: ScanState }) {
+  isSuspect,
+}: ScreenProps & { formLanguage: string; flags: readonly Flag[]; scan: ScanState; isSuspect: boolean }) {
   if (flags.length === 0 && !scan.waiting && scan.failed.length === 0) return null;
   return (
     <section>
@@ -41,7 +42,7 @@ export function LooseFlags({
         <HandIcon />
         {t("finePrint")} {flags.length > 0 && `(${flags.length})`}
       </h2>
-      <ScanNote t={t} scan={scan} />
+      <ScanNote t={t} scan={scan} isSuspect={isSuspect} />
       <ul className="fields">
         {flags.map((flag) => (
           <li key={`${flag.page} ${flag.kind} ${flag.quote}`} className="field field--quote">
@@ -60,7 +61,7 @@ export function LooseFlags({
 }
 
 /** "Still reading", or which page could not be read. */
-export function ScanNote({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState }) {
+export function ScanNote({ t, scan, isSuspect }: Pick<ScreenProps, "t"> & { scan: ScanState; isSuspect: boolean }) {
   if (scan.waiting) {
     return (
       <p className="working" role="status">
@@ -71,7 +72,9 @@ export function ScanNote({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState
   if (scan.failed.length === 0) return null;
   return (
     <div className="scan-failed" role="alert">
-      <p>{t("finePrintFailed")}</p>
+      <p>
+        {t("finePrintFailed")} {!isSuspect && t("readItYourself")}
+      </p>
       <p>
         {scan.failed.map((n) => t("page", { n })).join(" · ")}{" "}
         <button type="button" className="link" onClick={scan.onRetry}>
@@ -82,9 +85,9 @@ export function ScanNote({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState
   );
 }
 
-/** The scan names what it sees. When that adds up to a warning is decided in code. */
-export function ScamWarning({ t, language, finePrint }: ScreenProps & { finePrint: FinePrint }) {
-  if (!looksLikeScam(finePrint)) return null;
+/** The scan names what it sees. When that adds up to a warning is decided in code. Some questions are enough without it. */
+export function ScamWarning({ t, language, form, finePrint }: ScreenProps & { form: FormDoc; finePrint: FinePrint }) {
+  if (!isSuspicious(form, finePrint)) return null;
   return (
     <div className="scam-warning">
       <LookIcon />

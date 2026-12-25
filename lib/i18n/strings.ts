@@ -105,6 +105,7 @@ export function sheetWords(language: LanguageCode): SheetWords {
     secretHere: t("secretHere"),
     risk: (kind) => t(RISK_TITLES[kind]),
     finePrintFailed: t("finePrintFailed"),
+    readItYourself: t("readItYourself"),
     scamTitle: t("scamTitle"),
     scamText: t("scamText"),
     bringThese: t("bringThese"),

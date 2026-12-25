@@ -123,8 +123,8 @@ const tagalog: Table = {
 
     finePrint: "Basahin din ito bago kayo pumirma",
     finePrintWait: "Binabasa pa namin ang maliliit na letra.",
-    finePrintFailed:
-      "Hindi namin nasuri ang maliliit na letra. Basahin muna ninyo bago kayo pumirma, o hilinging ipaliwanag ito ng opisina.",
+    finePrintFailed: "Hindi namin nasuri ang maliliit na letra.",
+    readItYourself: "Basahin muna ninyo bago kayo pumirma, o hilinging ipaliwanag ito ng opisina.",
     bringThese: "Dalhin ang mga ito",
     byWhen: "Huwag palampasin ang petsang ito",
     scamTitle: "Mag-ingat sa form na ito",

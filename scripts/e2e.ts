@@ -1313,6 +1313,18 @@ const scanFailsRun: Run = {
     await page.locator(".copy--pink .reason").first().waitFor();
     await visit.finePrint(label, ".copy--pink");
     await visit.close();
+
+    // What this form asks for is enough for the red warning, and its office is the last one to ask.
+    const scam = await Visit.start(browser, this.name, "en");
+    for (let i = 0; i < 2; i++) standIn.force("scan", nonsense);
+    await scam.chooseLanguage();
+    await scam.openSample(labels.get("prize-scam")!);
+    await scam.button("readMyForm").click();
+    const note = scam.page.locator(".scan-failed");
+    await note.waitFor();
+    scam.check(await scam.page.locator(".scam-warning").isVisible(), "no warning, because the small print of a scam form could not be read");
+    scam.check(!(await note.innerText()).includes(scam.t("readItYourself")), "the note sends people to the office of a scammer");
+    await scam.close();
   },
 };
 

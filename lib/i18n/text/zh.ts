@@ -116,7 +116,8 @@ const chinese: Table = {
 
     finePrint: "签名之前也请读这些",
     finePrintWait: "我们还在看小字部分。",
-    finePrintFailed: "我们没能检查小字部分。签名之前请您自己读一遍，或请发放表格的机构解释。",
+    finePrintFailed: "我们没能检查小字部分。",
+    readItYourself: "签名之前请您自己读一遍，或请发放表格的机构解释。",
     bringThese: "请带上这些",
     byWhen: "不要错过这个日期",
     scamTitle: "请小心这份表格",

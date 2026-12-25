@@ -1,6 +1,6 @@
 import { normalizeForMatch } from "./evidence";
 import { RISK_KINDS, type FinePrint, type Flag, type FormDoc, type FormField, type PageScan, type Reminder, type RiskKind } from "./schema";
-import { handsOff } from "./state";
+import { asksForTheKey, handsOff } from "./state";
 
 /**
  * Rules about the risk scan that do not depend on a model. The scan adds reasons and finds
@@ -59,11 +59,10 @@ const NEVER_ASKED: readonly RiskKind[] = ["secret", "gift_card", "pay_first"];
 export const looksLikeScam = ({ flags }: FinePrint) => flags.some((flag) => NEVER_ASKED.includes(flag.kind));
 
 /**
- * "Ask the office" is good advice, except when the office is the scammer. A question for a password is
- * known as soon as the form is read. The rest of the small print comes later, or not at all.
+ * Whether to warn the person. What the questions ask for is known as soon as the form is read. The small print
+ * comes later, or not at all. "Ask the office" is good advice, except when the office is the scammer.
  */
-export const officeCanHelp = (form: FormDoc, finePrint: FinePrint) =>
-  !looksLikeScam(finePrint) && !form.fields.some((field) => handsOff(field) === "secret");
+export const isSuspicious = (form: FormDoc, finePrint: FinePrint) => looksLikeScam(finePrint) || form.fields.some(asksForTheKey);
 
 /**
  * Now and then a reader reports something harmless as an order to an AI, such as a footer. That would

@@ -7,7 +7,7 @@ import { asAppError } from "@/lib/client/reader";
 import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
-import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
+import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
 import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, isOnPaper, isTaken, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
@@ -49,8 +49,8 @@ export function Finish({
   const complete = report.openRequired.length + report.openOptional.length === 0;
   const scanOpen = scan.waiting || scan.failed.length > 0;
   const { byField, loose } = sortFlags(form, finePrint);
-  /** Not on a form that looks like a scam. Nobody is told to print and sign that one. */
-  const officeHelps = officeCanHelp(form, finePrint);
+  /** Then nobody is told to print and sign the form, or to ask the office. */
+  const isSuspect = isSuspicious(form, finePrint);
 
   useEffect(() => {
     prepareDownload().catch(() => {}); // Only a head start. The button tries again and says what is wrong.
@@ -72,9 +72,9 @@ export function Finish({
   return (
     <main className="screen finish">
       <div className="finish-head">
-        <h1>{complete && officeHelps ? t("finishTitle") : t("finishTitleOpen")}</h1>
-        {officeHelps && <p className="lead">{t("finishHelp")}</p>}
-        <ScamWarning t={t} language={language} finePrint={finePrint} />
+        <h1>{complete && !isSuspect ? t("finishTitle") : t("finishTitleOpen")}</h1>
+        {!isSuspect && <p className="lead">{t("finishHelp")}</p>}
+        <ScamWarning t={t} language={language} form={form} finePrint={finePrint} />
         <div className="row">
           <button type="button" className="button button--main" disabled={making} onClick={() => void download()}>
             <DownloadIcon />
@@ -109,7 +109,7 @@ export function Finish({
                 <HandIcon />
                 {t("onlyYou")}
               </h2>
-              {officeHelps && <p>{t("onlyYouIntro")}</p>}
+              {!isSuspect && <p>{t("onlyYouIntro")}</p>}
               <ul className="todo">
                 {report.forThePerson.map((field) => (
                   <li key={field.id}>
@@ -119,7 +119,7 @@ export function Finish({
                     <Reasons t={t} language={language} flags={byField.get(field.id) ?? []} />
                     <span>
                       {[
-                        { signature: officeHelps && t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
+                        { signature: !isSuspect && t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
                           handsOff(field)!
                         ],
                         t("page", { n: field.page }),
@@ -139,7 +139,7 @@ export function Finish({
                   </li>
                 ))}
               </ul>
-              <ScanNote t={t} scan={scan} />
+              <ScanNote t={t} scan={scan} isSuspect={isSuspect} />
             </section>
           )}
 

@@ -122,8 +122,8 @@ const spanish: Table = {
 
     finePrint: "Lea también esto antes de firmar",
     finePrintWait: "Todavía estamos leyendo la letra pequeña.",
-    finePrintFailed:
-      "No pudimos revisar la letra pequeña. Léala usted antes de firmar o pida en la oficina que se la expliquen.",
+    finePrintFailed: "No pudimos revisar la letra pequeña.",
+    readItYourself: "Léala usted antes de firmar o pida en la oficina que se la expliquen.",
     bringThese: "Lleve esto con usted",
     byWhen: "No deje pasar esta fecha",
     scamTitle: "Tenga cuidado con este formulario",

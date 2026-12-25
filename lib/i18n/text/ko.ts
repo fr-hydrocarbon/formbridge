@@ -118,7 +118,8 @@ const korean: Table = {
 
     finePrint: "서명하기 전에 이것도 읽으세요",
     finePrintWait: "작은 글씨를 아직 읽고 있습니다.",
-    finePrintFailed: "작은 글씨를 확인하지 못했습니다. 서명하기 전에 직접 읽어 보거나 기관에 설명을 부탁하세요.",
+    finePrintFailed: "작은 글씨를 확인하지 못했습니다.",
+    readItYourself: "서명하기 전에 직접 읽어 보거나 기관에 설명을 부탁하세요.",
     bringThese: "가져갈 것",
     byWhen: "이 날짜를 놓치지 마세요",
     scamTitle: "이 양식을 조심하세요",

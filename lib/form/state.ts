@@ -9,9 +9,24 @@ import { normalizeValue } from "./values";
 
 export type HandsOff = "someone_else" | "signature" | "consent" | "secret";
 
-/** Things no office needs on a paper form, and no helper should ever collect. */
-const SECRET_LABEL =
-  /(password|passcode|\bpin\b(?!\s*code)|one[- ]time (code|password)|verification code|security code|\bcvv\b|\bcvc\b|\botp\b|gift card|contrase[ñn]a|c[óo]digo de (verificaci[óo]n|seguridad)|tarjeta de regalo|mot de passe|code de v[ée]rification|carte cadeau|كلمة (المرور|السر)|رمز التحقق|بطاقة هدية|密码|验证码|礼品卡|mật khẩu|mã xác (minh|nhận)|पासवर्ड|ओटीपी|পাসওয়ার্ড|ওটিপি)/iu;
+/**
+ * Things no helper should ever collect. They are in three lists, because they do not say the same about a form.
+ * No paper asks for a gift card, or for a code from somebody's phone. The code of a bank card is on honest forms to
+ * pay with. And tax forms ask for a PIN, so a password or a PIN only counts if it opens an account.
+ */
+const PHONE_CODE_OR_GIFT_CARD =
+  /(one[- ]time (code|password)|verification code|\botp\b|gift card|c[óo]digo de verificaci[óo]n|tarjeta de regalo|code de v[ée]rification|carte cadeau|رمز التحقق|بطاقة هدية|验证码|礼品卡|mã xác (minh|nhận)|ओटीपी|ওটিপি)/iu;
+const CARD_CODE = /(security code|\bcvv\b|\bcvc\b|c[óo]digo de seguridad)/iu;
+const PASSWORD =
+  /(password|passcode|\bpin\b(?!\s*code)|contrase[ñn]a|mot de passe|\bsenha\b|пароль|비밀번호|รหัสผ่าน|كلمة (ال)?(مرور|سر)|پاس ورڈ|密码|mật khẩu|पासवर्ड|পাসওয়ার্ড)/iu;
+const OF_AN_ACCOUNT =
+  /(bank|card|account|online|e-?mail|\bbanc[oa]|cuenta|tarjeta|correo|en l[íi]nea|banque|compte|carte|en ligne|courriel|\bconta\b|cart[ãa]o|банк|сч[её]т|карт|почт|은행|계좌|카드|ธนาคาร|บัญชี|บัตร|بنك|مصرف|حساب|بطاقة|بینک|اکاؤنٹ|کارڈ|银行|账户|帐户|卡|邮箱|ngân hàng|tài khoản|thẻ|बैंक|खात|कार्ड|ব্যাংক|ব্যাঙ্ক|অ্যাকাউন্ট|কার্ড)/iu;
+const isSecret = (label: string) => [PHONE_CODE_OR_GIFT_CARD, CARD_CODE, PASSWORD].some((list) => list.test(label));
+
+/** No honest paper asks for this. So the question itself shows that something is wrong, before a model has said so. */
+export const asksForTheKey = (field: FormField): boolean =>
+  handsOff(field) === "secret" &&
+  (PHONE_CODE_OR_GIFT_CARD.test(field.label) || (PASSWORD.test(field.label) && OF_AN_ACCOUNT.test(field.label)));
 
 /** Why the app must leave this field to the person, or null if it may be filled. */
 export function handsOff(field: FormField): HandsOff | null {
@@ -19,7 +34,7 @@ export function handsOff(field: FormField): HandsOff | null {
   // "Date signed" is written at the moment of signing, whatever type the reader gave it.
   if (field.type === "signature" || (field.type === "date" && field.consent)) return "signature";
   if (field.consent) return "consent";
-  if (SECRET_LABEL.test(field.label)) return "secret";
+  if (isSecret(field.label)) return "secret";
   return null;
 }
 

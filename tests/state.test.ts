@@ -4,6 +4,7 @@ import {
   askable,
   describeField,
   editField,
+  asksForTheKey,
   handsOff,
   openFields,
   progress,
@@ -285,6 +286,19 @@ describe("what is asked", () => {
     expect(labelled("Gift card number")).toBe("secret");
     expect(labelled("PIN code")).toBeNull();
     expect(labelled("Shopping list")).toBeNull();
+  });
+
+  it("tells the key to somebody's money from a PIN that a tax form asks for", () => {
+    const labelled = (label: string) => field({ id: "x", label });
+    const never = ["One-time code we sent to your phone", "Gift card number 1", "Online banking password", "Debit card PIN", "Contraseña de su banco", "Mot de passe de votre compte", "银行卡密码", "كلمة مرور الحساب البنكي"];
+    for (const label of never) expect(asksForTheKey(labelled(label)), label).toBe(true);
+    // The first two are on Form 1040. The app does not collect any of them either.
+    const honest = ["If the IRS sent you an Identity Protection PIN, enter it here", "Personal identification number (PIN)", "Password for pick-up", "Card security code (CVV)"];
+    for (const label of honest) {
+      expect(asksForTheKey(labelled(label)), label).toBe(false);
+      expect(handsOff(labelled(label)), label).toBe("secret");
+    }
+    expect(asksForTheKey(labelled("Bank account number"))).toBe(false);
   });
 
   it("counts the date beside a signature as part of the signature", () => {

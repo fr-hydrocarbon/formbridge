@@ -119,7 +119,8 @@ const haitianCreole: Table = {
 
     finePrint: "Li sa a tou anvan ou siyen",
     finePrintWait: "N ap li ti lèt yo toujou.",
-    finePrintFailed: "Nou pa t ka verifye ti lèt yo. Li yo ou menm anvan ou siyen, oswa mande biwo a esplike w yo.",
+    finePrintFailed: "Nou pa t ka verifye ti lèt yo.",
+    readItYourself: "Li yo ou menm anvan ou siyen, oswa mande biwo a esplike w yo.",
     bringThese: "Pote bagay sa yo avè w",
     byWhen: "Pa rate dat sa a",
     scamTitle: "Fè atansyon ak fòm sa a",

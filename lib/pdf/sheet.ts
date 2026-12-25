@@ -1,4 +1,4 @@
-import { looksLikeScam, officeCanHelp, sortFlags } from "@/lib/form/fine-print";
+import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
 import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, Reminder, RiskKind } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
@@ -24,6 +24,7 @@ export type SheetWords = {
   /** "You may have to pay" */
   risk: (kind: RiskKind) => string;
   finePrintFailed: string;
+  readItYourself: string;
   scamTitle: string;
   scamText: string;
   bringThese: string;
@@ -169,7 +170,8 @@ export async function writeSheet(options: {
     top = (await draw(lines, rightToLeft ? MARGIN : MARGIN + indent)) + 8;
   };
 
-  if (looksLikeScam(options.finePrint)) {
+  const isSuspect = isSuspicious(form, options.finePrint);
+  if (isSuspect) {
     await heading(words.scamTitle, PINK);
     top += 5 + (await pen.paragraph(words.scamText, MARGIN, top, { width: full, size: 11, bold: true, color: INK, align }));
   }
@@ -178,23 +180,22 @@ export async function writeSheet(options: {
   const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${field.label}`, help, page: field.page });
   const report = validateForm(form, answers);
   const { byField, loose } = sortFlags(form, options.finePrint);
-  const officeHelps = officeCanHelp(form, options.finePrint);
 
   if (report.forThePerson.length || loose.length || options.scanFailed) {
     await heading(words.onlyYou, PINK);
-    if (officeHelps) {
+    if (!isSuspect) {
       top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
     }
     if (options.scanFailed) {
-      top += 5 + (await pen.paragraph(words.finePrintFailed, MARGIN, top + 2, { width: full, size: 9.5, bold: true, color: PINK, align }));
+      top += 5 + (await pen.paragraph(isSuspect ? words.finePrintFailed : `${words.finePrintFailed} ${words.readItYourself}`, MARGIN, top + 2, { width: full, size: 9.5, bold: true, color: PINK, align }));
     }
     for (const field of report.forThePerson) {
-      const what = { signature: officeHelps ? words.signHere : "", consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
+      const what = { signature: isSuspect ? "" : words.signHere, consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
         handsOff(field)!
       ];
       const flags = byField.get(field.id);
       // The explanation of a signature says that the office can explain it. On a scam form that would be the wrong advice.
-      const isAdvice = !officeHelps && handsOff(field) !== "secret";
+      const isAdvice = isSuspect && handsOff(field) !== "secret";
       await row(titled(field, flags ? reasons(flags) : isAdvice ? [] : undefined), what, null, PINK);
     }
     for (const flag of loose) await row({ title: `“${flag.quote}”`, help: reasons([flag]), page: flag.page }, "", null, PINK);

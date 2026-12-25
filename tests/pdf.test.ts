@@ -16,7 +16,7 @@ const fonts = {
   bold: new Uint8Array(readFileSync("public/fonts/NotoSans-Bold.ttf")),
 };
 const words = Object.fromEntries(
-  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "scamTitle", "scamText", "bringThese", "byWhen", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "alreadyTaken", "disclaimer"].map((k) => [k, `[${k}]`]),
+  ["title", "forYou", "yourAnswers", "onlyYou", "onlyYouIntro", "signHere", "agreeHere", "secretHere", "finePrintFailed", "readItYourself", "scamTitle", "scamText", "bringThese", "byWhen", "someoneElse", "someoneElseIntro", "stillBlank", "checkSpelling", "alreadyOnForm", "writeByHand", "alreadyTaken", "disclaimer"].map((k) => [k, `[${k}]`]),
 ) as Record<Exclude<keyof SheetWords, "page" | "risk">, string>;
 
 const painted: string[] = [];
@@ -337,7 +337,7 @@ describe("filled PDF", () => {
     const text = await sheet(false);
     for (const part of ["[pay]", "Usted paga el resto.", "[agreeHere]", "“Do not tell your bank”", "[pressure]", "Quieren un secreto."]) expect(text).toContain(part);
     expect(text).not.toContain("[finePrintFailed]");
-    expect(await sheet(true)).toContain("[finePrintFailed]");
+    expect(await sheet(true)).toContain("[finePrintFailed] [readItYourself]");
   });
 
   it("prints what to bring and until when, and warns of a scam only if there is a reason", async () => {
@@ -361,12 +361,14 @@ describe("filled PDF", () => {
     const sign = field({ id: "sign", label: "Signature", type: "signature" });
     const explanations = { sign: { english: "You can ask the office.", translated: "Puede preguntar en la oficina." } };
     const sheet = async (...fields: FormField[]) => {
-      const { bytes } = await build(fields, {}, undefined, "en", { finePrint: NOTHING, scanFailed: false, explanations });
+      const { bytes } = await build(fields, {}, undefined, "en", { finePrint: NOTHING, scanFailed: true, explanations });
       return (await read(bytes, 2)).map((t) => t.text).join(" ");
     };
     const honest = await sheet(sign);
     const scam = await sheet(sign, field({ id: "secret", label: "Online banking password" }));
-    for (const advice of ["preguntar en la oficina", "[signHere]"]) {
+    expect(scam).toContain("[scamTitle]"); // Although nobody could read the small print.
+    expect(scam).toContain("[finePrintFailed]");
+    for (const advice of ["preguntar en la oficina", "[signHere]", "[readItYourself]"]) {
       expect(honest).toContain(advice);
       expect(scam).not.toContain(advice);
     }

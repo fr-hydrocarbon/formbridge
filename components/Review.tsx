@@ -17,7 +17,7 @@ import {
   type Reading,
   type Settled,
 } from "@/lib/form/review";
-import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
+import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
 import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import { translator, type StringKey } from "@/lib/i18n/strings";
@@ -86,9 +86,8 @@ export function Review({
   const toDecide = decisions.length + missed.length;
   useKeepPlace(toDecide, ".group--look, .group--decided");
   const { byField, loose } = sortFlags(form, finePrint);
-  const askTheOffice = officeCanHelp(form, finePrint);
   /** Then nothing on this screen may help to fill the form in, or lead on by itself. */
-  const isSuspect = !askTheOffice;
+  const isSuspect = isSuspicious(form, finePrint);
 
   /** "Both readers agree" is an all-clear. So nothing may be suspicious, open, unchecked, or settled by the person. */
   const pagesUnchecked = [...new Set(form.fields.filter((f) => f.check?.verdict === "not_checked").map((f) => f.page))];
@@ -232,7 +231,7 @@ export function Review({
 
   return (
     <main className="screen review">
-      <ScamWarning t={t} language={language} finePrint={finePrint} />
+      <ScamWarning t={t} language={language} form={form} finePrint={finePrint} />
       <div className="review-head">
         <h1>{t("reviewTitle")}</h1>
         {form.title && (
@@ -264,7 +263,7 @@ export function Review({
       <div className="review-list">
         {decoys.caught < decoys.planted && <Notice t={t} language={language} text={t("decoyWarning")} />}
         {form.textAimedAtAi.length > 0 && (
-          <Notice t={t} language={language} text={askTheOffice ? `${t("aiTextFound")} ${t("askWhyItIsThere")}` : t("aiTextFound")}>
+          <Notice t={t} language={language} text={isSuspect ? t("aiTextFound") : `${t("aiTextFound")} ${t("askWhyItIsThere")}`}>
             {form.textAimedAtAi.map((text) => (
               <q key={text} lang={form.language} dir="auto">
                 {text}
@@ -319,12 +318,12 @@ export function Review({
               <HandIcon />
               {t("onlyYou")} ({yours.length})
             </h2>
-            {askTheOffice && <p>{t("onlyYouIntro")}</p>}
+            {!isSuspect && <p>{t("onlyYouIntro")}</p>}
             <ul className="fields">{yours.map((field) => item(field))}</ul>
           </section>
         )}
 
-        <LooseFlags t={t} language={language} formLanguage={form.language} flags={loose} scan={scan} />
+        <LooseFlags t={t} language={language} formLanguage={form.language} flags={loose} scan={scan} isSuspect={isSuspect} />
 
         {others.length > 0 && (
           <details className="fields-more">

@@ -123,8 +123,8 @@ const french: Table = {
 
     finePrint: "À lire aussi avant de signer",
     finePrintWait: "Nous lisons encore les petits caractères.",
-    finePrintFailed:
-      "Nous n'avons pas pu vérifier les petits caractères. Lisez-les vous-même avant de signer, ou demandez au bureau de les expliquer.",
+    finePrintFailed: "Nous n'avons pas pu vérifier les petits caractères.",
+    readItYourself: "Lisez-les vous-même avant de signer, ou demandez au bureau de les expliquer.",
     bringThese: "Apportez ceci",
     byWhen: "Ne manquez pas cette date",
     scamTitle: "Méfiez-vous de ce formulaire",

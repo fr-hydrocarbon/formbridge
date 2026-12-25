@@ -121,8 +121,8 @@ export const strings = {
 
   finePrint: "Also read this before you sign",
   finePrintWait: "We are still reading the small print.",
-  finePrintFailed:
-    "We could not check the small print. Read it yourself before you sign, or ask the office to explain it.",
+  finePrintFailed: "We could not check the small print.",
+  readItYourself: "Read it yourself before you sign, or ask the office to explain it.",
   bringThese: "Bring these with you",
   byWhen: "Do not miss this date",
   scamTitle: "Be careful with this form",
