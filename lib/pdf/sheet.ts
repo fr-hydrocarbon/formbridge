@@ -178,10 +178,11 @@ export async function writeSheet(options: {
   const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${field.label}`, help, page: field.page });
   const report = validateForm(form, answers);
   const { byField, loose } = sortFlags(form, options.finePrint);
+  const officeHelps = officeCanHelp(form, options.finePrint);
 
   if (report.forThePerson.length || loose.length || options.scanFailed) {
     await heading(words.onlyYou, PINK);
-    if (officeCanHelp(form, options.finePrint)) {
+    if (officeHelps) {
       top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
     }
     if (options.scanFailed) {
@@ -192,7 +193,9 @@ export async function writeSheet(options: {
         handsOff(field)!
       ];
       const flags = byField.get(field.id);
-      await row(titled(field, flags && reasons(flags)), what, null, PINK);
+      // The explanation of a signature says that the office can explain it. On a scam form that would be the wrong advice.
+      const isAdvice = !officeHelps && handsOff(field) !== "secret";
+      await row(titled(field, flags ? reasons(flags) : isAdvice ? [] : undefined), what, null, PINK);
     }
     for (const flag of loose) await row({ title: `“${flag.quote}”`, help: reasons([flag]), page: flag.page }, "", null, PINK);
   }

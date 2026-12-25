@@ -4,7 +4,7 @@ import { degrees, PDFDocument, StandardFonts } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { NOTHING } from "@/lib/form/fine-print";
-import type { Answer, Answers, FinePrint, FormField } from "@/lib/form/schema";
+import type { Answer, Answers, FinePrint, FormField, Explanation } from "@/lib/form/schema";
 import { buildFilledPdf, type PageBackground } from "@/lib/pdf/build";
 import { fitText, paperFor, toPdfPoint, toRotation, wrapText, type Measure } from "@/lib/pdf/layout";
 import type { TextPainter } from "@/lib/pdf/pen";
@@ -48,7 +48,7 @@ async function build(
   answers: Answers,
   pages: PageBackground[] = [blankImage()],
   language = "en",
-  small: { finePrint: FinePrint; scanFailed: boolean } = { finePrint: NOTHING, scanFailed: false },
+  small: { finePrint: FinePrint; scanFailed: boolean; explanations?: Record<string, Explanation> } = { finePrint: NOTHING, scanFailed: false },
 ) {
   painted.length = 0;
   return buildFilledPdf({
@@ -354,6 +354,17 @@ describe("filled PDF", () => {
     expect(warned).toContain("[scamTitle]");
     expect(warned).toContain("[scamText]");
     expect(warned).not.toContain("[bringThese]");
+  });
+
+  it("does not send people to the office for an explanation if the form looks like a scam", async () => {
+    const sign = field({ id: "sign", label: "Signature", type: "signature" });
+    const explanations = { sign: { english: "You can ask the office.", translated: "Puede preguntar en la oficina." } };
+    const sheet = async (...fields: FormField[]) => {
+      const { bytes } = await build(fields, {}, undefined, "en", { finePrint: NOTHING, scanFailed: false, explanations });
+      return (await read(bytes, 2)).map((t) => t.text).join(" ");
+    };
+    expect(await sheet(sign)).toContain("preguntar en la oficina");
+    expect(await sheet(sign, field({ id: "secret", label: "Online banking password" }))).not.toContain("preguntar en la oficina");
   });
 
   it("survives a form with 90 fields and long labels", async () => {
