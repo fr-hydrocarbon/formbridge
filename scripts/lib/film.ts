@@ -46,6 +46,8 @@ const PROPS = `(() => {
 export class Film {
   private readonly frames: { name: string; at: number }[] = [];
   private readonly cues: Cue[] = [];
+  /** The honest small print: what was cut out. It stands beside the captions, so it covers nothing. */
+  private readonly notes: Cue[] = [];
   private session!: CDPSession;
   private begun = 0;
   /** Seconds that were cut out so far, and since when the camera is off. */
@@ -105,28 +107,27 @@ export class Film {
 
   /** Runs something slow with the camera off. If it took long, a note says how much is missing. */
   async cut(wait: () => Promise<unknown>): Promise<void> {
+    const seconds = await this.behindTheScenes(wait);
+    if (seconds > 2) this.note(`Cut: ${Math.round(seconds)} seconds of waiting`);
+  }
+
+  /** Prepares the next picture with the camera off. Nobody waits for this in the app, so there is no note. */
+  async behindTheScenes(work: () => Promise<unknown>): Promise<number> {
     this.offSince = Date.now() / 1000;
-    await wait();
+    await work();
     const seconds = Date.now() / 1000 - this.offSince;
     this.missing += seconds;
     this.offSince = null;
-    if (seconds > 2) await this.note(`Cut: ${Math.round(seconds)} seconds of waiting`);
-    else await this.repaint();
+    await this.repaint();
+    return seconds;
   }
 
-  /** A line in the corner of the picture for a few seconds, for the honest small print. */
-  async note(text: string, seconds = 3.5): Promise<void> {
-    await this.page.evaluate(
-      ([text, seconds]) => {
-        const note = document.createElement("div");
-        note.textContent = text as string;
-        note.style.cssText =
-          "position:fixed;right:22px;top:17px;z-index:2147483645;pointer-events:none;padding:9px 18px;border-radius:4px;background:#14203a;color:#ffe884;font:600 21px/1.3 system-ui,sans-serif";
-        document.documentElement.append(note);
-        setTimeout(() => note.remove(), (seconds as number) * 1000);
-      },
-      [text, seconds] as const,
-    );
+  /** What is missing, for a few seconds. */
+  note(text: string, seconds = 3.5): void {
+    const last = this.notes.at(-1);
+    if (last && this.time - last.from < 0.5) this.notes.pop(); // Both speak of the same cut, and this one says more.
+    else if (last && last.to > this.time) last.to = this.time;
+    this.notes.push({ from: this.time, to: this.time + seconds, text });
   }
 
   /** Moves the pointer the way a hand does: quickly in the middle, slowly at both ends. */
@@ -182,7 +183,7 @@ export class Film {
   async finish(): Promise<number> {
     const end = this.time;
     await this.session.send("Page.stopScreencast").catch(() => {});
-    const { folder, frames, cues } = this;
+    const { folder, frames, cues, notes } = this;
     if (frames.length === 0) throw new Error("Nothing was filmed");
     const list = frames.map(({ name, at }, i) => {
       const next = frames[i + 1]?.at ?? end;
@@ -195,14 +196,14 @@ export class Film {
       ...["-vf", `fps=30,scale=${WIDTH}:${PICTURE}:flags=lanczos:${colours}`, ...COLOURS],
       ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "scene.mp4"],
     ]);
-    writeFileSync(path.join(folder, "scene.json"), JSON.stringify({ seconds: end, cues } satisfies Scene));
+    writeFileSync(path.join(folder, "scene.json"), JSON.stringify({ seconds: end, cues, notes } satisfies Scene));
     rmSync(path.join(folder, "frames"), { recursive: true, force: true });
     rmSync(path.join(folder, "frames.txt"));
     return end;
   }
 }
 
-type Scene = { seconds: number; cues: Cue[] };
+type Scene = { seconds: number; cues: Cue[]; notes?: Cue[] };
 
 const COLOURS = ["-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
 
@@ -211,17 +212,20 @@ const ffmpeg = (cwd: string, args: readonly string[]) => execFileSync("ffmpeg", 
 /** Puts the scenes together and adds the captions. They are also written as a file for YouTube, and as a text to speak. */
 export function joinScenes(folder: string, scenes: readonly string[], name: string, preset: "medium" | "ultrafast"): { file: string; seconds: number } {
   const cues: Cue[] = [];
+  const notes: Cue[] = [];
   let seconds = 0;
   for (const scene of scenes) {
     const part = JSON.parse(readFileSync(path.join(folder, scene, "scene.json"), "utf8")) as Scene;
-    for (const { from, to, text } of part.cues) cues.push({ from: from + seconds, to: Math.min(to, part.seconds) + seconds, text });
+    const inFilm = ({ from, to, text }: Cue): Cue => ({ from: from + seconds, to: Math.min(to, part.seconds) + seconds, text });
+    cues.push(...part.cues.map(inFilm));
+    notes.push(...(part.notes ?? []).map(inFilm));
     seconds += part.seconds;
   }
   // A folder of its own, so that two runs at the same time cannot write into the same film.
   const work = path.join(folder, `join-${process.pid}`);
   mkdirSync(work);
   writeFileSync(path.join(work, "scenes.txt"), scenes.map((scene) => `file '../${scene}/scene.mp4'\n`).join(""));
-  writeFileSync(path.join(work, "captions.ass"), toAss(cues));
+  writeFileSync(path.join(work, "captions.ass"), toAss(cues, notes));
   ffmpeg(work, [
     ...["-f", "concat", "-safe", "0", "-i", "scenes.txt"],
     ...["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-shortest"], // Some editors refuse a film without a sound track.
@@ -245,9 +249,12 @@ function clock(seconds: number, comma: string): string {
 export const toSrt = (cues: readonly Cue[]): string =>
   cues.map((c, i) => `${i + 1}\n${clock(c.from, ",")} --> ${clock(c.to, ",")}\n${c.text}\n`).join("\n");
 
-function toAss(cues: readonly Cue[]): string {
+/** Captions stand in the middle of the dark bar, notes in its upper right corner. */
+function toAss(cues: readonly Cue[], notes: readonly Cue[]): string {
   const time = (s: number) => clock(s, ".").slice(1, 11);
-  const style = "Style: Default,Segoe UI Semibold,35,&H00FFFFFF,&H00FFFFFF,&H003A2014,&H003A2014,0,0,0,0,100,100,0,0,1,0,0,2,120,120,18,1";
+  const line = (style: string) => (c: Cue) => `Dialogue: 0,${time(c.from)},${time(c.to)},${style},,0,0,0,,${c.text.replace(/\n/g, "\\N")}`;
+  const styles = `Style: Default,Segoe UI Semibold,35,&H00FFFFFF,&H00FFFFFF,&H003A2014,&H003A2014,0,0,0,0,100,100,0,0,1,0,0,2,120,120,18,1
+Style: Note,Segoe UI Semibold,25,&H0084E8FF,&H0084E8FF,&H003A2014,&H003A2014,0,0,0,0,100,100,0,0,1,0,0,9,24,28,${PICTURE + 8},1`;
   return `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${WIDTH}
@@ -256,10 +263,10 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-${style}
+${styles}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${cues.map((c) => `Dialogue: 0,${time(c.from)},${time(c.to)},Default,,0,0,0,,${c.text.replace(/\n/g, "\\N")}`).join("\n")}
+${[...cues.map(line("Default")), ...notes.map(line("Note"))].join("\n")}
 `;
 }

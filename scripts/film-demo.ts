@@ -216,14 +216,23 @@ async function clinic(film: Film, page: Page): Promise<void> {
         }
       }
     });
-    if (skipped) await film.note(`Not shown: ${skipped} more ${skipped === 1 ? "question" : "questions"}`);
+    if (skipped) film.note(`Not shown: ${skipped} more ${skipped === 1 ? "question" : "questions"}`);
     return found;
   };
   const reply = async (words: string) => {
     await film.type(page.locator("#answer"), words);
     await film.click(button("send"));
     await film.hold(0.6);
-    await film.cut(answered);
+    // The answer lands on the paper a little before the next question comes. That is worth seeing.
+    const ink = page.locator(".ink, .ink-cross");
+    const working = page.locator(".interview-talk .working");
+    const before = await ink.count();
+    await film.cut(async () => {
+      while ((await ink.count()) === before && (await working.isVisible())) await page.waitForTimeout(50);
+    });
+    if ((await ink.count()) > before) await film.hold(1.2);
+    if (await working.isVisible()) await film.cut(answered);
+    else await answered();
   };
 
   await film.cut(ready);
@@ -275,11 +284,14 @@ async function clinic(film: Film, page: Page): Promise<void> {
   await film.finishSpeaking();
 
   await film.scrollTo(page.locator(".finish-head"), 0.8);
-  const [download] = await Promise.all([page.waitForEvent("download"), film.click(button("download"))]);
-  const pdf = await pdfToPages(new Uint8Array(readFileSync(await download.path())));
-  const pictures = pdf.slice(0, 2).map((p) => `<img src="data:${p.type};base64,${Buffer.from(p.bytes).toString("base64")}">`);
-  await film.cut(() =>
-    show(
+  const saved = page.waitForEvent("download");
+  await film.click(button("download"));
+  await film.hold(0.5);
+  await film.cut(() => saved);
+  await film.behindTheScenes(async () => {
+    const pdf = await pdfToPages(new Uint8Array(readFileSync(await (await saved).path())));
+    const pictures = pdf.slice(0, 2).map((p) => `<img src="data:${p.type};base64,${Buffer.from(p.bytes).toString("base64")}">`);
+    await show(
       page,
       card(
         `body{display:flex;justify-content:center;gap:44px;padding-top:32px;background:var(--desk)}
@@ -287,8 +299,8 @@ async function clinic(film: Film, page: Page): Promise<void> {
          @keyframes down{0%,25%{transform:none}100%{transform:translateY(-264px)}}`,
         pictures.join(""),
       ),
-    ),
-  );
+    );
+  });
   film.say("The result is her own form, ready to print and sign, and a sheet in Spanish that says what is left to do. It is made on her device. Nothing is sent to the office.");
   await film.finishSpeaking();
 }
