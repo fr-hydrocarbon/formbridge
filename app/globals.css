@@ -552,13 +552,13 @@ button:disabled {
   background: var(--pen-wash);
   transform: translateY(1px);
 }
-.language-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
+/* In the corner, because "Kreyòl ayisyen" has no room for it on its line. */
 .language-name svg {
-  flex: none;
+  position: absolute;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.35rem;
+  width: 0.95rem;
+  height: 0.95rem;
 }
 .language small {
   color: var(--ink-soft);

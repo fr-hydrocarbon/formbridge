@@ -122,7 +122,8 @@ export function Welcome({
             {t(isTheirs ? "changeLanguage" : "chooseLanguage")}
           </h2>
           <div className={isTheirs ? "languages" : "languages languages--first"} role="group" aria-labelledby="choose">
-            {LANGUAGE_CODES.map((code) => {
+            {/* The language of the page comes first, also English: nobody should have to look for their own. */}
+            {[language, ...LANGUAGE_CODES.filter((code) => code !== language)].map((code) => {
               const { native, english } = LANGUAGES[code];
               const isNow = isTheirs && code === language;
               return (

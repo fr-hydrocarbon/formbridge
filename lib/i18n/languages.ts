@@ -7,7 +7,7 @@
 export const LANGUAGES = {
   es: { native: "Español", english: "Spanish", prompt: "Spanish (español)", dir: "ltr" },
   ar: { native: "العربية", english: "Arabic", prompt: "Arabic (العربية)", dir: "rtl" },
-  zh: { native: "中文", english: "Chinese", prompt: "Chinese, simplified (简体中文)", dir: "ltr" },
+  zh: { native: "简体中文", english: "Chinese", prompt: "Chinese, simplified (简体中文)", dir: "ltr" },
   vi: { native: "Tiếng Việt", english: "Vietnamese", prompt: "Vietnamese (tiếng Việt), addressing the person as quý vị", dir: "ltr" },
   hi: { native: "हिन्दी", english: "Hindi", prompt: "Hindi (हिन्दी)", dir: "ltr" },
   bn: { native: "বাংলা", english: "Bengali", prompt: "Bengali (বাংলা)", dir: "ltr" },

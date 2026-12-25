@@ -36,7 +36,7 @@ const vietnamese: Table = {
     freeNotice:
       "Bản dùng thử miễn phí này không riêng tư. Google có thể dùng những gì quý vị gửi để cải thiện sản phẩm của họ, và có thể có người đọc được.",
     freePromise: "Mẫu đơn này không có thông tin cá nhân thật, và tôi sẽ dùng câu trả lời không có thật.",
-    freeAnswers: "Bản dùng thử miễn phí này không riêng tư. Hãy dùng câu trả lời không có thật.",
+    freeAnswers: "Bản dùng thử miễn phí này không riêng tư. Hãy dùng câu trả lời không có thật.",
     orSample: "Không có sẵn mẫu đơn? Hãy thử một mẫu của chúng tôi.",
     sampleNote: "Một số là mẫu đơn thật của chính phủ Hoa Kỳ. Số còn lại được tạo ra để thử nghiệm.",
     samplesStillOpen: "Quý vị vẫn có thể mở các mẫu đơn ví dụ của chúng tôi.",
