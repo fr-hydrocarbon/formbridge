@@ -254,6 +254,32 @@ class Visit {
     await this.page.waitForFunction(() => document.querySelector(".crossing")!.getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
   }
 
+  /** "Not private" is explained to those who ask. The mark that opens it hangs on the last word, on every screen. */
+  async explainsNotPrivate() {
+    const normal = this.page.viewportSize()!;
+    const summary = this.page.locator(".not-private summary");
+    const answer = this.page.locator(".not-private p", { hasText: this.t("freeNotice") });
+    this.check(!(await answer.isVisible()), "the explanation of \"not private\" is open from the start");
+    for (const width of [320, 360, 390, 430, 600, 768, 1101, 1280, 1366, 1440, 1920]) {
+      await this.page.setViewportSize({ width, height: 900 });
+      const isAlone = await summary.evaluate((all) => {
+        const words = document.createRange();
+        words.selectNodeContents(all.firstChild!);
+        const last = [...words.getClientRects()].at(-1)!;
+        const mark = all.querySelector("svg")!.getBoundingClientRect();
+        const middle = mark.top + mark.height / 2;
+        return middle < last.top || middle > last.bottom || mark.right > innerWidth || mark.left < 0;
+      });
+      this.check(!isAlone, `at ${width} px, the question mark is not beside the last word`);
+    }
+    await this.page.setViewportSize(normal);
+    await summary.click();
+    this.check(await answer.isVisible(), "nothing explains \"not private\"");
+    this.check((await answer.innerText()).includes(this.t("whatIsSent")), "the explanation does not say where the photo goes");
+    await this.fits("1-welcome-explained");
+    await summary.click();
+  }
+
   /**
    * Whoever had to tap their language could not read the first screen. So the next one says in that
    * language what this is, and that it is not private, before anybody takes a photo.
@@ -308,7 +334,7 @@ class Visit {
       const found = document.documentElement.scrollWidth > width ? [`the page is ${document.documentElement.scrollWidth} px wide`] : [];
       const tooWide: HTMLElement[] = [];
       for (const element of document.querySelectorAll<HTMLElement>(".app *")) {
-        if (!element.offsetParent || element.closest("[aria-hidden=true], .visually-hidden, .paper-frame, svg")) continue;
+        if (!element.offsetParent || element.closest("[aria-hidden=true], .visually-hidden, .paper-frame, svg, details:not([open]) > :not(summary)")) continue;
         const { left, right } = element.getBoundingClientRect();
         const spills = getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + 1;
         if (left < -1 || right > width + 1 || spills) tooWide.push(element);
@@ -1039,6 +1065,8 @@ const pictureRun: Run = {
     await laptop.page.waitForTimeout(500);
     laptop.check(!(await hasWaited(laptop.page)), "on a laptop, the picture is interrupted");
     laptop.check((await look(laptop.page)).hidden === 0, "on a laptop, something is missing in the picture");
+    const lines = await laptop.page.locator(".not-private summary").evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    laptop.check(lines === 1, `on a laptop, the sentence about "not private" takes ${lines} lines`);
     await laptop.close();
 
     for (const [what, prepare] of [
@@ -1222,6 +1250,7 @@ const languageRun = (code: LanguageCode): Run => ({
     await says.waitFor({ state: "attached", timeout: 3000 }).catch(() => visit.check(false, "the page does not say which language it is in"));
     await visit.fits("1-welcome");
     await visit.firstScreen();
+    await visit.explainsNotPrivate();
     await visit.page.waitForTimeout(500); // A tap right after the change of the language does not count.
     await visit.chooseLanguage();
     await visit.fits("2-add");

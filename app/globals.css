@@ -494,7 +494,7 @@ button:disabled {
     max-width: none;
   }
 }
-.welcome-go + .free-answers {
+.welcome-go + .not-private {
   margin-top: 0.5rem;
 }
 .choose {
@@ -507,9 +507,39 @@ button:disabled {
   gap: 0.55rem;
   margin-top: 0.7rem;
 }
-.languages ~ .free-answers,
+.languages ~ .not-private,
 .hero .lead {
   margin-top: 0.8rem;
+}
+.not-private summary {
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+}
+.not-private summary::-webkit-details-marker {
+  display: none;
+}
+.why {
+  position: relative;
+  padding-inline-start: 1.6em;
+  color: var(--pen);
+}
+.why svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.35em;
+  width: 1.2em;
+  height: 1.2em;
+  margin-block: auto;
+}
+[dir="rtl"] .why svg {
+  transform: scaleX(-1); /* Arabic and Urdu write the question mark the other way round. */
+}
+.not-private p {
+  margin-top: 0.5rem;
+  padding: 0.8rem 1rem 0.9rem;
+  border-radius: var(--round);
+  background: var(--sheet);
 }
 .hero-more {
   display: flex;
@@ -1928,6 +1958,9 @@ button.field-number {
   .link:hover {
     color: var(--pen-dark);
     text-decoration-thickness: 2px;
+  }
+  .not-private summary:hover .why {
+    color: var(--pen-dark);
   }
   .language:hover:not(.language--again) {
     border-color: var(--pen);

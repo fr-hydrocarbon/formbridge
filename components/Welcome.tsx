@@ -6,7 +6,7 @@ import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
 import { useVoice } from "@/lib/client/speech";
 import { gently, type ScreenProps } from "./common";
-import { CheckIcon, LookIcon, SendIcon, TurnIcon } from "./icons";
+import { CheckIcon, LookIcon, QuestionIcon, SendIcon, TurnIcon } from "./icons";
 import { Listen } from "./Listen";
 
 /** One question from a paper form, asked the way FormBridge asks it, and what somebody says to it. */
@@ -129,7 +129,7 @@ export function Welcome({
 
   const beforeTheStart = (
     <>
-      {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
+      {isFree && <NotPrivate t={t} language={language} />}
       <p className="lead">{t("intro")}</p>
       <div className="hero-more">
         <Listen t={t} language={language} text={[isFree && t("freeAnswers"), t("intro")].filter(Boolean).join(" ")} withLabel />
@@ -231,6 +231,26 @@ export function Welcome({
       {/* On a phone, the way on is far above by now. */}
       {isTheirs && <div className="welcome-end">{start}</div>}
     </main>
+  );
+}
+
+/** Where the photo goes, before anybody takes one. It stands on the next screen too, but only after the photo. */
+function NotPrivate({ t, language }: ScreenProps) {
+  return (
+    <details className="not-private">
+      <summary className="free-answers">
+        {t("freeAnswers")}
+        <span className="why" title={t("whatDoesItMean")}>
+          {"\u2060" /* Ties the mark to the last word, so that it never stands on a line of its own. */}
+          <QuestionIcon />
+          <span className="visually-hidden"> {t("whatDoesItMean")}</span>
+        </span>
+      </summary>
+      <p>
+        {t("whatIsSent")} <strong>{t("freeNotice")}</strong>{" "}
+        <Listen t={t} language={language} text={`${t("whatIsSent")} ${t("freeNotice")}`} />
+      </p>
+    </details>
   );
 }
 
