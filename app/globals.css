@@ -1534,8 +1534,8 @@ button.field-number {
   gap: 0.8rem;
   margin-top: 1rem;
   padding: 0.9rem 1rem;
-  border-inline-start: 5px solid var(--look);
-  border-radius: 3px;
+  border: 2px solid var(--look);
+  border-radius: var(--round);
   background: var(--look-wash);
 }
 .notice svg,
