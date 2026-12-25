@@ -357,6 +357,9 @@ class Visit {
       const { says } = next(await page.locator(".caption b").innerText());
       await page.locator("#answer").fill(says);
       await this.button("send").click();
+      // Safari sends the form a moment after the tap. Until then the old question still stands there, and
+      // the next answer would be typed into a field that is about to disappear.
+      await page.waitForFunction((words) => document.querySelector<HTMLTextAreaElement>("#answer")?.value !== words, says);
     }
   }
 

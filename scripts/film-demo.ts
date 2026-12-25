@@ -211,6 +211,7 @@ async function clinic(film: Film, page: Page): Promise<void> {
         } else {
           await page.locator("#answer").fill(now.says);
           await button("send").click();
+          await page.waitForFunction((words) => document.querySelector<HTMLTextAreaElement>("#answer")?.value !== words, now.says);
           await answered();
           skipped++;
         }
