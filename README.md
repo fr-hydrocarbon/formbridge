@@ -2,6 +2,8 @@
 
 [![Checks](https://github.com/fr-hydrocarbon/formbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/fr-hydrocarbon/formbridge/actions/workflows/ci.yml)
 
+![A paper form. Beside it, on a yellow slip, the question for the date of birth in Spanish, and the spoken answer lands in the right box as 05/03/1988.](docs/cover.png)
+
 **Paper forms, in your language.** Take a photo of a form. FormBridge explains each question, asks for your answers in your language, and gives you a filled form to print and sign.
 
 Built for ForgeHacks December 2026, track *AI for Social Good*.
