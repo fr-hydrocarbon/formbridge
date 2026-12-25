@@ -141,6 +141,19 @@ describe("interview agent", () => {
     expect(session.answers.full_name).toMatchObject({ value: "Youssef Haddad", respelled: true });
   });
 
+  it("cannot leave a name out because its letters were refused", async () => {
+    // From a real interview: the agent marked the name as skipped, and nobody would have noticed.
+    const name = "يوسف حداد";
+    script(callTools(answer("full_name", name, name)), callTools(record(skip("full_name", name))), ask("¿Cómo se escribe su nombre con letras latinas?", "full_name"));
+    const first = await turn(startSession(clinicForm()), name);
+    expect(first.events).toMatchObject([{ code: "wrong_alphabet" }, { code: "wrong_alphabet" }]);
+    expect(first.session.answers.full_name).toBeUndefined();
+    // If the person cannot say how, the question may stay open.
+    script(callTools(record(skip("full_name", "no sé"))), ask("¿Cuándo nació?", "dob"));
+    const { session } = await turn(first.session, "no sé");
+    expect(session.answers.full_name).toMatchObject({ status: "skipped" });
+  });
+
   it("cannot put an invented answer on the form", async () => {
     script(callTools(answer("phone", "555-010-9999", "555-010-9999")), ask("¿Cuál es su teléfono?", "phone"));
     const { session, events } = await turn(startSession(clinicForm()), "Me llamo María");

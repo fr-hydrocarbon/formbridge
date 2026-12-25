@@ -211,8 +211,10 @@ describe("setField", () => {
       expect(record(spanish, spanish, "es", before)).toMatchObject({ ok: false, code: "wrong_language", problem: expect.stringContaining("una, vez, día") });
     }
     expect(record("losartan 50 mg, once a day", spanish)).toMatchObject({ ok: true, lookAgain: false });
+    // From another one: only half of it was translated.
+    expect(record("losartán de 50 mg, once a day", spanish)).toMatchObject({ ok: false, code: "wrong_language", problem: expect.stringContaining("de 50") });
     expect(record("ibuprofène, deux fois par jour", "ibuprofène, deux fois par jour", "fr")).toMatchObject({ ok: false, code: "wrong_language" });
-    for (const name of ["María de la Cruz", "Una Noche", "Casa para Todos"]) expect(record(name, name), name).toMatchObject({ ok: true });
+    for (const name of ["María de la Cruz", "Rosa de León", "Una Noche", "Casa para Todos"]) expect(record(name, name), name).toMatchObject({ ok: true });
     const spanishForm = { ...paper, language: "es" };
     expect(record(spanish, spanish, "es", {}, spanishForm)).toMatchObject({ ok: true });
     expect(record("losartan 50 mg, once a day", "losartan 50 mg, once a day", "en", {}, spanishForm)).toMatchObject({ ok: false, code: "wrong_language" });

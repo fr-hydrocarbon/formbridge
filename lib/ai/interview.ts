@@ -150,7 +150,7 @@ export async function interviewTurn(
   let nudged = 0;
   let corrections = 0;
   let next = toolsAfterMessage(session);
-  const said = { language: input.language, used: [] as string[] };
+  const said: Said = { language: input.language, used: [], answeredOtherwise: [] };
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const answer = await ask({
@@ -257,13 +257,15 @@ function tidyReply(session: InterviewSession, reply: InterviewReply): InterviewR
   };
 }
 
+/** The person's language, which of their words this turn has already used, and what they answered in a way the form cannot take. */
+type Said = { language: LanguageCode; used: string[]; answeredOtherwise: string[] };
+
 /** After a tool call: record a doubtful value once more, or correct what was refused, or ask the person. */
 type FollowUp = "again" | "correct" | null;
 
 function runTool(
   session: InterviewSession,
-  /** The person's language, and which of their words this turn has already used as an answer. */
-  said: { language: LanguageCode; used: string[] },
+  said: Said,
   call: Interactions.FunctionCallStep,
   onEvent: (event: InterviewEvent) => void,
 ): { step: Interactions.FunctionResultStep; followUp: FollowUp } {
@@ -306,6 +308,7 @@ function runTool(
         const result = setField(session.form, session.answers, { ...session, ...said }, entry);
         if (!result.ok) {
           followUp ??= "correct";
+          if (result.code === "wrong_alphabet" || result.code === "wrong_language") said.answeredOtherwise.push(entry.field_id);
           onEvent({ type: "rejected", fieldId: entry.field_id, code: result.code });
           return { field_id: entry.field_id, saved: false, reason: result.code, problem: result.problem };
         }

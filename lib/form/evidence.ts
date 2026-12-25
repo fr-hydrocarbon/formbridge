@@ -137,6 +137,22 @@ export function telltaleWords(value: string, language: string): string[] {
   return [...new Set(value.normalize("NFC").split(/[^\p{L}\p{M}]+/u))].filter((word) => word && known.has(word));
 }
 
+/** "losartán de 50 mg": in front of a number, the small word is no part of a name. */
+const BEFORE_A_NUMBER: Record<string, RegExp> = {
+  es: /(?<!\p{L})de \d+/iu,
+  fr: /(?<!\p{L})de \d+/iu,
+  pt: /(?<!\p{L})de \d+/iu,
+  tl: /(?<!\p{L})ng \d+/iu,
+};
+
+/** What has to be translated before the answer may go on the form, or nothing if it can stay as it is. */
+export function untranslated(value: string, language: string): string[] {
+  const words = telltaleWords(value, language);
+  const amount = BEFORE_A_NUMBER[language.toLowerCase().split("-")[0]!]?.exec(value)?.[0];
+  if (amount) return [...words, amount];
+  return words.length > 1 ? words : [];
+}
+
 /** True when a name written in one alphabet was put on the form in Latin letters. */
 export function wasRespelled(value: string, quote: string): boolean {
   return /\p{Script=Latin}/u.test(value) && !OTHER_THAN_LATIN.test(value) && OTHER_THAN_LATIN.test(quote);

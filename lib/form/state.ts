@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, telltaleWords, wasRespelled } from "./evidence";
+import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -85,6 +85,8 @@ export type Conversation = {
   asked: readonly string[];
   /** Words from the last message that were already recorded as an answer. */
   used: readonly string[];
+  /** Fields the last message did answer, only not in the letters or the language of the form. */
+  answeredOtherwise?: readonly string[];
 };
 
 export type SetFieldResult =
@@ -127,7 +129,7 @@ const overlap = (a: string, b: string) => {
 export function setField(
   form: FormDoc,
   answers: Answers,
-  { personMessages, language, asked, used }: Conversation,
+  { personMessages, language, asked, used, answeredOtherwise = [] }: Conversation,
   input: SetFieldInput,
 ): SetFieldResult {
   const field = form.fields.find((f) => f.id === input.field_id);
@@ -171,6 +173,15 @@ export function setField(
 
   const wasAsked = asked.includes(field.id);
   if (input.action !== "answer") {
+    // A name in Arabic letters is still the answer. In a test the agent gave up and left the name out.
+    if (answeredOtherwise.includes(field.id)) {
+      return {
+        ok: false,
+        code: needsLatinLetters(input.user_quote, field.label, form.language) ? "wrong_alphabet" : "wrong_language",
+        problem:
+          "The person did answer this, so it may not be left out. Write their answer the way this form needs it, or ask them now how it is written in Latin letters.",
+      };
+    }
     // "I have no insurance" also answers for the member number, but not for the emergency contact.
     const near = asked.some((id) => form.fields.some((f) => f.id === id && f.page === field.page && f.section === field.section));
     if (!wasAsked && !(input.action === "not_applicable" && near)) return notAsked;
@@ -211,8 +222,8 @@ export function setField(
         "This form is filled in with Latin letters, and the office may not be able to read others. Write a name or an address the way it would stand on an ID, and translate everything else. If you cannot do that, ask the person how they write it in Latin letters.",
     };
   }
-  const leftOver = isWords && field.type !== "address" && !sameLanguage(language, form.language) ? telltaleWords(result.value, language) : [];
-  if (leftOver.length > 1) {
+  const leftOver = isWords && field.type !== "address" && !sameLanguage(language, form.language) ? untranslated(result.value, language) : [];
+  if (leftOver.length) {
     return {
       ok: false,
       code: "wrong_language",
