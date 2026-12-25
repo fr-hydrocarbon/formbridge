@@ -1870,6 +1870,19 @@ button.field-number {
     font-size: 0.92rem;
   }
 }
+/* On a phone of 360 x 640, the photo buttons and the warning below them fit on one screen, in every language. */
+@media (max-width: 380px) {
+  .add h1 {
+    font-size: 1.5rem;
+  }
+  .add > .add-buttons {
+    gap: 0.6rem;
+    margin-top: 1.1rem;
+  }
+  .add > .add-buttons .button {
+    min-height: 3.6rem;
+  }
+}
 /* Two short columns of languages, not a single one that never ends. */
 @media (max-width: 359px) {
   .languages {

@@ -38,8 +38,6 @@ const out = path.join(root, real ? ".cache/e2e-real" : engine === "chrome" ? ".c
 const chosen = path.join(root, "docs/screenshots");
 const PORT = 3217;
 const site = `http://127.0.0.1:${PORT}`;
-/** A phone of normal size. */
-const PHONE = { width: 390, height: 844 };
 const patience = real ? 280_000 : 20_000;
 const labels = new Map(loadLabels().map((l) => [l.id, l]));
 const smallPrint = loadFinePrint();
@@ -127,7 +125,7 @@ class Visit {
     await loadLanguage(language);
     const context = await browser.newContext({
       locale,
-      viewport: phone ? PHONE : { width: 1360, height: 900 },
+      viewport: phone ? { width: 390, height: 844 } : { width: 1360, height: 900 },
       deviceScaleFactor: scale ?? (phone ? 3 : 1.5),
       hasTouch: phone,
       ...(engine === "firefox" ? {} : { isMobile: phone }), // Firefox cannot pretend to be a phone.
@@ -224,16 +222,15 @@ class Visit {
 
   /**
    * Whoever had to tap their language could not read the first screen. So the next one says in that
-   * language what this is, and that it is not private, before anybody takes a photo. This looks at a phone
-   * of normal size: on a small Android phone, 360 x 640 px, the warning in Russian ends 44 px too low.
+   * language what this is, and that it is not private, before anybody takes a photo.
    */
   async saysItBeforeThePhoto() {
     const normal = this.page.viewportSize()!;
-    await this.page.setViewportSize(PHONE);
+    await this.page.setViewportSize({ width: 360, height: 640 });
     const bottom = await this.page
       .locator(".add .free-answers", { hasText: this.t("freeAnswers") })
       .evaluate((warning) => Math.round(warning.getBoundingClientRect().bottom));
-    this.check(bottom <= PHONE.height, `the warning before the photo ends at ${bottom} of ${PHONE.height} px`);
+    this.check(bottom <= 640, `the warning before the photo ends at ${bottom} of 640 px`);
     this.check(await this.page.locator(".add .lead", { hasText: this.t("intro") }).isVisible(), "the screen for the photo does not say what this is");
     await this.page.setViewportSize(normal);
   }
