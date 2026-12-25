@@ -1,0 +1,1 @@
+{"value":{"explanations":[{"english":"Write the date when you sign this paper.","translated":"Viết ngày mà quý vị ký tên vào giấy này.","id":"p1_signature_date"}]},"usage":[{"component":"explain","model":"gemini-3.5-flash-lite","inputTokens":638,"cachedTokens":0,"outputTokens":66,"paidPriceUsd":0.0003564,"milliseconds":49252,"fromCache":false}]}
