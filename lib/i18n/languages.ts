@@ -25,11 +25,18 @@ export const LANGUAGES = {
 export type LanguageCode = keyof typeof LANGUAGES;
 export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [LanguageCode, ...LanguageCode[]];
 
+/** For people who look for their own: names in Latin letters from A to Z, then the other scripts, similar ones side by side. */
+const TO_LOOK_THROUGH: readonly LanguageCode[] = ["en", "es", "fr", "ht", "pt", "tl", "vi", "ru", "zh", "ko", "ar", "ur", "hi", "bn", "th"];
+
+/** The order on the first screen: the language of the page, then those the browser names, then all the others. */
+export const inOrder = (page: LanguageCode, named: readonly LanguageCode[]): LanguageCode[] => [...new Set([page, ...named, ...TO_LOOK_THROUGH])];
+
 export const isLanguage = (code: string): code is LanguageCode => Object.hasOwn(LANGUAGES, code);
 
-/** The first language a browser asks for that the app speaks. Phones say "fil" for Tagalog. */
-export const languageOfBrowser = (tags: readonly string[]): LanguageCode =>
-  tags.map((tag) => tag.toLowerCase().split("-")[0]!.replace(/^fil$/, "tl")).find(isLanguage) ?? "en";
+/** The languages a browser asks for, as far as the app speaks them. Phones say "fil" for Tagalog. */
+export const languagesOfBrowser = (tags: readonly string[]): LanguageCode[] => [
+  ...new Set(tags.map((tag) => tag.toLowerCase().split("-")[0]!.replace(/^fil$/, "tl")).filter(isLanguage)),
+];
 
 export const directionOf = (code: string): "ltr" | "rtl" =>
   /^(ar|ur|fa|he|ps|sd|yi)\b/i.test(code) ? "rtl" : "ltr";

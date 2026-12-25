@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ErrorCode } from "@/lib/errors";
 import { RISK_KINDS } from "@/lib/form/schema";
-import { LANGUAGE_CODES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
+import { inOrder, LANGUAGE_CODES, LANGUAGES, languagesOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import { errorText, interfaceLanguage, loadLanguage, sheetWords, translator, type StringKey } from "@/lib/i18n/strings";
 import { errors, strings } from "@/lib/i18n/text/en";
@@ -86,15 +86,35 @@ describe("a price in the middle of a sentence", () => {
   });
 });
 
-describe("the language of the first screen", () => {
-  it("is the first one of the browser that the app speaks", () => {
-    expect(languageOfBrowser(["es-MX", "en"])).toBe("es");
-    expect(languageOfBrowser(["de-DE", "fr-CA", "en"])).toBe("fr");
-    expect(languageOfBrowser(["fil-PH"])).toBe("tl");
-    expect(languageOfBrowser(["zh-Hans-CN"])).toBe("zh");
-    expect(languageOfBrowser(["en-US", "es"])).toBe("en");
-    expect(languageOfBrowser(["de", "constructor"])).toBe("en");
-    expect(languageOfBrowser([])).toBe("en");
+describe("the languages of the first screen", () => {
+  it("begin with those of the browser that the app speaks", () => {
+    expect(languagesOfBrowser(["es-MX", "en"])).toEqual(["es", "en"]);
+    expect(languagesOfBrowser(["de-DE", "fr-CA", "fr", "en"])).toEqual(["fr", "en"]);
+    expect(languagesOfBrowser(["fil-PH"])).toEqual(["tl"]);
+    expect(languagesOfBrowser(["zh-Hans-CN"])).toEqual(["zh"]);
+    expect(languagesOfBrowser(["en-US", "es"])).toEqual(["en", "es"]);
+    expect(languagesOfBrowser(["de", "constructor"])).toEqual([]);
+    expect(languagesOfBrowser([])).toEqual([]);
+  });
+
+  it("stand in the list once, the language of the page first", () => {
+    for (const page of LANGUAGE_CODES)
+      for (const named of [[], ["ko", "en"], LANGUAGE_CODES] as const) {
+        const list = inOrder(page, named);
+        expect([...list].sort()).toEqual([...LANGUAGE_CODES].sort());
+        expect(list[0]).toBe(page);
+      }
+    expect(inOrder("en", ["en", "ko"]).slice(0, 3)).toEqual(["en", "ko", "es"]);
+    expect(inOrder("fr", ["ko", "en"]).slice(0, 4)).toEqual(["fr", "ko", "en", "es"]);
+  });
+
+  it("have an order that people can see: Latin letters from A to Z, then one script after the other", () => {
+    const names = inOrder("en", []).map((code) => LANGUAGES[code].native);
+    const latin = names.filter((name) => /^\p{Script=Latin}/u.test(name));
+    expect(names.slice(0, latin.length)).toEqual([...latin].sort());
+    const scripts = inOrder("en", []).slice(latin.length).map((code) => String(SCRIPTS[code]));
+    const changes = scripts.filter((script, i) => script !== scripts[i - 1]);
+    expect(changes).toHaveLength(new Set(scripts).size);
   });
 });
 

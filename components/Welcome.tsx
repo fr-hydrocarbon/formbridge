@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
-import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { inOrder, LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
 import { useVoice } from "@/lib/client/speech";
@@ -53,14 +53,16 @@ function slipFor(language: LanguageCode, t: Translate) {
 const SETTLING_MS = 500;
 
 /**
- * The page changes to the language of the browser by itself, and the button that reads aloud comes when
- * the device has found its voice. Both move the list. A finger that was on its way would land on another
- * language. So a tap right after such a change does not count.
+ * The page changes to the language of the browser by itself, the other languages that the browser names
+ * move up, and the button that reads aloud comes when the device has found its voice. All of this moves
+ * the list. A finger that was on its way would land on another language. So a tap right after such a
+ * change does not count.
  */
 function useSteadyTaps(layout: string) {
   const last = useRef(layout);
   const changedAt = useRef(-Infinity);
-  useEffect(() => {
+  // Before anybody can see the change, so that no tap comes in between.
+  useLayoutEffect(() => {
     if (last.current === layout) return;
     last.current = layout;
     changedAt.current = performance.now();
@@ -100,12 +102,15 @@ function usePlaysInSight(scene: string) {
 export function Welcome({
   t,
   language,
+  named,
   opening,
   missing,
   isFree,
   onChoose,
   onSample,
 }: ScreenProps & {
+  /** The languages that the browser names. Somebody who set up a device in English often added their own. */
+  named: readonly LanguageCode[];
   /** The language that was tapped, while its texts are on the way. */
   opening: LanguageCode | null;
   /** The language that was tapped, but whose texts did not arrive. */
@@ -119,7 +124,8 @@ export function Welcome({
   // English is also for everybody whose language the app does not speak. Any other language is their own.
   const isTheirs = language !== "en";
   const hasVoice = useVoice(language) !== null;
-  const onlySteadyTaps = useSteadyTaps(`${language} ${isTheirs && hasVoice}`); // In English, that button is below the list.
+  const languages = inOrder(language, named);
+  const onlySteadyTaps = useSteadyTaps(`${languages.join()} ${isTheirs && hasVoice}`); // In English, that button is below the list.
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!missing) return;
@@ -168,8 +174,7 @@ export function Welcome({
             {t(isTheirs ? "changeLanguage" : "chooseLanguage")}
           </h2>
           <div className={isTheirs ? "languages" : "languages languages--first"} role="group" aria-labelledby="choose">
-            {/* The language of the page comes first, also English: nobody should have to look for their own. */}
-            {[language, ...LANGUAGE_CODES.filter((code) => code !== language)].map((code) => {
+            {languages.map((code) => {
               const { native, english } = LANGUAGES[code];
               const isNow = isTheirs && code === language;
               return (

@@ -20,7 +20,7 @@ import { chromium, firefox, webkit, type Browser, type Page } from "playwright-c
 import sharp from "sharp";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
-import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
+import { inOrder, LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import { errorText, loadLanguage, RISK_TITLES, translator, type StringKey } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
@@ -1216,6 +1216,32 @@ const welcomeRun: Run = {
     await page.locator(".hero .welcome-go").click();
     await page.locator(".add h1", { hasText: visit.t("addTitle") }).waitFor();
     await visit.close();
+
+    // A device in English whose owner reads Korean too. Korean moves up, and no finger lands on it by accident.
+    let start = () => {};
+    const waiting = new Promise<void>((resolve) => (start = resolve));
+    const both = await Visit.start(browser, this.name, "en", {
+      phone: true,
+      early: true,
+      prepare: async (page) => {
+        await page.addInitScript(() => void Object.defineProperty(navigator, "languages", { value: ["en-US", "ko-KR", "en"] }));
+        await page.route("**/_next/static/**/*.js", async (route) => {
+          await waiting;
+          await route.continue();
+        });
+      },
+    });
+    const order = () => both.page.locator(".language").evaluateAll((all) => all.map((e) => (e as HTMLElement).lang).join(" "));
+    const fromServer = await order();
+    both.check(fromServer === inOrder("en", []).join(" "), `before the app is there, the list is ${fromServer}`);
+    await both.tapsWhile(".language:nth-of-type(2)[lang=ko]", start);
+    const now = await order();
+    both.check(now === inOrder("en", ["ko"]).join(" "), `with a browser in English and Korean, the list is ${now}`);
+    both.language = "ko";
+    await loadLanguage("ko");
+    await both.chooseLanguage();
+    await both.page.locator(".add h1", { hasText: both.t("addTitle") }).waitFor();
+    await both.close();
 
     const other = await Visit.start(browser, this.name, "vi", { phone: true, losesConnection: true, prepare: async (page) => void (isRunning = running(page)) });
     await isRunning;

@@ -10,7 +10,7 @@ import { joinFinePrint } from "@/lib/form/fine-print";
 import type { Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { reopen, type Reading } from "@/lib/form/review";
 import { seedAnswers } from "@/lib/form/state";
-import { isLanguage, LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
+import { isLanguage, LANGUAGES, languagesOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { Sample } from "@/lib/samples";
 import { AddForm } from "./AddForm";
@@ -46,6 +46,8 @@ const remembered = (): LanguageCode | null => {
 /** Everything lives in this tab. Closing it, or "Start over", removes the form and the answers. */
 export function App({ samples }: { samples: readonly Sample[] }) {
   const [language, setLanguage] = useState<LanguageCode>("en");
+  /** The languages that the browser names. They stand at the top of the list. */
+  const [named, setNamed] = useState<readonly LanguageCode[]>([]);
   /** The language that was tapped, while its texts are on the way. */
   const [opening, setOpening] = useState<LanguageCode | null>(null);
   /** The language that was tapped, if its texts did not arrive. */
@@ -78,9 +80,12 @@ export function App({ samples }: { samples: readonly Sample[] }) {
 
   // A phone set to Spanish starts in Spanish. Every other language is still one tap away.
   useEffect(() => {
-    const own = remembered() ?? languageOfBrowser(navigator.languages);
+    const asked = languagesOfBrowser(navigator.languages);
+    const own = remembered() ?? asked[0] ?? "en";
     void loadLanguage(own).then((arrived) => {
-      if (arrived && !hasChosen.current) setLanguage(own);
+      if (hasChosen.current) return;
+      setNamed(asked); // In the same moment as the language, so that the list moves only once.
+      if (arrived) setLanguage(own);
     });
   }, []);
 
@@ -314,6 +319,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       {step === "welcome" && (
         <Welcome
           {...common}
+          named={named}
           opening={opening}
           missing={missing}
           isFree={service.free}
