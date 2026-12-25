@@ -47,6 +47,8 @@ describe("the language of a text", () => {
   });
 
   it("does not mind names and words from the form, and does not judge a word or two", () => {
+    const spanishForm = ["This asks for “¿Ha terminado la cobertura del solicitante?”.", "This asks for “Número de Seguro Social del Empleado”."];
+    expect(isWrittenIn("en", spanishForm)).toBe(true);
     expect(isWrittenIn("hi", ["अपने Medicare कार्ड से Social Security नंबर यहाँ लिखें।"])).toBe(true);
     expect(isWrittenIn("zh", ["请填写您的 Medicare 号码，可以在红白蓝色的卡上找到。"])).toBe(true);
     expect(isWrittenIn("ar", ["اكتب رقم Social Security الخاص بك هنا كما هو في البطاقة."])).toBe(true);

@@ -219,7 +219,8 @@ function inTheirLanguage(prompt: string, words: string): string {
 }
 
 function explainReply(request: FakeRequest) {
-  const { fields, language } = JSON.parse(wordsOf(request.input[0])) as { fields: { id: string; label: string }[]; language: string };
+  // Only the first line. On a second try, it is followed by what was wrong with the first answer.
+  const { fields, language } = JSON.parse(wordsOf(request.input[0]).split("\n")[0]!) as { fields: { id: string; label: string }[]; language: string };
   return {
     explanations: fields.map(({ id, label }) => {
       const [english, translated] = (language.includes("Spanish") && EXPLAINED[id.replace(/^p\d_/, "")]) || [
@@ -239,7 +240,7 @@ const FINE_PRINT = loadFinePrint();
 
 function scanReply(picture: KnownPicture, text: string): PageScan {
   if ("refuse" in picture) return { flags: [], to_bring: [], deadlines: [] };
-  const { fields, language } = JSON.parse(text.slice(text.indexOf("\n") + 1)) as { fields: { id: string }[]; language: string };
+  const { fields, language } = JSON.parse(text.split("\n")[1]!) as { fields: { id: string }[]; language: string };
   const label = FINE_PRINT[picture.label.id]!;
   const own = <T extends { page: number }>(list: readonly T[]) => list.filter((item) => item.page === picture.page);
   const reason = (quote: string, id = "") => {

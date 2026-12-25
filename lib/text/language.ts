@@ -45,8 +45,11 @@ const TOO_SHORT = 25;
 /** A Chinese or Korean character says about as much as two letters. Marks above and below letters count too. */
 const lengthOf = (signs: readonly string[]) => signs.reduce((sum, sign) => sum + (/[\p{Script=Han}\p{Script=Hangul}]/u.test(sign) ? 2 : 1), 0);
 
+/** What stands in quotation marks comes from the form, in whatever language that is. */
+const QUOTED = /“[^”]*”|«[^»]*»|„[^“]*“|「[^」]*」|"[^"\n]*"/gu;
+
 export function isWrittenIn(language: LanguageCode, texts: readonly string[]): boolean {
-  const text = texts.join("\n").normalize("NFC").toLowerCase();
+  const text = texts.join("\n").replace(QUOTED, " ").normalize("NFC").toLowerCase();
   const signs = text.match(/[\p{L}\p{M}]/gu) ?? [];
   if (lengthOf(signs) < TOO_SHORT) return true;
   // Names and words from the form may stand in between, in another alphabet.
