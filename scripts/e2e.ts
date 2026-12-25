@@ -683,6 +683,11 @@ const backRun: Run = {
       await page.locator(`main.${screen}`).waitFor();
     };
     const answered = () => page.locator(".progress-text").innerText();
+    /** The tab remembers its language. The page then changes to it, and a tap right after that does not count. */
+    const isSpanishAgain = async () => {
+      await page.locator("html[lang=es]").waitFor({ state: "attached" });
+      await page.waitForTimeout(600);
+    };
 
     await visit.chooseLanguage();
     await visit.openSample(label);
@@ -721,6 +726,7 @@ const backRun: Run = {
 
     // Loading the page again starts from the beginning, wherever the person was.
     await page.goForward();
+    await isSpanishAgain();
     await visit.chooseLanguage();
     await visit.openSample(label);
     await page.reload();
@@ -728,6 +734,7 @@ const backRun: Run = {
     await isAt("welcome", "the app does not start again after loading");
 
     // "Start over" leaves nothing behind that "back" could bring up again.
+    await isSpanishAgain();
     await visit.chooseLanguage();
     await visit.openSample(label);
     await visit.button("readMyForm").click();
@@ -738,6 +745,77 @@ const backRun: Run = {
     await page.goBack();
     visit.check(page.url() === elsewhere, "back after starting over does not leave the app");
     await visit.close();
+  },
+};
+
+/** Nobody should have to find their language twice, start over, or tap in vain. */
+const returnRun: Run = {
+  name: "welcome: another language, a reload, the way back, and a tap before the app is there",
+  async go(browser) {
+    const visit = await Visit.start(browser, this.name, "fr", { phone: true, locale: "es-MX" });
+    const { page } = visit;
+    const tile = (code: LanguageCode) => page.getByRole("button", { name: LANGUAGES[code].native, exact: true });
+    const isIn = async (code: LanguageCode) => {
+      await page.locator(`html[lang=${code}]`).waitFor({ state: "attached" });
+      await page.waitForTimeout(600); // A tap right after the change of the language does not count.
+    };
+    /** The keyboard goes on from here, and it can be seen below the warning, which stays at the top. */
+    const goesOnFrom = (selector: string) =>
+      page.locator(selector).evaluate((place) => {
+        const { top, bottom } = place.getBoundingClientRect();
+        return place === document.activeElement && top >= document.querySelector(".banner")!.getBoundingClientRect().bottom - 1 && bottom <= innerHeight;
+      });
+
+    // Under "Change language", nothing but the language changes.
+    await isIn("es");
+    visit.check((await tile("es").getAttribute("aria-current")) === "true", "the language of the page is not marked");
+    await tile("fr").click();
+    await isIn("fr");
+    visit.check(await page.locator("main.welcome").isVisible(), "changing the language leads away from the first screen");
+    visit.check(await goesOnFrom("main h1"), "after a change of the language, the page does not go on from its heading");
+
+    // Phones often load a tab again after the camera.
+    await page.reload();
+    await isIn("fr");
+
+    // From the next screen back to the languages.
+    const toLanguages = async () => {
+      await page.getByRole("button", { name: `${visit.t("changeLanguage")}: ${LANGUAGES.fr.native}`, exact: true }).click();
+      await page.locator("main.welcome").waitFor();
+    };
+    await visit.button("addTitle").click();
+    await page.locator(".add h1").waitFor();
+    await toLanguages();
+    visit.check(await goesOnFrom(".choose"), "the button for the language does not lead to the languages");
+    await visit.button("addTitle").click();
+    await page.locator(".add h1").waitFor();
+    visit.check(await goesOnFrom(".add h1"), "a new screen does not begin with its heading");
+
+    // English leads on, because its page has no main button.
+    await toLanguages();
+    await tile("en").click();
+    await page.locator(".add h1", { hasText: translator("en")("addTitle") }).waitFor();
+    await visit.close();
+
+    // On a slow line, the languages can be seen before the app can hear a tap.
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    const early = await Visit.start(browser, this.name, "ur", {
+      phone: true,
+      early: true,
+      prepare: async (page) => {
+        await page.route("**/_next/static/**/*.js", async (route) => {
+          await held;
+          await route.continue();
+        });
+      },
+    });
+    for (const code of ["ar", "ur"] as const) await early.page.getByRole("button", { name: LANGUAGES[code].native, exact: true }).click();
+    const waiting = await early.page.locator('.language[aria-busy="true"]').evaluateAll((all) => all.map((e) => (e as HTMLElement).lang).join());
+    early.check(waiting === "ur", `before the app is there, a tap shows nothing or too much: "${waiting}"`);
+    letGo();
+    await early.page.locator(".add h1", { hasText: early.t("addTitle") }).waitFor();
+    await early.close();
   },
 };
 
@@ -896,7 +974,8 @@ const welcomeRun: Run = {
     const tapped = other.page.getByRole("button", { name: LANGUAGES.vi.native, exact: true });
     await other.page.route("**/_next/static/**", (route) => route.abort());
     await tapped.click();
-    await other.page.locator(".error-note", { hasText: errorText("en", "offline").title }).waitFor();
+    // In the language that was tapped, although its texts did not arrive.
+    await other.page.locator(".error-note[lang=vi]", { hasText: errorText("vi", "offline").title }).waitFor();
     other.check(await other.page.locator("main.welcome").isVisible(), "went on without the texts");
     other.check(await tapped.evaluate((button) => button === document.activeElement), "the place on the page is lost");
     await other.accessible("welcome, a language did not arrive");
@@ -1108,6 +1187,7 @@ const inParallel: Run[] = [
   backRun,
   keyboardRun,
   welcomeRun,
+  returnRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),

@@ -9,7 +9,7 @@ import type { UsageRecord } from "@/lib/ai/models";
 import { joinFinePrint } from "@/lib/form/fine-print";
 import type { Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
-import { LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
+import { isLanguage, LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
 import type { Sample } from "@/lib/samples";
 import { AddForm } from "./AddForm";
@@ -22,6 +22,25 @@ import { Review } from "./Review";
 import { useInterview } from "./useInterview";
 import { useSteps, type Step } from "./useSteps";
 import { Welcome } from "./Welcome";
+
+/**
+ * The language that was chosen in this tab. Phones often load a tab again after the camera, and then
+ * nobody should have to find their language a second time. Some browsers forbid to keep anything.
+ */
+const CHOSEN = "formbridge-language";
+const remember = (code: LanguageCode) => {
+  try {
+    sessionStorage.setItem(CHOSEN, code);
+  } catch {}
+};
+const remembered = (): LanguageCode | null => {
+  try {
+    const code = sessionStorage.getItem(CHOSEN) ?? "";
+    return isLanguage(code) ? code : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Everything lives in this tab. Closing it, or "Start over", removes the form and the answers. */
 export function App({ samples }: { samples: readonly Sample[] }) {
@@ -53,7 +72,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
 
   // A phone set to Spanish starts in Spanish. Every other language is still one tap away.
   useEffect(() => {
-    const own = languageOfBrowser(navigator.languages);
+    const own = remembered() ?? languageOfBrowser(navigator.languages);
     void loadLanguage(own).then((arrived) => {
       if (arrived && !hasChosen.current) setLanguage(own);
     });
@@ -82,17 +101,35 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     if (to === "interview") talk.goOn(); // Answers may have been changed on the last screen.
   });
 
+  /** The part of the page to go on from after the next change, if it is not the heading of a new screen. */
+  const landing = useRef<string | null>(null);
+  const lastTapped = useRef<LanguageCode | null>(null);
   const chooseLanguage = async (code: LanguageCode) => {
+    if (code === opening) return;
     hasChosen.current = true;
+    lastTapped.current = code;
     setMissing(null);
     setOpening(code);
     const arrived = await loadLanguage(code);
+    if (lastTapped.current !== code) return; // Another language was tapped in the meantime.
     setOpening(null);
     // Going on in English would only lose the people who cannot read it. They stay here and hear why.
     if (!arrived) return setMissing(code);
+    remember(code);
     setLanguage(code);
-    goTo("add");
+    // Under "Change language" only the language changes. Where people had to find theirs first, it leads on.
+    // So does English, because its page has no main button.
+    if (language !== "en" && code !== "en" && code !== language) landing.current = "main h1";
+    else goTo("add");
   };
+  // On a slow line, people tap a language before the app is there. The page has kept that tap
+  // (app/page.tsx), so the button is tapped once more. From now on the app hears every tap itself.
+  useEffect(() => {
+    const page = window as Window & { earlyTap?: string | null };
+    const early = page.earlyTap;
+    page.earlyTap = null;
+    if (early) document.querySelector<HTMLElement>(`.language[lang="${early}"]`)?.click();
+  }, []);
 
   const explainAll = async (about: FormDoc, fields: readonly FormField[], signal: AbortSignal) => {
     try {
@@ -195,12 +232,16 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     document.title = heading ? `${heading} · FormBridge` : "FormBridge: paper forms, in your language";
   }, [heading]);
   useEffect(() => {
-    if (lastStep.current === step) return;
+    const wanted = landing.current;
+    if (lastStep.current === step && !wanted) return;
+    landing.current = null;
     lastStep.current = step;
-    const place = document.querySelector<HTMLElement>("main h1") ?? document.querySelector("main");
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector);
+    const place = (wanted && find(wanted)) || find("main h1") || find("main");
+    if (wanted) place?.scrollIntoView({ block: "start" });
     // A text box that has the cursor already is an even better place.
-    if (place && !document.activeElement?.closest("main")) goOnFrom(place);
-  }, [step]);
+    if (place && (wanted || !document.activeElement?.closest("main"))) goOnFrom(place);
+  }, [step, language]);
 
   const canGoBack: readonly Step[] = ["add", "review", "interview"];
   const common = { t, language };
@@ -211,7 +252,14 @@ export function App({ samples }: { samples: readonly Sample[] }) {
         {...common}
         step={step}
         onBack={canGoBack.includes(step) ? goBack : null}
-        onLanguage={step === "add" ? goBack : null}
+        onLanguage={
+          step === "add"
+            ? () => {
+                landing.current = ".choose";
+                goBack();
+              }
+            : null
+        }
         onStartOver={step === "welcome" || step === "add" ? null : startOver}
       />
       <Banner language={language} />

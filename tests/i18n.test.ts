@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ErrorCode } from "@/lib/errors";
 import { RISK_KINDS } from "@/lib/form/schema";
 import { LANGUAGE_CODES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
+import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import { errorText, interfaceLanguage, loadLanguage, sheetWords, translator, type StringKey } from "@/lib/i18n/strings";
 import { errors, strings } from "@/lib/i18n/text/en";
 
@@ -128,6 +129,11 @@ describe("a language that cannot be downloaded", () => {
     expect(warned).not.toHaveBeenCalled();
     warned.mockRestore();
     vi.doUnmock("@/lib/i18n/text/ko");
+  });
+
+  it("can still say so, in the words of its own texts", () => {
+    const own = LANGUAGE_CODES.map((code) => [code, errorText(code, "offline").title]);
+    expect(LOST_CONNECTION).toEqual(Object.fromEntries(own));
   });
 
   it("is not confused with one that is there", async () => {

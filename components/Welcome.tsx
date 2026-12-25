@@ -1,11 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useRef, type MouseEvent } from "react";
-import { AppError } from "@/lib/errors";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
+import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
-import { ErrorNote, gently, type ScreenProps } from "./common";
-import { SendIcon, TurnIcon } from "./icons";
+import { gently, type ScreenProps } from "./common";
+import { CheckIcon, LookIcon, SendIcon, TurnIcon } from "./icons";
 
 /** One question from a paper form, asked the way FormBridge asks it, and what somebody says to it. */
 const ASKED: Partial<Record<LanguageCode, { asks: string; said: string }>> = {
@@ -59,6 +59,7 @@ export function Welcome({
   isFree,
   onChoose,
 }: ScreenProps & {
+  /** The language that was tapped, while its texts are on the way. */
   opening: LanguageCode | null;
   /** The language that was tapped, but whose texts did not arrive. */
   missing: LanguageCode | null;
@@ -70,7 +71,7 @@ export function Welcome({
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!missing) return;
-    again.current?.focus({ preventScroll: true }); // It lost the keyboard while it was waiting.
+    again.current?.focus({ preventScroll: true }); // Safari does not keep the keyboard on a button that was tapped.
     again.current?.nextElementSibling?.scrollIntoView({ block: "nearest", behavior: gently() });
   }, [missing]);
 
@@ -98,37 +99,54 @@ export function Welcome({
               ))}
           </h1>
           {isTheirs && (
-            <button
-              type="button"
-              className="button button--main button--wide welcome-go"
-              disabled={opening !== null}
-              onClick={() => onChoose(language)}
-            >
+            <button type="button" className="button button--main button--wide welcome-go" onClick={() => onChoose(language)}>
               {t("addTitle")}
               <SendIcon />
             </button>
           )}
           {isTheirs && beforeTheStart}
           <h2 className="choose">{t(isTheirs ? "changeLanguage" : "chooseLanguage")}</h2>
-          <div className="languages">
-            {LANGUAGE_CODES.map((code) => (
-              <Fragment key={code}>
-                <button
-                  ref={missing === code ? again : undefined}
-                  type="button"
-                  lang={code}
-                  className={missing === code ? "language language--again" : "language"}
-                  disabled={opening !== null}
-                  aria-busy={opening === code}
-                  onClick={() => onChoose(code)}
-                >
-                  {LANGUAGES[code].native}
-                  {missing === code && <TurnIcon />}
-                </button>
-                {missing === code && <ErrorNote error={new AppError("offline")} language={language} />}
-              </Fragment>
-            ))}
+          <div className={isTheirs ? "languages" : "languages languages--first"}>
+            {LANGUAGE_CODES.map((code) => {
+              const { native, english } = LANGUAGES[code];
+              const isNow = isTheirs && code === language;
+              return (
+                <Fragment key={code}>
+                  <button
+                    ref={missing === code ? again : undefined}
+                    type="button"
+                    lang={code}
+                    className={missing === code ? "language language--again" : "language"}
+                    aria-busy={opening === code}
+                    aria-current={isNow || undefined}
+                    onClick={() => onChoose(code)}
+                  >
+                    <span className="language-name">
+                      {native}
+                      {isNow && <CheckIcon />}
+                      {missing === code && <TurnIcon />}
+                    </span>
+                    {/* For relatives and volunteers who help somebody to find a language they cannot read themselves. */}
+                    {!isTheirs && english !== native && (
+                      <small lang="en" aria-hidden="true">
+                        {english}
+                      </small>
+                    )}
+                  </button>
+                  {missing === code && (
+                    <div className="error-note" role="alert" lang={code} dir={LANGUAGES[code].dir}>
+                      <LookIcon />
+                      <h3>{LOST_CONNECTION[code]}</h3>
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
           </div>
+          {/* The name of the language says enough while it is on its way, and needs no translation. */}
+          <span className="visually-hidden" role="status" lang={opening ?? undefined}>
+            {opening && `${LANGUAGES[opening].native} …`}
+          </span>
           {!isTheirs && beforeTheStart}
         </div>
         <Crossing t={t} language={language} />
