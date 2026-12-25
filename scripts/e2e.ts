@@ -239,11 +239,19 @@ class Visit {
     }
     const spoken = await this.page.locator(".crossing-slip").getAttribute("lang");
     this.check(spoken === this.language, `the picture speaks another language: ${spoken}`);
+    await this.playPicture();
     for (const width of [320, 390, 600, 768, 870, 1024, 1280, 1600]) {
       await this.page.setViewportSize({ width, height: 900 });
       for (const what of await this.wrongInPicture()) this.check(false, `picture at ${width} px: ${what}`);
     }
     await this.page.setViewportSize(normal);
+  }
+
+  /** On a phone, the picture waits until somebody gets there. It can be measured when it stands still. */
+  async playPicture() {
+    await this.page.locator(".blank--now b").scrollIntoViewIfNeeded();
+    await this.page.locator(".crossing--waits").waitFor({ state: "detached" });
+    await this.page.waitForFunction(() => document.querySelector(".crossing")!.getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
   }
 
   /**
@@ -993,6 +1001,61 @@ const returnRun: Run = {
   },
 };
 
+/** The picture explains the idea without words. So it plays when somebody can see it, and it is never left half empty. */
+const pictureRun: Run = {
+  name: "welcome: the picture plays when somebody gets there, and is complete without any help",
+  async go(browser) {
+    const look = (page: Page) =>
+      page.locator(".crossing").evaluate((picture) => {
+        const parts = [...picture.querySelectorAll(".crossing-slip, .crossing-slip em, .draws, .appears, .writes")];
+        return {
+          hidden: parts.filter((e) => getComputedStyle(e).visibility === "hidden" || Number(getComputedStyle(e).opacity) < 1).length,
+          playing: picture.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+        };
+      });
+    /** Notes if the picture ever waits, however short that is. */
+    const watch = async (page: Page) =>
+      void (await page.addInitScript(() =>
+        new MutationObserver(() => {
+          if (document.querySelector(".crossing--waits")) document.documentElement.dataset.waited = "yes";
+        }).observe(document, { attributes: true, childList: true, subtree: true }),
+      ));
+    const hasWaited = (page: Page) => page.evaluate(() => document.documentElement.dataset.waited === "yes");
+
+    const phone = await Visit.start(browser, this.name, "es", { phone: true, locale: "es-ES" });
+    await phone.page.locator("html[lang=es]").waitFor({ state: "attached" });
+    await phone.page.locator(".crossing--waits").waitFor({ state: "attached" });
+    const before = await look(phone.page);
+    phone.check(before.hidden === 5 && before.playing === 0, `below the first screen, the picture does not wait: ${JSON.stringify(before)}`);
+    await phone.page.evaluate(() => addEventListener("animationstart", () => (document.documentElement.dataset.plays = "yes")));
+    await phone.playPicture();
+    phone.check((await phone.page.locator("html").getAttribute("data-plays")) === "yes", "the picture does not play when somebody gets there");
+    phone.check((await look(phone.page)).hidden === 0, "after it has played, something is missing in the picture");
+    await phone.close();
+
+    // On a laptop, the picture is in sight from the start. The film begins with it.
+    const laptop = await Visit.start(browser, this.name, "en", { prepare: watch });
+    await laptop.playPicture();
+    await laptop.page.waitForTimeout(500);
+    laptop.check(!(await hasWaited(laptop.page)), "on a laptop, the picture is interrupted");
+    laptop.check((await look(laptop.page)).hidden === 0, "on a laptop, something is missing in the picture");
+    await laptop.close();
+
+    for (const [what, prepare] of [
+      ["without IntersectionObserver", (page: Page) => page.addInitScript(() => void Reflect.deleteProperty(window, "IntersectionObserver"))],
+      ["without motion", (page: Page) => page.emulateMedia({ reducedMotion: "reduce" })],
+      ["without JavaScript", (page: Page) => page.route("**/_next/static/**/*.js", (route) => route.abort())],
+    ] as const) {
+      const visit = await Visit.start(browser, this.name, "en", { phone: true, losesConnection: true, prepare: async (page) => void (await prepare(page)) });
+      await visit.page.waitForFunction(() => document.querySelector(".crossing")!.getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
+      await visit.page.waitForTimeout(500);
+      const { hidden } = await look(visit.page);
+      visit.check(hidden === 0, `${what}, ${hidden} parts of the picture are missing`);
+      await visit.close();
+    }
+  },
+};
+
 /** Without a mouse: every screen says where you are, and nothing you reach is hidden behind a fixed bar. */
 const keyboardRun: Run = {
   name: "keyboard: every screen without a mouse",
@@ -1393,6 +1456,7 @@ const inParallel: Run[] = [
   keyboardRun,
   welcomeRun,
   returnRun,
+  pictureRun,
   decisionRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.

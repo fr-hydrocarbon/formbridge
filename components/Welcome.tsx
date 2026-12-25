@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
@@ -69,6 +69,32 @@ function useSteadyTaps(layout: string) {
     // When the finger came down, not when a busy phone got round to it. The keyboard does not lose its place.
     if (event.detail > 0 && event.timeStamp - changedAt.current < SETTLING_MS) event.stopPropagation();
   };
+}
+
+/**
+ * On a phone, the picture is far below the first screen. There it waits until the line with the date can
+ * be seen, and plays from the start. Where any of it is in sight already, it plays, and nobody interrupts it.
+ */
+function usePlaysInSight(scene: string) {
+  const date = useRef<HTMLElement>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
+  useEffect(() => {
+    const line = date.current;
+    if (!line || !("IntersectionObserver" in window)) return;
+    if (line.closest(".crossing")!.getBoundingClientRect().top < innerHeight) return;
+    const isMostly = 0.9; // All of it can come out as a little less than 1.
+    const watcher = new IntersectionObserver(
+      (looks) => {
+        const isInSight = looks.at(-1)!.intersectionRatio >= isMostly;
+        setWaiting(isInSight ? null : scene);
+        if (isInSight) watcher.disconnect();
+      },
+      { threshold: isMostly },
+    );
+    watcher.observe(line);
+    return () => watcher.disconnect();
+  }, [scene]);
+  return { date, isWaiting: waiting === scene };
 }
 
 export function Welcome({
@@ -212,9 +238,10 @@ export function Welcome({
 function Crossing({ t, language }: ScreenProps) {
   // It plays once. A picture that never stops moving makes the text beside it hard to read for some people.
   const slip = slipFor(language, t);
+  const { date, isWaiting } = usePlaysInSight(slip.code);
 
   return (
-    <div className="crossing" aria-hidden="true">
+    <div className={isWaiting ? "crossing crossing--waits" : "crossing"} aria-hidden="true">
       <div className="crossing-stack">
         <div className="crossing-form" lang="en" dir="ltr">
           <strong>PATIENT REGISTRATION</strong>
@@ -228,7 +255,7 @@ function Crossing({ t, language }: ScreenProps) {
               <em>{slip.said}</em>
             </span>
             <i>Date of birth (MM/DD/YYYY)</i>
-            <b>
+            <b ref={date}>
               <span className="writes">05/03/1988</span>
             </b>
             <svg className="crossing-arrow" viewBox="0 0 150 74">

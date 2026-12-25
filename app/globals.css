@@ -788,6 +788,13 @@ button:disabled {
     transform: translateY(0.7rem);
   }
 }
+/* Nobody has got there yet, so it has not begun. On paper, and without motion, it is always complete. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .crossing--waits :is(.crossing-slip, .crossing-slip em, .draws, .appears, .writes) {
+    animation: none;
+    visibility: hidden;
+  }
+}
 /* Enough room for the whole form, with the slip beside it. */
 @container (min-width: 29rem) {
   .crossing-stack {
