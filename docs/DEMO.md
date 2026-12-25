@@ -48,7 +48,7 @@ It also works the other way round. Record the sentences first, and write how man
 | paper | The clinic form on a table, closer and closer to *Member ID number* and *I agree to pay…* | The problem, with one number from KFF |
 | clinic | Spanish is chosen, a photo is added, the promise that it holds nothing private | How it starts |
 | | Two readers at work, one after the other | Two models, and the second does not see the first one's answers |
-| | The review screen: a digit that was written over, and two different readings side by side | What happens when the AI is wrong, and who decides |
+| | The review screen: a digit that was written over, and two readings, with a mark where they differ | What happens when the AI is wrong, and who decides |
 | | One sentence, two answers on the paper. Then 3/4/1988, which can be two dates | The interview, and a rule that the code enforces |
 | | An explanation in two languages | Help for a helper who does not speak Spanish |
 | | "asma y presión alta" becomes two ticks on an English form | Every answer keeps the person's own words as proof |

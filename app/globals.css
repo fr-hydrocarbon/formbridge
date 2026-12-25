@@ -381,6 +381,7 @@ button:disabled {
 }
 .link--start {
   justify-self: start;
+  text-align: start;
 }
 /* The area to tap is larger than the picture. */
 .listen::after {
@@ -1321,7 +1322,7 @@ button.field-number {
   display: grid;
   gap: 0.3rem;
 }
-.field-body * {
+:is(.field-body, .decision) * {
   overflow-wrap: anywhere; /* An email address is one long word. */
 }
 .field-label {
@@ -1414,7 +1415,7 @@ button.field-number {
 }
 /* The place on the paper, large enough to read the writing. */
 .decision .paper-frame {
-  height: 7rem;
+  height: 6rem;
   min-height: 0;
   border: 1px solid var(--rule);
   box-shadow: none;
@@ -1436,33 +1437,84 @@ button.field-number {
   border-color: var(--look);
   background: transparent;
 }
+/* It takes the whole width of the card. On a phone, the writing on the paper needs every bit of it. */
 .decision {
   display: grid;
+  grid-column: 1 / -1;
   gap: 0.6rem;
-  margin-top: 0.4rem;
   padding: 0.8rem 0.9rem;
   border-radius: 4px;
   background: var(--look-wash);
 }
+/* For a helper who does not speak the language, and for words that exist in English only. */
+.in-english {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+/* One below the other, so that the digits line up and the one that differs can be seen. */
 .readings {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 .reading-card {
-  display: grid;
-  gap: 0.35rem;
-  align-content: space-between;
-  justify-items: start;
-  padding: 0.7rem 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.5rem 0.7rem;
   border-radius: 3px;
   background: var(--sheet);
 }
+/* Name and reading share a line if there is room for both. If not, the name goes above. */
+.reading-card p {
+  display: flex;
+  flex: 1 1 7rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6rem;
+  max-width: 100%;
+}
 .reading-card small {
+  flex: 0 1 8rem;
   color: var(--ink-soft);
 }
 .reading-card b {
-  overflow-wrap: anywhere;
+  flex: 1 1 7rem;
+  max-width: 100%;
+}
+/* A number in two pieces cannot be compared. Before it breaks, the button goes below it. */
+.reading-card :is(b, mark) {
+  overflow-wrap: break-word;
+}
+/* Beside its name, also where the page runs from right to left and the number does not. */
+[dir="rtl"] .reading-card b {
+  text-align: right;
+}
+.reading-card .button {
+  flex: none;
+  max-width: 100%;
+}
+.reading-card .is-writing {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+/* Both get the room that the longer number needs. So they look alike, and neither seems to be the better one. */
+.reading-card .is-writing::after {
+  display: block;
+  width: min(var(--longest) * 1ch, 14ch);
+  max-width: 100%;
+  content: "";
+}
+/* The line shows it without the colour as well. */
+.reading-card mark {
+  background: var(--look-wash);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--look);
+  text-decoration-thickness: 0.14em;
+  text-underline-offset: 0.16em;
+  text-decoration-skip-ink: none;
 }
 .next {
   position: sticky;
@@ -2067,8 +2119,15 @@ button.field-number {
   }
 }
 @media (max-width: 480px) {
-  .readings {
-    grid-template-columns: minmax(0, 1fr);
+  .field > .decision {
+    margin: 0 -0.6rem -0.5rem;
+    padding-inline: 0.7rem;
+  }
+  .reading-card {
+    column-gap: 0.4rem;
+  }
+  .reading-card .is-writing {
+    font-size: 1.25rem;
   }
   .answer {
     grid-template-columns: minmax(0, 1fr);

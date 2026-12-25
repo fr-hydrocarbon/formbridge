@@ -780,6 +780,8 @@ const decisionRun: Run = {
       await page.locator(".next").getByRole("button", { name: `${visit.t("lookAtThese")} (${count})`, exact: true }).click();
       visit.check(await goesOnFrom(".group--look"), "the button does not lead to the decisions");
       visit.check(await open.first().locator(".paper-focus").isVisible(), "the decision does not show the place on the paper");
+      const marked = await open.filter({ hasText: visit.t("differsValue") }).locator(".reading-card mark").allInnerTexts();
+      visit.check(marked.join() === "8,6", `the readers differ in the last digit, but "${marked.join()}" is marked`);
       await page.waitForTimeout(800);
       await visit.accessible("review, a disagreement");
 

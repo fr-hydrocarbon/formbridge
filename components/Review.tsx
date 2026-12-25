@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
+import { markDifferences } from "@/lib/form/differing";
 import { displayPair, displayValue } from "@/lib/form/mask";
 import {
   addMissed,
@@ -19,6 +20,7 @@ import {
 import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
 import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
+import type { StringKey } from "@/lib/i18n/strings";
 import { gently, goOnFrom, useKeepPlace, type ScreenProps } from "./common";
 import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
@@ -423,8 +425,8 @@ function FieldItem({
           {field.check?.verdict === "decided" && <span>{t("decided")}</span>}
           {!field.box && <span>{t("noPlace")}</span>}
         </p>
-        {children}
       </div>
+      {children}
     </li>
   );
 }
@@ -476,13 +478,19 @@ function SettledItem({
   );
 }
 
-/** Differences the app found by itself. For the others, the second reader says what is wrong. */
-const FOUND_BY_APP = {
+/** Why there is something to decide. */
+const WHY: Record<Issue, StringKey> = {
+  label: "differsLabel",
+  not_on_page: "differsPlace",
+  type: "differsKind",
+  unreadable: "differsReadable",
   existing_value: "differsValue",
   options: "differsOptions",
   filled_by: "differsFiller",
   required: "differsRequired",
-} as const;
+};
+/** Here the second reader says more exactly what is wrong, but only in English. The app found the other differences by itself. */
+const SAID_BY_READER: readonly Issue[] = ["label", "not_on_page", "type", "unreadable"];
 
 function readingsOf(t: ScreenProps["t"], field: FormField): [first: string | null, second: string | null] {
   const { seenLabel, seenValue, seenOptions } = field.check!;
@@ -526,7 +534,15 @@ function choiceMade(t: ScreenProps["t"], { before: [was], now }: Settled): { wor
   });
 }
 
-/** Both readings, side by side. The app never picks one. */
+/** Both readings, and in them what differs. "Required" and "You" are words of the app, and differ as a whole. */
+function bothReadings(t: ScreenProps["t"], field: FormField): [first: ReactNode, second: ReactNode] {
+  const [first, second] = readingsOf(t, field);
+  if (!first || !second || !isFromPaper(issueOf(field)!)) return [first, second];
+  const [a, b] = markDifferences(first, second).map((pieces) => pieces.map(({ text, differs }, i) => (differs ? <mark key={i}>{text}</mark> : text)));
+  return [a, b];
+}
+
+/** Both readings, one below the other, so that their digits line up. The app never picks one. */
 function Decision({
   t,
   formLanguage,
@@ -551,37 +567,41 @@ function Decision({
   onLeave: () => void;
 }) {
   const issue = issueOf(field)!;
-  const why = issue in FOUND_BY_APP ? t(FOUND_BY_APP[issue as keyof typeof FOUND_BY_APP]) : null;
   const small = "button button--small";
+  const longest = Math.max(...readingsOf(t, field).map((reading) => reading?.length ?? 0));
 
   return (
     <div className="decision">
       <div>
         <strong>{t(issue === "unreadable" ? "cannotRead" : "readersDisagree")}</strong>
         <p>
-          {why ?? (
-            <span lang="en" dir="ltr">
-              {field.check!.reason}
-            </span>
-          )}
+          {t(WHY[issue])}
           {count > 1 && <> {t("oneForAll", { n: count })}</>}
         </p>
+        {SAID_BY_READER.includes(issue) && field.check!.reason && (
+          <p className="in-english" lang="en" dir="ltr">
+            {field.check!.reason}
+          </p>
+        )}
       </div>
       {closeUp}
       {hasSecondReading(field) ? (
-        <div className="readings">
-          {readingsOf(t, field).map((reading, i) => (
+        <div className="readings" style={{ "--longest": longest } as CSSProperties}>
+          {bothReadings(t, field).map((reading, i) => (
             <div key={i} className="reading-card">
-              <small>{i === 0 ? t("firstReading") : t("secondReading")}</small>
-              {reading ? (
-                <b lang={isFromPaper(issue) ? formLanguage : undefined} dir="auto">
-                  {reading}
+              <p>
+                <small>{t(i === 0 ? "firstReading" : "secondReading")}</small>
+                <b
+                  className={issue === "existing_value" ? "is-writing" : undefined}
+                  lang={reading && isFromPaper(issue) ? formLanguage : undefined}
+                  dir="auto"
+                >
+                  {reading ?? t("nothingWritten")}
                 </b>
-              ) : (
-                <b>{t("nothingWritten")}</b>
-              )}
+              </p>
               <button type="button" className={small} onClick={i === 0 ? onFirst : onSecond}>
                 {t("useThis")}
+                <span className="visually-hidden">: {t(i === 0 ? "firstReading" : "secondReading")}</span>
               </button>
             </div>
           ))}
