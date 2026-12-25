@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAimedAtAi, joinFinePrint, looksLikeScam, NOTHING, sortFlags, toFinePrint } from "@/lib/form/fine-print";
+import { isAimedAtAi, joinFinePrint, looksLikeScam, NOTHING, officeCanHelp, sortFlags, toFinePrint } from "@/lib/form/fine-print";
 import type { FinePrint, Flag, PageScan } from "@/lib/form/schema";
 import { field, form } from "./helpers/forms";
 
@@ -131,5 +131,12 @@ describe("the scam warning", () => {
     const usual = (["pressure", "give_up", "pay", "swear", "permission", "duty"] as const).map((kind) => kept(kind));
     expect(looksLikeScam(print(...usual))).toBe(false);
     expect(looksLikeScam(NOTHING)).toBe(false);
+  });
+
+  it("sends nobody to an office that asks for a password, even before the small print is read", () => {
+    const password = field({ id: "p1_pin", label: "Online banking password" });
+    expect(officeCanHelp(form([name, pay]), print(kept("pay")))).toBe(true);
+    expect(officeCanHelp(form([name, password]), NOTHING)).toBe(false);
+    expect(officeCanHelp(form([name]), print(kept("gift_card")))).toBe(false);
   });
 });

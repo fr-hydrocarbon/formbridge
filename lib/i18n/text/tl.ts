@@ -92,8 +92,8 @@ const tagalog: Table = {
     noPlace: "Hindi namin nahanap kung saan ito sa pahina",
     decoyWarning:
       "Hindi naging maingat ang ikalawang tagabasa sa form na ito. Inaprubahan nito ang isang tanong na wala naman doon. Ihambing ang lahat sa inyong papel.",
-    aiTextFound:
-      "May nakasulat sa form na ito na nag-uutos sa mga AI. Hindi namin ito sinunod. Itanong sa opisina kung bakit nandoon ito.",
+    aiTextFound: "May nakasulat sa form na ito na nag-uutos sa mga AI. Hindi namin ito sinunod.",
+    askWhyItIsThere: "Itanong sa opisina kung bakit nandoon ito.",
     startQuestions: "Simulan ang mga tanong",
 
     onlyYou: "Kayo lamang ang makakagawa nito",

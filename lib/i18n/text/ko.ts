@@ -87,7 +87,8 @@ const korean: Table = {
     required: "필수",
     noPlace: "페이지에서 이 칸의 위치를 찾지 못했습니다",
     decoyWarning: "두 번째 판독기가 이 양식을 꼼꼼히 보지 않았습니다. 양식에 없는 질문을 있다고 했습니다. 모든 내용을 종이와 비교하세요.",
-    aiTextFound: "이 양식에는 AI 도구에 명령하려고 쓴 글이 있습니다. 저희는 무시했습니다. 왜 있는지 기관에 물어보세요.",
+    aiTextFound: "이 양식에는 AI 도구에 명령하려고 쓴 글이 있습니다. 저희는 무시했습니다.",
+    askWhyItIsThere: "왜 있는지 기관에 물어보세요.",
     startQuestions: "질문 시작하기",
 
     onlyYou: "본인만 할 수 있는 일",

@@ -90,8 +90,8 @@ const vietnamese: Table = {
     noPlace: "Chúng tôi không tìm thấy chỗ của câu hỏi này trên trang",
     decoyWarning:
       "Trình đọc thứ hai đã không cẩn thận với mẫu đơn này. Nó chấp nhận một câu hỏi không có trên giấy. Hãy so mọi thứ với tờ giấy của quý vị.",
-    aiTextFound:
-      "Mẫu đơn này có đoạn chữ viết ra để ra lệnh cho các công cụ AI. Chúng tôi đã bỏ qua. Hãy hỏi nơi cấp mẫu đơn vì sao có đoạn chữ đó.",
+    aiTextFound: "Mẫu đơn này có đoạn chữ viết ra để ra lệnh cho các công cụ AI. Chúng tôi đã bỏ qua.",
+    askWhyItIsThere: "Hãy hỏi nơi cấp mẫu đơn vì sao có đoạn chữ đó.",
     startQuestions: "Bắt đầu trả lời câu hỏi",
 
     onlyYou: "Chỉ quý vị mới làm được những việc này",

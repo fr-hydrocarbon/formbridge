@@ -90,7 +90,8 @@ export const strings = {
   noPlace: "We could not find where this goes on the page",
   decoyWarning:
     "The second reader was careless on this form. It approved a question that is not there. Compare everything with your paper.",
-  aiTextFound: "This form has text written to give orders to AI tools. We ignored it. Ask the office why it is there.",
+  aiTextFound: "This form has text written to give orders to AI tools. We ignored it.",
+  askWhyItIsThere: "Ask the office why it is there.",
   startQuestions: "Start the questions",
 
   onlyYou: "Only you can do these",

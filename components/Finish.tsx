@@ -7,7 +7,7 @@ import { asAppError } from "@/lib/client/reader";
 import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
-import { sortFlags } from "@/lib/form/fine-print";
+import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
 import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, isOnPaper, isTaken, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
@@ -107,7 +107,7 @@ export function Finish({
                 <HandIcon />
                 {t("onlyYou")}
               </h2>
-              <p>{t("onlyYouIntro")}</p>
+              {officeCanHelp(form, finePrint) && <p>{t("onlyYouIntro")}</p>}
               <ul className="todo">
                 {report.forThePerson.map((field) => (
                   <li key={field.id}>

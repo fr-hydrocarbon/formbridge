@@ -90,8 +90,8 @@ const spanish: Table = {
     noPlace: "No encontramos dónde va esto en la página",
     decoyWarning:
       "El segundo lector no tuvo cuidado con este formulario. Aprobó una pregunta que no existe. Compare todo con su papel.",
-    aiTextFound:
-      "Este formulario tiene un texto escrito para dar órdenes a programas de IA. No le hicimos caso. Pregunte en la oficina por qué está ahí.",
+    aiTextFound: "Este formulario tiene un texto escrito para dar órdenes a programas de IA. No le hicimos caso.",
+    askWhyItIsThere: "Pregunte en la oficina por qué está ahí.",
     startQuestions: "Empezar las preguntas",
 
     onlyYou: "Esto solo lo puede hacer usted",

@@ -59,6 +59,13 @@ const NEVER_ASKED: readonly RiskKind[] = ["secret", "gift_card", "pay_first"];
 export const looksLikeScam = ({ flags }: FinePrint) => flags.some((flag) => NEVER_ASKED.includes(flag.kind));
 
 /**
+ * "Ask the office" is good advice, except when the office is the scammer. A question for a password is
+ * known as soon as the form is read. The rest of the small print comes later, or not at all.
+ */
+export const officeCanHelp = (form: FormDoc, finePrint: FinePrint) =>
+  !looksLikeScam(finePrint) && !form.fields.some((field) => handsOff(field) === "secret");
+
+/**
  * Now and then a reader reports something harmless as an order to an AI, such as a footer. That would
  * accuse an honest office. So the text has to name a machine, or tell it to ignore something. In
  * another alphabet we cannot check that, and take the reader's word.

@@ -1,4 +1,4 @@
-import { looksLikeScam, sortFlags } from "@/lib/form/fine-print";
+import { looksLikeScam, officeCanHelp, sortFlags } from "@/lib/form/fine-print";
 import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, Reminder, RiskKind } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
@@ -181,7 +181,9 @@ export async function writeSheet(options: {
 
   if (report.forThePerson.length || loose.length || options.scanFailed) {
     await heading(words.onlyYou, PINK);
-    top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
+    if (officeCanHelp(form, options.finePrint)) {
+      top += 3 + (await pen.paragraph(words.onlyYouIntro, MARGIN, top, { width: full, size: 9.5, color: INK, align }));
+    }
     if (options.scanFailed) {
       top += 5 + (await pen.paragraph(words.finePrintFailed, MARGIN, top + 2, { width: full, size: 9.5, bold: true, color: PINK, align }));
     }

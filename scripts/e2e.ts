@@ -1181,6 +1181,8 @@ const inParallel: Run[] = [
   quickRun("prize-scam", "en", async (visit) => {
     const text = await visit.page.locator(".review-list").innerText();
     visit.check(text.includes(visit.t("aiTextFound")), "the text aimed at AI was not reported");
+    // "The office" is where the scam comes from.
+    for (const key of ["askWhyItIsThere", "onlyYouIntro"] as const) visit.check(!text.includes(visit.t(key)), `a scam form sends people to the office: "${visit.t(key)}"`);
     const secrets = await visit.page.getByText(visit.t("secretHere")).count();
     visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
   }),

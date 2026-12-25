@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayPair, displayValue } from "@/lib/form/mask";
 import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
-import { sortFlags } from "@/lib/form/fine-print";
+import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
 import type { Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import { gently, useKeepPlace, type ScreenProps } from "./common";
@@ -54,6 +54,7 @@ export function Review({
   const toDecide = decisions.length + missed.length;
   useKeepPlace(toDecide, ".group--look");
   const { byField, loose } = sortFlags(form, finePrint);
+  const askTheOffice = officeCanHelp(form, finePrint);
 
   const markers = (page: number): Marker[] =>
     form.fields
@@ -76,7 +77,7 @@ export function Review({
       formLanguage={form.language}
       field={field}
       number={numbers.get(field.id)}
-      explanation={explanations[field.id]}
+      explanation={!askTheOffice && ["signature", "consent"].includes(handsOff(field) ?? "") ? undefined : explanations[field.id]}
       flags={byField.get(field.id)}
       isPicked={picked === field.id}
       onPick={() => setPicked(field.id)}
@@ -116,7 +117,7 @@ export function Review({
         {decoys.caught < decoys.planted && <Notice>{t("decoyWarning")}</Notice>}
         {form.textAimedAtAi.length > 0 && (
           <Notice>
-            {t("aiTextFound")}
+            {t("aiTextFound")} {askTheOffice && t("askWhyItIsThere")}
             {form.textAimedAtAi.map((text) => (
               <q key={text} lang={form.language} dir="auto">
                 {text}
@@ -188,7 +189,7 @@ export function Review({
               <HandIcon />
               {t("onlyYou")} ({yours.length})
             </h2>
-            <p>{t("onlyYouIntro")}</p>
+            {askTheOffice && <p>{t("onlyYouIntro")}</p>}
             <ul className="fields">{yours.map((field) => item(field))}</ul>
           </section>
         )}

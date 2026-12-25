@@ -91,8 +91,8 @@ const french: Table = {
     noPlace: "Nous n'avons pas trouvé où cela va sur la page",
     decoyWarning:
       "Le deuxième lecteur a été négligent sur ce formulaire. Il a approuvé une question qui n'existe pas. Comparez tout avec votre papier.",
-    aiTextFound:
-      "Ce formulaire contient un texte écrit pour donner des ordres à des outils d'IA. Nous l'avons ignoré. Demandez au bureau pourquoi il est là.",
+    aiTextFound: "Ce formulaire contient un texte écrit pour donner des ordres à des outils d'IA. Nous l'avons ignoré.",
+    askWhyItIsThere: "Demandez au bureau pourquoi il est là.",
     startQuestions: "Commencer les questions",
 
     onlyYou: "À faire par vous-même",

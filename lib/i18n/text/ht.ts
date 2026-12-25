@@ -89,7 +89,8 @@ const haitianCreole: Table = {
     noPlace: "Nou pa jwenn ki kote sa ale sou paj la",
     decoyWarning:
       "Dezyèm lektè a pa t fè atansyon ak fòm sa a. Li aksepte yon kesyon ki pa egziste. Konpare tout bagay ak papye ou a.",
-    aiTextFound: "Fòm sa a gen yon tèks ki ekri pou bay zouti IA lòd. Nou pa t okipe l. Mande biwo a poukisa li la.",
+    aiTextFound: "Fòm sa a gen yon tèks ki ekri pou bay zouti IA lòd. Nou pa t okipe l.",
+    askWhyItIsThere: "Mande biwo a poukisa li la.",
     startQuestions: "Kòmanse kesyon yo",
 
     onlyYou: "Se ou menm sèlman ki ka fè sa yo",

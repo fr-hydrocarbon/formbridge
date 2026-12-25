@@ -86,7 +86,8 @@ const chinese: Table = {
     required: "必填",
     noPlace: "我们没找到这一项在页面上的位置",
     decoyWarning: "第二个阅读器读这份表格时不够仔细，它认可了一个并不存在的问题。请把所有内容与您的纸质表格对照。",
-    aiTextFound: "这份表格里有一段文字是用来指挥 AI 工具的。我们没有理会它。请问问发放表格的机构，为什么会有这段文字。",
+    aiTextFound: "这份表格里有一段文字是用来指挥 AI 工具的。我们没有理会它。",
+    askWhyItIsThere: "请问问发放表格的机构，为什么会有这段文字。",
     startQuestions: "开始提问",
 
     onlyYou: "这些只有您能做",
