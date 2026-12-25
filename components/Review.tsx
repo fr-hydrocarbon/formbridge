@@ -18,6 +18,7 @@ import {
   type Settled,
 } from "@/lib/form/review";
 import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
+import { namesOf } from "@/lib/form/names";
 import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import { translator, type StringKey } from "@/lib/i18n/strings";
@@ -86,6 +87,7 @@ export function Review({
   const toDecide = decisions.length + missed.length;
   useKeepPlace(toDecide, ".group--look, .group--decided");
   const { byField, loose } = sortFlags(form, finePrint);
+  const nameOf = namesOf([...form.fields, ...missed]);
   /** Then nothing on this screen may help to fill the form in, or lead on by itself. */
   const isSuspect = isSuspicious(form, finePrint);
 
@@ -135,6 +137,7 @@ export function Review({
       language={language}
       formLanguage={form.language}
       field={field}
+      name={nameOf(field)}
       number={numbers.get(field.id)}
       explanation={isSuspect && handsOff(field) !== "secret" ? undefined : explanations[field.id]}
       flags={byField.get(field.id)}
@@ -216,6 +219,7 @@ export function Review({
             language={language}
             formLanguage={form.language}
             settled={decision}
+            name={nameOf(now ?? before[0])}
             number={numbers.get(id)}
             hasOwnCard={now !== null && handsOff(now) !== null}
             isPicked={picked === id}
@@ -376,6 +380,7 @@ function FieldItem({
   language,
   formLanguage,
   field,
+  name,
   number,
   explanation,
   flags,
@@ -386,6 +391,7 @@ function FieldItem({
 }: ScreenProps & {
   formLanguage: string;
   field: FormField;
+  name: string;
   number: number | undefined;
   explanation: Explanation | undefined;
   flags: readonly Flag[] | undefined;
@@ -429,7 +435,7 @@ function FieldItem({
       )}
       <div className="field-body">
         <p className="field-label" lang={formLanguage} dir="auto">
-          {field.label}
+          {name}
           {field.required && <em lang={language}>{t("required")}</em>}
         </p>
         {flags ? (
@@ -456,7 +462,7 @@ function FieldItem({
             {written !== field.existingValue && (
               <button type="button" className="link" onClick={() => setIsShown((shown) => !shown)}>
                 {isShown ? t("hide") : t("show")}
-                <span className="visually-hidden">: {field.label}</span>
+                <span className="visually-hidden">: {name}</span>
               </button>
             )}
           </p>
@@ -480,6 +486,7 @@ function SettledItem({
   language,
   formLanguage,
   settled,
+  name,
   number,
   hasOwnCard,
   isPicked,
@@ -487,6 +494,7 @@ function SettledItem({
 }: ScreenProps & {
   formLanguage: string;
   settled: Settled;
+  name: string;
   number: number | undefined;
   /** The question is also in the list of what only the person can do, or somebody else. The paper leads there. */
   hasOwnCard: boolean;
@@ -499,7 +507,7 @@ function SettledItem({
       <span className="field-number">{number ?? "–"}</span>
       <div className="field-body">
         <p className="field-label" lang={formLanguage} dir="auto">
-          {field.label}
+          {name}
         </p>
         <div className="settled">
           <CheckIcon />
@@ -513,7 +521,7 @@ function SettledItem({
           </p>
           <button type="button" className="link" onClick={onChange}>
             {t("change")}
-            <span className="visually-hidden">: {field.label}</span>
+            <span className="visually-hidden">: {name}</span>
           </button>
         </div>
       </div>

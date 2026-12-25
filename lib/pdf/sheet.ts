@@ -1,4 +1,5 @@
 import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
+import { namesOf } from "@/lib/form/names";
 import type { Answers, Explanation, FinePrint, Flag, FormDoc, FormField, Reminder, RiskKind } from "@/lib/form/schema";
 import { handsOff, validateForm } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
@@ -177,7 +178,8 @@ export async function writeSheet(options: {
   }
 
   const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
-  const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${field.label}`, help, page: field.page });
+  const nameOf = namesOf(form.fields);
+  const titled = (field: FormField, help = explained(field)) => ({ title: `${numbers.get(field.id)}. ${nameOf(field)}`, help, page: field.page });
   const report = validateForm(form, answers);
   const { byField, loose } = sortFlags(form, options.finePrint);
 

@@ -357,6 +357,13 @@ describe("filled PDF", () => {
     expect(warned).not.toContain("[bringThese]");
   });
 
+  it("says which part of the form is meant if two questions have the same label", async () => {
+    const zip = (id: string, section: string) => field({ id, label: "ZIP code", section, box: null });
+    const { bytes } = await build([zip("a", "Old address"), zip("b", "New address")], { a: answered("97206"), b: answered("97030") });
+    const text = (await read(bytes, 2)).map((t) => t.text).join(" ");
+    for (const name of ["1. Old address: ZIP code", "2. New address: ZIP code"]) expect(text).toContain(name);
+  });
+
   it("neither sends people to the office nor tells them to sign if the form looks like a scam", async () => {
     const sign = field({ id: "sign", label: "Signature", type: "signature" });
     const explanations = { sign: { english: "You can ask the office.", translated: "Puede preguntar en la oficina." } };

@@ -8,6 +8,7 @@ import { totalPaidPrice, type UsageRecord } from "@/lib/ai/models";
 import type { AppError } from "@/lib/errors";
 import { isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import { isSuspicious, sortFlags } from "@/lib/form/fine-print";
+import { namesOf } from "@/lib/form/names";
 import type { Answer, Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, isOnPaper, isTaken, validateForm } from "@/lib/form/state";
 import { chosenOptions, MANY, textForPaper } from "@/lib/form/values";
@@ -49,6 +50,7 @@ export function Finish({
   const complete = report.openRequired.length + report.openOptional.length === 0;
   const scanOpen = scan.waiting || scan.failed.length > 0;
   const { byField, loose } = sortFlags(form, finePrint);
+  const nameOf = namesOf(form.fields);
   /** Then nobody is told to print and sign the form, or to ask the office. */
   const isSuspect = isSuspicious(form, finePrint);
 
@@ -114,7 +116,7 @@ export function Finish({
                 {report.forThePerson.map((field) => (
                   <li key={field.id}>
                     <b lang={form.language} dir="auto">
-                      {field.label}
+                      {nameOf(field)}
                     </b>
                     <Reasons t={t} language={language} flags={byField.get(field.id) ?? []} />
                     <span>
@@ -169,6 +171,7 @@ export function Finish({
                     language={language}
                     form={form}
                     field={field}
+                    name={nameOf(field)}
                     answer={answers[field.id]}
                     byHand={notPlaced.has(field.id)}
                     onSave={(value) => onEdit(field.id, value)}
@@ -189,12 +192,14 @@ function AnswerRow({
   language,
   form,
   field,
+  name,
   answer,
   byHand,
   onSave,
 }: ScreenProps & {
   form: FormDoc;
   field: FormField;
+  name: string;
   answer: Answer | undefined;
   byHand: boolean;
   onSave: (value: string | null) => boolean;
@@ -219,12 +224,13 @@ function AnswerRow({
   return (
     <li>
       <p className="answer-label" lang={form.language} dir="auto">
-        {field.label}
+        {name}
       </p>
       {editing ? (
         <Editor
           t={t}
           field={field}
+          name={name}
           value={answer?.status === "answered" ? answer.value : ""}
           onCancel={() => setEditing(false)}
           onSave={(value) => {
@@ -253,7 +259,7 @@ function AnswerRow({
             {answer?.via !== "on_form" && (
               <button type="button" className="link" onClick={() => setEditing(true)}>
                 {t("change")}
-                <span className="visually-hidden">: {field.label}</span>
+                <span className="visually-hidden">: {name}</span>
               </button>
             )}
           </div>
@@ -276,12 +282,14 @@ function AnswerRow({
 function Editor({
   t,
   field,
+  name,
   value,
   onSave,
   onCancel,
 }: {
   t: ScreenProps["t"];
   field: FormField;
+  name: string;
   value: string;
   onSave: (value: string | null) => boolean;
   onCancel: () => void;
@@ -300,7 +308,7 @@ function Editor({
     <form className="editor" onSubmit={submit}>
       {field.type === "choice_one" || field.type === "choice_many" || field.type === "checkbox" ? (
         <fieldset>
-          <legend className="visually-hidden">{field.label}</legend>
+          <legend className="visually-hidden">{name}</legend>
           {(field.type === "checkbox"
             ? [
                 { value: "yes", label: t("yes") },
@@ -333,10 +341,10 @@ function Editor({
           })}
         </fieldset>
       ) : field.type === "long_text" || field.type === "address" ? (
-        <textarea aria-label={field.label} rows={3} value={draft} dir="auto" {...AS_TYPED} onChange={(e) => setDraft(e.target.value)} />
+        <textarea aria-label={name} rows={3} value={draft} dir="auto" {...AS_TYPED} onChange={(e) => setDraft(e.target.value)} />
       ) : (
         <input
-          aria-label={field.label}
+          aria-label={name}
           type={field.type === "date" && /^(\d{4}-\d{2}-\d{2})?$/.test(draft) ? "date" : "text"}
           inputMode={field.type === "number" || field.type === "money" ? "decimal" : undefined}
           value={draft}

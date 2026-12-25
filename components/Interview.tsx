@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayValue, maskNumbersInText } from "@/lib/form/mask";
 import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
+import { namesOf, partsToName } from "@/lib/form/names";
 import { progress } from "@/lib/form/state";
 import { textForPaper } from "@/lib/form/values";
 import { LANGUAGES } from "@/lib/i18n/languages";
@@ -42,6 +43,8 @@ export function Interview({
   const field = form.fields.find((f) => f.id === reply?.field_id) ?? null;
   const lastSaved = form.fields.find((f) => f.id === saved.at(-1)) ?? null;
   const shown = (busy ? (lastSaved ?? field) : field) ?? form.fields[0];
+  const part = shown && partsToName(form.fields).get(shown.id);
+  const nameOf = namesOf(form.fields);
   const page = pages[(shown?.page ?? 1) - 1] ?? pages[0]!;
   const { done, total } = progress(form, answers);
   const finished = reply?.stage === "done" && !busy;
@@ -85,6 +88,11 @@ export function Interview({
         {shown && (
           <p className="caption">
             {t("onYourForm", { n: shown.page })}:{" "}
+            {part && (
+              <span lang={form.language} dir="auto">
+                {part}:{" "}
+              </span>
+            )}
             <b lang={form.language} dir="auto">
               {shown.label}
             </b>
@@ -118,7 +126,7 @@ export function Interview({
               return (
                 <p key={id} className="slip-line">
                   <span lang={form.language} dir="auto">
-                    {savedField.label}
+                    {nameOf(savedField)}
                   </span>
                   <b dir="auto">
                     {answer.status === "answered"

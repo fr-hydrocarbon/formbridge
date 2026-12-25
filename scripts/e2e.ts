@@ -827,6 +827,10 @@ const decisionRun: Run = {
       visit.check(await saysAtTheTop("reviewDecide"), "after taking a decision back, the line at the top is wrong");
       await visit.decide(label);
 
+      // This form asks for two ZIP codes. The part of the form says which one is meant.
+      const names = await page.locator(".field-label").allTextContents();
+      for (const part of ["Old address", "New address"]) visit.check(names.some((name) => name.startsWith(`${part}: ZIP code`)), `nothing says which ZIP code belongs to "${part}"`);
+
       // The marks on the paper are smaller than a finger, so a tap beside one counts. A screen reader finds the same questions in the list.
       const paper = page.locator(".paper-page").first();
       const position = await paper.evaluate((sheet) => {
