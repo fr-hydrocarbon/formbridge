@@ -19,7 +19,7 @@ import { startFakeGemini } from "../tests/helpers/fake-gemini";
 import { Film, joinScenes, VIEWPORT } from "./lib/film";
 import { loadLabels } from "./lib/labels";
 import { pdfToPages } from "./lib/node-pages";
-import { MARIA } from "./lib/people";
+import { MARIA, sayingFor } from "./lib/people";
 import { DESK, NUMBER, NUMBER_IS, photographForm } from "./lib/photo";
 import { headline, type EvalResult } from "./lib/report";
 import { createStandIn } from "./lib/stand-in";
@@ -228,7 +228,9 @@ async function clinic(film: Film, page: Page): Promise<void> {
 
   await film.cut(ready);
   film.say("The interview agent asks one question at a time, in Spanish. One sentence can answer two questions, and you see the answers land on your own paper.");
-  await reply((await question()).says);
+  // The agent may begin with either part of the name. A person says all of it.
+  const first = await question();
+  await reply(["first_name", "last_name"].includes(first.field.id) ? sayingFor(MARIA.facts.last_name!, 0) : first.says);
   await film.finishSpeaking();
 
   if (await goOnTo("dob")) {
