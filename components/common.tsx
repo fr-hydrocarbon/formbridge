@@ -107,21 +107,21 @@ export function Header({
   );
 }
 
-/** On every screen, in English and in the person's language. */
+/** On every screen, in the person's language and in English. */
 export function Banner({ language }: { language: LanguageCode }) {
   const own = translator(language)("disclaimer");
   return (
-    <aside className="banner" role="note">
+    <aside className="banner">
       <HandIcon />
       <p>
-        <span lang="en" dir="ltr">
-          {ENGLISH_DISCLAIMER}
-        </span>
         {own !== ENGLISH_DISCLAIMER && (
           <span lang={language} dir={LANGUAGES[language].dir}>
             {own}
           </span>
         )}
+        <span lang="en" dir="ltr">
+          {ENGLISH_DISCLAIMER}
+        </span>
       </p>
     </aside>
   );

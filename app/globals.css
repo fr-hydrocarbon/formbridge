@@ -23,6 +23,7 @@
   --look: #b23c07;
   --look-wash: #ffeadd;
   --round: 8px; /* What can be tapped is round. Paper has corners. */
+  --side: max(clamp(1rem, 4vw, 2.5rem), calc((100% - 78rem) / 2 + 2.5rem)); /* The bars at the top begin where the page begins. */
   --sheet-shadow: 0 1px 0 #b9c4d6, 0 18px 32px -20px rgb(20 32 58 / 0.45);
   --sans: var(--font-atkinson), "Noto Sans", "Segoe UI", "Nirmala UI", "Leelawadee UI", "PingFang SC", "Microsoft YaHei",
     system-ui, sans-serif;
@@ -157,7 +158,7 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* The steps stay in the middle, whatever is beside them. */
   align-items: center;
   gap: 1rem;
-  padding: 0.6rem clamp(1rem, 4vw, 2.5rem);
+  padding: 0.6rem var(--side);
   background: var(--ink);
   color: #fff;
 }
@@ -242,7 +243,7 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem clamp(1rem, 4vw, 2.5rem);
+  padding: 0.5rem var(--side);
   background: var(--pink-wash);
   border-bottom: 2px solid var(--pink);
   color: var(--pink-ink);
@@ -1889,6 +1890,9 @@ button.field-number {
 }
 /* Two short columns of languages, not a single one that never ends. */
 @media (max-width: 359px) {
+  html {
+    scroll-padding-top: 8.5rem; /* The warning takes more lines here. */
+  }
   .languages {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1911,6 +1915,10 @@ button.field-number {
 
 /* Zoomed in, or a phone on its side: nothing may stand in front of the little that fits. */
 @media (max-height: 480px) {
+  html {
+    scroll-padding-block: 1rem;
+  }
+  .banner,
   .next {
     position: static;
   }
