@@ -29,6 +29,26 @@ function endOfChoices({ box, options }: FormField, isRightToLeft: boolean): numb
   return Math.max(box!.x2, ...options.map((o) => (o.box ? o.box.x2 + (isRightToLeft ? 0 : letter * (o.label.length + 1)) : 0)));
 }
 
+/** How far beside a question a tap can land and still mean it, in pixels. */
+const REACH = 20;
+
+/**
+ * On a phone the marks are smaller than a finger, and some lie close together. So a tap on the page means the question
+ * that is nearest. Its number can stand outside of its line. A number that is hit counts more than a line that is hit.
+ */
+function nearestMark(page: HTMLElement, x: number, y: number): string | undefined {
+  let nearest: HTMLElement | null = null;
+  let least = REACH;
+  for (const mark of page.querySelectorAll<HTMLElement>(".paper-marker")) {
+    for (const part of [mark, mark.firstElementChild!]) {
+      const { left, right, top, bottom } = part.getBoundingClientRect();
+      const away = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)) - (part === mark ? 0 : 1);
+      if (away <= least) [nearest, least] = [mark, away];
+    }
+  }
+  return nearest?.dataset.id;
+}
+
 /**
  * The person's own paper, with their answers appearing on it in blue ink. It can show the
  * whole page, or follow one question and zoom in on where it is. A close-up is for a small
@@ -83,6 +103,15 @@ export function PagePaper({
           aspectRatio: `${page.width} / ${page.height}`,
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
         }}
+        // With marks, the page is a picture to look at and to tap on. The list beside it says the same in words.
+        aria-hidden={onPick ? true : undefined}
+        onClick={
+          onPick &&
+          ((event) => {
+            const id = nearestMark(event.currentTarget, event.clientX, event.clientY);
+            if (id) onPick(id);
+          })
+        }
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, there is nothing to optimise */}
         <img src={page.url} alt="" draggable={false} />
@@ -98,10 +127,9 @@ export function PagePaper({
           const isTick = wide < 0.04;
           const end = !isTick && field.options.length > 0 ? endOfChoices(field, isRightToLeft) : 1;
           return (
-            <button
+            <span
               key={marker.id}
-              type="button"
-              tabIndex={-1}
+              data-id={marker.id}
               className={[
                 "paper-marker",
                 `paper-marker--${marker.tone}`,
@@ -111,11 +139,9 @@ export function PagePaper({
                 .filter(Boolean)
                 .join(" ")}
               style={place(box, steepness(field))}
-              onClick={() => onPick?.(marker.id)}
-              aria-label={String(marker.number)}
             >
               <span style={end < 0.95 ? { left: `calc(${((end - box.x1) / wide) * 100}% + 0.25em)` } : undefined}>{marker.number}</span>
-            </button>
+            </span>
           );
         })}
       </div>

@@ -822,6 +822,16 @@ const decisionRun: Run = {
       visit.check((await open.count()) === 1, "a decision cannot be taken back");
       visit.check(await saysAtTheTop("reviewDecide"), "after taking a decision back, the line at the top is wrong");
       await visit.decide(label);
+
+      // The marks on the paper are smaller than a finger, so a tap beside one counts. A screen reader finds the same questions in the list.
+      const paper = page.locator(".paper-page").first();
+      const position = await paper.evaluate((sheet) => {
+        const [all, line] = [sheet, sheet.querySelector(".paper-marker")!].map((part) => part.getBoundingClientRect()) as [DOMRect, DOMRect];
+        return { x: line.left + line.width / 2 - all.left, y: line.bottom + 3 - all.top };
+      });
+      await paper.click({ position });
+      visit.check((await page.locator(".paper-marker").first().getAttribute("class"))!.includes("is-focus"), "a tap right below a line on the paper does not choose its question");
+      visit.check((await page.getByRole("button", { name: /^\d+$/ }).count()) === 0, "the marks on the paper are buttons that are only called by a number");
       await visit.button("startQuestions").click();
       await page.locator("main.interview").waitFor();
       await visit.close();

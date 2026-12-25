@@ -1098,6 +1098,7 @@ button:disabled {
   width: 100%;
   transform-origin: 0 0;
   background: var(--sheet);
+  -webkit-tap-highlight-color: transparent; /* A tap is about one question, not about the whole page. */
 }
 .paper-frame--follow .paper-page {
   transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
@@ -1114,11 +1115,10 @@ button:disabled {
 }
 .paper-marker {
   position: absolute;
-  padding: 0;
   border: 0 solid var(--pen);
   border-bottom-width: 1.5px;
-  border-radius: 0;
   background: rgb(31 63 191 / 0.1);
+  cursor: pointer;
 }
 .paper-marker--tick {
   border-width: 1.5px;
@@ -1135,6 +1135,7 @@ button:disabled {
   font-size: clamp(9px, 1.95cqi, 12px);
   font-weight: 700;
   line-height: 1.6;
+  text-align: center;
 }
 /* Behind the last choice, not on top of the words and boxes. PagePaper.tsx knows where they end. */
 .paper-marker--choices span {
