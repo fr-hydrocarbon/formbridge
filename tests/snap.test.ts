@@ -232,6 +232,23 @@ describe("a model whose places drift", () => {
     const written = snapToPaper(fields, draw()).find((f) => f.id === "left772")!;
     expect(Math.abs(pixels(written).bottom - 772)).toBeLessThanOrEqual(8);
   });
+
+  it("leaves writing on its line when the model is only off about the empty places", () => {
+    const seen = new Set(["left372", "right452", "left772", "right1012"]);
+    const right = read(() => 0);
+    const fields = read(() => 50).map((f, i) => (seen.has(f.id) ? { ...right[i]!, existingValue: "Rosa" } : f));
+    const placed = snapToPaper(fields, draw());
+    expect(missed(placed).map((f) => f.id)).toEqual([]);
+    for (const f of placed.filter((f) => seen.has(f.id))) expect(f.box).toEqual(right.find((r) => r.id === f.id)!.box);
+  });
+
+  it("draws the mark on writing along its line on a tilted photo", () => {
+    const page = new Drawing().line(200, 900, 380, -28);
+    const written = text("a", 210, 330, 700, 372, { existingValue: "Rosa" });
+    const [placed] = snapToPaper([written], page);
+    expect(placed!.box).toEqual(written.box);
+    expect(placed!.tilt).toBeCloseTo((-28 / 700) * (W / H), 2);
+  });
 });
 
 it("places the fields of both readers together, so that they never share a line", () => {

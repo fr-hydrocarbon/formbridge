@@ -41,8 +41,8 @@ export function snapToPaper(fields: readonly FormField[], { ink, boxes, rules }:
   return fields.map((field) => {
     const options = field.options.map((option, i) => ({ ...option, box: ticks.get(`${field.id}/${i}`) ?? option.box }));
     const written = field.existingValue !== null && field.box && !options.length && field.type !== "checkbox";
-    const box = written ? moved(field.box!, drift(((field.box!.y1 + field.box!.y2) / 2) * ink.height) / ink.height) : frameAround(field, options);
-    return { ...field, box: ticks.get(field.id) ?? box, ...spaces.get(field.id), options };
+    if (written) return { ...field, ...placeOfWriting(field.box!, drift(((field.box!.y1 + field.box!.y2) / 2) * ink.height), rules, ink) };
+    return { ...field, box: ticks.get(field.id) ?? frameAround(field, options), ...spaces.get(field.id), options };
   });
 }
 
@@ -574,6 +574,21 @@ function cheapest(cost: readonly (readonly number[])[]): number[] {
   const result = zeros(rows - 1);
   for (let c = 1; c <= columns; c++) if (rowOf[c]) result[rowOf[c]! - 1] = c - 1;
   return result;
+}
+
+/**
+ * A model sees writing, so it mostly knows where that is, even if it is off about the empty places
+ * around it. So writing only goes along with them if that does not take it away from its printed line.
+ */
+function placeOfWriting(box: Box, drift: number, rules: readonly Rule[], { width, height }: Ink): Space {
+  const middle = ((box.x1 + box.x2) / 2) * width;
+  const lines = rules.filter((r) => r.left <= middle && r.right >= middle && r.right - r.left > (box.x2 - box.x1) * width * 0.6);
+  const nearest = ({ y2 }: Box) =>
+    lines.map(({ slope, yAt }) => ({ slope, away: Math.abs(yAt(middle) - y2 * height) })).sort((a, b) => a.away - b.away)[0] ?? { slope: 0, away: Infinity };
+  const there = moved(box, drift / height);
+  const place = nearest(box).away < nearest(there).away ? box : there;
+  const { slope, away } = nearest(place);
+  return Math.abs(slope) < 0.002 || away > height * 0.012 ? { box: place } : { box: place, tilt: (slope * width) / height };
 }
 
 /**
