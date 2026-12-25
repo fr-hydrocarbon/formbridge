@@ -18,7 +18,7 @@ FormBridge helps people who struggle with paper forms to understand them and fil
 - **It reads what you agree to** and marks it before you sign. It also says when a form looks like a scam.
 - **Measured, with every mistake in the open:** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 69 of 70 facts right after five interviews.
 
-**Try it in two minutes:** open the live demo, choose a language, take the sample *Clinic: new patient*, tap *Read my form* and then *Start the questions*. Answer "My name is Maria Lopez and I was born on 3/4/1988". The name lands on the paper. The date does not, because it can be two different days, so FormBridge asks which one you mean.
+**Try it in two minutes:** open the live demo, choose a language and take the sample *Credit union: corrected number*. Somebody wrote one digit over another, the two AI models did not read the same number, and you decide. Then start over with *Clinic: new patient*, tap *Read my form* and *Start the questions*. Answer "My name is Maria Lopez and I was born on 3/4/1988". The name lands on the paper. The date does not, because it can be two different days, so FormBridge asks which one you mean.
 
 ## The problem, and who has it
 

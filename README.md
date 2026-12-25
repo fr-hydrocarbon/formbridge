@@ -25,8 +25,8 @@ Built for ForgeHacks December 2026, track *AI for Social Good*.
 
 You need no form of your own, and made-up answers are fine.
 
-1. Open the [live demo](https://formbridge-tawny.vercel.app), choose a language, take the sample **Clinic: new patient** and tap **Read my form**. This page has been read before, so the result is there within seconds.
-2. On the review screen, look at **You may have to pay** and **You give permission**. Then tap **Start the questions**.
+1. Open the [live demo](https://formbridge-tawny.vercel.app), choose a language, take the sample **Credit union: corrected number** and tap **Read my form**. Somebody wrote one digit over another, and the two AI models did not read the same number. Look at the writing and decide. (The samples have been read before, so the result is there within seconds.)
+2. Start over with the sample **Clinic: new patient**. On the review screen, look at **You may have to pay** and **You give permission**. Then tap **Start the questions**.
 3. Answer: *My name is Maria Lopez and I was born on 3/4/1988.* The name lands on the paper. The date does not, because it can be two different days. FormBridge asks which one you mean.
 4. Tap **Stop here and see my form**, and download the PDF.
 5. Start over with the sample **"You have won a prize"** to see what the app says about a form that nobody should fill in.
@@ -43,7 +43,7 @@ FormBridge is for those people, and for the relatives, librarians and volunteers
 ## What it does
 
 1. **Photo or PDF.** Up to 3 pages, from a phone or a computer. A page that was photographed sideways is turned by itself.
-2. **Review.** Two AI readers look at every question. Where they disagree, you see both readings and decide.
+2. **Review.** Two AI readers look at every question. Where they disagree, you see both readings under a close-up of your own paper, and you decide. Every decision can be taken back.
 3. **Fine print.** Another look at the page is only for what you agree to when you sign: having to pay, giving a permission, giving up a right. Each clause gets a reason in plain words. If the form wants a password, gift cards or money first, the app warns you.
 4. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence. Questions and explanations can be read aloud.
 5. **Finished form.** A PDF with your answers in the right places, and a sheet in your language: what only you can do, what to bring, and until when.

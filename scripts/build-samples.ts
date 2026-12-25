@@ -4,7 +4,7 @@
  * Needs Google Chrome. The three federal forms are downloaded into samples/source first.
  * The "phone photos" and the "handwriting" are simulated. samples/README.md says so too.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -243,8 +243,7 @@ function register(
   console.log(`${form.id}: ${fields.length} fields, ${file}`);
 }
 
-async function show(id: string, title: string, about: string) {
-  const label = labels[id]!;
+async function show(id: string, title: string, about: string, label: Pick<Label, "file" | "page_count"> = labels[id]!) {
   const isPdf = label.file.endsWith(".pdf");
   const pages = isPdf ? Array.from({ length: label.page_count }, (_, i) => `${id}-page${i + 1}.png`) : undefined;
   const thumbnail = `${id}-thumb.jpg`;
@@ -299,6 +298,9 @@ try {
 }
 
 await show("clinic-intake", "Clinic: new patient", "Clean scan with consent boxes");
+// Not one of the labelled forms: a photo from samples/hard, about which the two readers really disagreed.
+copyFileSync(path.join(root, "hard/corrected-3.jpg"), path.join(forms, "corrected-number.jpg"));
+await show("corrected-number", "Credit union: corrected number", "One digit written over another. The two readers disagree", { file: "corrected-number.jpg", page_count: 1 });
 await show("rent-help", "City: emergency rent help", "Phone photo with glare");
 await show("medicare-l564", "Medicare: proof of employment", "Real federal form, half of it for the employer");
 await show("medicare-l564-spanish", "Medicare: empleo (español)", "Real federal form in Spanish, 3 pages");

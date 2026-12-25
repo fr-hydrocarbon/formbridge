@@ -57,6 +57,9 @@ export async function createStandIn(options: { paceMs?: number } = {}) {
       }
     }),
   );
+  // The sample with the corrected digit shows the same form, as a photo on a table.
+  const corrected = known.find((k): k is KnownPage => "label" in k && k.label.id === "address-change")!;
+  known.push({ ...corrected, print: await fingerprint(readFileSync(path.join(SAMPLES_DIR, "forms/corrected-number.jpg"))) });
   const notForm = async (file: string) => fingerprint(readFileSync(path.join(SAMPLES_DIR, "not-forms", file)));
   known.push(
     { refuse: "not_a_form", problem: "This is a receipt from a cafe.", print: await notForm("receipt.jpg") },
