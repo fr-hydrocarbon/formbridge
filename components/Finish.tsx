@@ -74,7 +74,7 @@ export function Finish({
       <div className="finish-head">
         <h1>{complete && officeHelps ? t("finishTitle") : t("finishTitleOpen")}</h1>
         {officeHelps && <p className="lead">{t("finishHelp")}</p>}
-        <ScamWarning t={t} finePrint={finePrint} />
+        <ScamWarning t={t} language={language} finePrint={finePrint} />
         <div className="row">
           <button type="button" className="button button--main" disabled={making} onClick={() => void download()}>
             <DownloadIcon />

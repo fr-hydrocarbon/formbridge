@@ -71,7 +71,7 @@ export function Interview({
 
   return (
     <main className="screen interview">
-      <ScamWarning t={t} finePrint={finePrint} />
+      <ScamWarning t={t} language={language} finePrint={finePrint} />
       <div className="interview-paper">
         <PagePaper
           page={page}

@@ -109,6 +109,14 @@ export function Header({
   );
 }
 
+/** The English words in small type, for a helper who does not speak the person's language. Not if they are `shown` already. */
+export const InEnglish = ({ text, shown }: { text: string; shown?: string }) =>
+  text === shown ? null : (
+    <p className="in-english" lang="en" dir="ltr">
+      {text}
+    </p>
+  );
+
 /** On every screen, in the person's language and in English. */
 export function Banner({ language }: { language: LanguageCode }) {
   const own = translator(language)("disclaimer");

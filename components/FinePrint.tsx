@@ -1,10 +1,11 @@
 "use client";
 
+import { Fragment } from "react";
 import { looksLikeScam } from "@/lib/form/fine-print";
 import type { FinePrint, Flag, Reminder } from "@/lib/form/schema";
 import type { LanguageCode } from "@/lib/i18n/languages";
 import { RISK_TITLES } from "@/lib/i18n/strings";
-import type { ScreenProps } from "./common";
+import { InEnglish, type ScreenProps } from "./common";
 import { HandIcon, LookIcon } from "./icons";
 import { Listen } from "./Listen";
 
@@ -13,13 +14,16 @@ export type ScanState = { waiting: boolean; failed: number[]; onRetry: () => voi
 
 const textFor = (language: LanguageCode, item: Reminder) => (language === "en" ? item.english : item.translated);
 
-/** Why to stop here: what kind of thing it is, and what it means for the person. */
-export const Reasons = ({ t, language, flags }: ScreenProps & { flags: readonly Flag[] }) =>
+/** Why to stop here: what kind of thing it is, and what it means for the person. With English below it, a helper understands it too. */
+export const Reasons = ({ t, language, flags, withEnglish = false }: ScreenProps & { flags: readonly Flag[]; withEnglish?: boolean }) =>
   flags.map((flag) => (
-    <p key={`${flag.kind} ${flag.quote}`} className="reason" lang={language} dir="auto">
-      <b>{t(RISK_TITLES[flag.kind])}</b>
-      {textFor(language, flag)} <Listen t={t} language={language} text={`${t(RISK_TITLES[flag.kind])}. ${textFor(language, flag)}`} />
-    </p>
+    <Fragment key={`${flag.kind} ${flag.quote}`}>
+      <p className="reason" lang={language} dir="auto">
+        <b>{t(RISK_TITLES[flag.kind])}</b>
+        {textFor(language, flag)} <Listen t={t} language={language} text={`${t(RISK_TITLES[flag.kind])}. ${textFor(language, flag)}`} />
+      </p>
+      {withEnglish && <InEnglish text={flag.english} shown={textFor(language, flag)} />}
+    </Fragment>
   ));
 
 /** Sentences on the page that belong to no question of their own. */
@@ -45,7 +49,7 @@ export function LooseFlags({
               <q lang={formLanguage} dir="auto">
                 {flag.quote}
               </q>
-              <Reasons t={t} language={language} flags={[flag]} />
+              <Reasons t={t} language={language} flags={[flag]} withEnglish />
               <p className="field-facts">{t("page", { n: flag.page })}</p>
             </div>
           </li>
@@ -79,15 +83,17 @@ export function ScanNote({ t, scan }: Pick<ScreenProps, "t"> & { scan: ScanState
 }
 
 /** The scan names what it sees. When that adds up to a warning is decided in code. */
-export function ScamWarning({ t, finePrint }: Pick<ScreenProps, "t"> & { finePrint: FinePrint }) {
+export function ScamWarning({ t, language, finePrint }: ScreenProps & { finePrint: FinePrint }) {
   if (!looksLikeScam(finePrint)) return null;
   return (
-    <div className="scam-warning" role="alert">
+    <div className="scam-warning">
       <LookIcon />
-      <div>
+      {/* The button stands outside of the alert. A screen reader would say all of it again whenever the button changes. */}
+      <div role="alert">
         <strong>{t("scamTitle")}</strong>
         <p>{t("scamText")}</p>
       </div>
+      <Listen t={t} language={language} text={`${t("scamTitle")}. ${t("scamText")}`} withLabel />
     </div>
   );
 }

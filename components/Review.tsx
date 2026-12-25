@@ -20,12 +20,14 @@ import {
 import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
 import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
-import type { StringKey } from "@/lib/i18n/strings";
-import { gently, goOnFrom, useKeepPlace, type ScreenProps } from "./common";
+import { translator, type StringKey } from "@/lib/i18n/strings";
+import { gently, goOnFrom, InEnglish, useKeepPlace, type ScreenProps } from "./common";
 import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
 import { PagePaper, type Marker } from "./PagePaper";
+
+const english = translator("en");
 
 /** Shows every question that was found, how sure the readers are, and every disagreement. */
 export function Review({
@@ -157,6 +159,7 @@ export function Review({
           field,
           <Decision
             t={t}
+            language={language}
             formLanguage={form.language}
             field={field}
             count={fields.length}
@@ -176,9 +179,12 @@ export function Review({
         card: item(
           field,
           <div className="decision">
-            <p>
-              <strong>{t("onlySecond")}</strong>
-            </p>
+            <div>
+              <p>
+                <strong>{t("onlySecond")}</strong> <Listen t={t} language={language} text={t("onlySecond")} />
+              </p>
+              <InEnglish text={english("onlySecond")} shown={t("onlySecond")} />
+            </div>
             {closeUp(field)}
             <div className="row">
               <button
@@ -226,7 +232,7 @@ export function Review({
 
   return (
     <main className="screen review">
-      <ScamWarning t={t} finePrint={finePrint} />
+      <ScamWarning t={t} language={language} finePrint={finePrint} />
       <div className="review-head">
         <h1>{t("reviewTitle")}</h1>
         {form.title && (
@@ -234,7 +240,11 @@ export function Review({
             {form.title}
           </p>
         )}
-        {summary && <p className="lead">{summary}</p>}
+        {summary && (
+          <p className="lead">
+            {summary} <Listen t={t} language={language} text={summary} />
+          </p>
+        )}
       </div>
       <div className="review-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
         {pages.map((page, i) => (
@@ -252,10 +262,9 @@ export function Review({
       </div>
 
       <div className="review-list">
-        {decoys.caught < decoys.planted && <Notice>{t("decoyWarning")}</Notice>}
+        {decoys.caught < decoys.planted && <Notice t={t} language={language} text={t("decoyWarning")} />}
         {form.textAimedAtAi.length > 0 && (
-          <Notice>
-            {t("aiTextFound")} {askTheOffice && t("askWhyItIsThere")}
+          <Notice t={t} language={language} text={askTheOffice ? `${t("aiTextFound")} ${t("askWhyItIsThere")}` : t("aiTextFound")}>
             {form.textAimedAtAi.map((text) => (
               <q key={text} lang={form.language} dir="auto">
                 {text}
@@ -353,10 +362,13 @@ export function Review({
   );
 }
 
-const Notice = ({ children }: { children: ReactNode }) => (
+const Notice = ({ t, language, text, children }: ScreenProps & { text: string; children?: ReactNode }) => (
   <div className="notice">
     <LookIcon />
-    <div>{children}</div>
+    <div>
+      {text} <Listen t={t} language={language} text={text} />
+      {children}
+    </div>
   </div>
 );
 
@@ -390,6 +402,9 @@ function FieldItem({
   const confidence = { high: t("sure"), medium: t("someDoubt"), low: t("unsure") }[field.confidence];
   const help = explanation && (language === "en" ? explanation.english : explanation.translated);
   const reserved = handsOff(field);
+  /** What only the person can do, and what there is to decide: a helper has to understand that as well. */
+  const isReserved = reserved !== null && reserved !== "someone_else";
+  const isInEnglish = formLanguage.startsWith("en");
   const todo =
     reserved &&
     {
@@ -419,12 +434,16 @@ function FieldItem({
           {field.required && <em lang={language}>{t("required")}</em>}
         </p>
         {flags ? (
-          <Reasons t={t} language={language} flags={flags} />
+          <Reasons t={t} language={language} flags={flags} withEnglish={isReserved || Boolean(children)} />
         ) : (
           help && (
-            <p className="field-help" lang={language} dir="auto">
-              {help} <Listen t={t} language={language} text={help} />
-            </p>
+            <>
+              <p className="field-help" lang={language} dir="auto">
+                {help} <Listen t={t} language={language} text={help} />
+              </p>
+              {/* In a decision, below a question that is in English itself, it would only say the same again. */}
+              {(isReserved || (children && !isInEnglish)) && <InEnglish text={explanation.english} shown={help} />}
+            </>
           )
         )}
         {field.options.length > 0 && (
@@ -570,6 +589,7 @@ function bothReadings(t: ScreenProps["t"], field: FormField): [first: ReactNode,
 /** Both readings, one below the other, so that their digits line up. The app never picks one. */
 function Decision({
   t,
+  language,
   formLanguage,
   field,
   count,
@@ -578,8 +598,7 @@ function Decision({
   onSecond,
   onRemove,
   onLeave,
-}: {
-  t: ScreenProps["t"];
+}: ScreenProps & {
   formLanguage: string;
   field: FormField;
   /** How many questions this one decision is about. */
@@ -593,21 +612,20 @@ function Decision({
 }) {
   const issue = issueOf(field)!;
   const small = "button button--small";
+  const title = issue === "unreadable" ? "cannotRead" : "readersDisagree";
+  const why = (words: ScreenProps["t"]) => (count > 1 ? `${words(WHY[issue])} ${words("oneForAll", { n: count })}` : words(WHY[issue]));
+  const said = (words: ScreenProps["t"]) => `${words(title)}. ${why(words)}`;
+  const inEnglish = [said(english), SAID_BY_READER.includes(issue) && field.check!.reason].filter((text) => text && text !== said(t)).join(" ");
   const longest = Math.max(...readingsOf(t, field).map((reading) => reading?.length ?? 0));
 
   return (
     <div className="decision">
       <div>
-        <strong>{t(issue === "unreadable" ? "cannotRead" : "readersDisagree")}</strong>
+        <strong>{t(title)}</strong>
         <p>
-          {t(WHY[issue])}
-          {count > 1 && <> {t("oneForAll", { n: count })}</>}
+          {why(t)} <Listen t={t} language={language} text={said(t)} />
         </p>
-        {SAID_BY_READER.includes(issue) && field.check!.reason && (
-          <p className="in-english" lang="en" dir="ltr">
-            {field.check!.reason}
-          </p>
-        )}
+        {inEnglish && <InEnglish text={inEnglish} />}
       </div>
       {closeUp}
       {hasSecondReading(field) ? (

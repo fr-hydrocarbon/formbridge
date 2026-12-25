@@ -1539,7 +1539,7 @@ button.field-number {
   border-radius: var(--round);
   background: var(--look-wash);
 }
-.notice svg,
+.notice > svg,
 .error-note svg {
   margin-top: 0.1rem;
   color: var(--look);
@@ -1556,7 +1556,7 @@ button.field-number {
 .scam-warning {
   display: grid;
   grid-column: 1 / -1; /* Above everything, on a phone too. */
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.9rem;
   margin-top: 1rem;
   padding: 1.1rem 1.2rem;
@@ -1564,9 +1564,15 @@ button.field-number {
   background: var(--pink-ink);
   color: #fff;
 }
-.scam-warning svg {
+.scam-warning > svg {
   width: 1.9rem;
   height: 1.9rem;
+}
+.scam-warning > .listen {
+  align-self: center;
+}
+.scam-warning :focus-visible {
+  outline-color: var(--canary);
 }
 .scam-warning strong {
   font-size: 1.25rem;
@@ -1934,6 +1940,12 @@ button.field-number {
   }
 }
 @media (max-width: 860px) {
+  .scam-warning {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .scam-warning > .listen {
+    grid-column: 2;
+  }
   .review,
   .interview,
   .finish-sheets {

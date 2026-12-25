@@ -808,6 +808,10 @@ const decisionRun: Run = {
       visit.check(await open.first().locator(".paper-focus").isVisible(), "the decision does not show the place on the paper");
       const marked = await open.filter({ hasText: visit.t("differsValue") }).locator(".reading-card mark").allInnerTexts();
       visit.check(marked.join() === "8,6", `the readers differ in the last digit, but "${marked.join()}" is marked`);
+      // A helper who only speaks English has to understand it too.
+      const english = translator("en");
+      const forHelpers = await open.filter({ hasText: visit.t("differsValue") }).locator(".in-english").innerText();
+      visit.check(forHelpers === `${english("readersDisagree")}. ${english("differsValue")}`, `the decision says in English: "${forHelpers}"`);
       await page.waitForTimeout(800);
       await visit.accessible("review, a disagreement");
 
@@ -1239,6 +1243,14 @@ const speechRun: Run = {
         await reason.getByRole("button", { name: visit.t("stopListening") }).click();
         visit.check(!(await isSpeaking()), `${has}: did not stop`);
         await reason.getByRole("button", { name: visit.t("listen") }).waitFor();
+        // What there is to decide can be heard as well, and the line that says so at the top.
+        for (const [place, wanted] of [
+          [".review-head .lead", visit.t("reviewDecide")],
+          [".decision", visit.t("onlySecond")],
+        ] as const) {
+          await page.locator(place).first().locator(".listen").click();
+          visit.check((await spoken()).at(-1) === `${reader}: ${wanted}`, `${has}: at ${place} it said "${(await spoken()).at(-1)}"`);
+        }
         await visit.shot("speech-review");
         await visit.accessible("review, with voices");
       }
@@ -1259,6 +1271,17 @@ const speechRun: Run = {
       }
       await visit.close();
     }
+
+    // The most important words of all.
+    const scam = await Visit.start(browser, this.name, "es", { phone: true, prepare: withVoices(near) });
+    await scam.chooseLanguage();
+    await scam.openSample(labels.get("prize-scam")!);
+    await scam.button("readMyForm").click();
+    await scam.page.locator(".scam-warning .listen").click();
+    const heard = await scam.page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.at(-1));
+    scam.check(heard === `${near.name}: ${scam.t("scamTitle")}. ${scam.t("scamText")}`, `the warning is read aloud as "${heard}"`);
+    await scam.accessible("review, scam form with voices");
+    await scam.close();
   },
 };
 
