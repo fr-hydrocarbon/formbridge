@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { CDPSession, Locator, Page } from "playwright-core";
 
@@ -16,6 +16,10 @@ const HEIGHT = 1080;
 export const VIEWPORT = { width: WIDTH, height: PICTURE };
 
 type Cue = { from: number; to: number; text: string };
+
+/** If somebody has recorded the sentences already, the film gives each one the seconds that it really takes. */
+const RECORDED = path.resolve(import.meta.dirname, "../../.cache/voice/seconds.json");
+const SPOKEN: Record<string, number> = existsSync(RECORDED) ? JSON.parse(readFileSync(RECORDED, "utf8")) : {};
 
 /** A pointer that can be seen, and letters a quarter larger than normal, so that they can be read on a phone too. */
 const PROPS = `(() => {
@@ -86,8 +90,8 @@ export class Film {
   say(text: string): void {
     const last = this.cues.at(-1);
     if (last && last.to > this.time) last.to = this.time;
-    // About 14 characters a second are easy to read, and comfortable to speak.
-    this.cues.push({ from: this.time, to: this.time + Math.max(2, text.length / 13), text });
+    // Without a recording: about 13 characters a second are easy to read, and comfortable to speak.
+    this.cues.push({ from: this.time, to: this.time + (SPOKEN[text] ?? Math.max(2, text.length / 13)), text });
   }
 
   /** Waits until everything said so far has been said, and a little longer. */

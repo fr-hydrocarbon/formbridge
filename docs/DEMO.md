@@ -31,6 +31,8 @@ Film on a day with enough free requests left. They come back at midnight in Cali
 
 Play the film and read the sentences from the text file aloud while you record. Any app for voice recordings will do. Speak slowly. The caption changes when the next sentence is due.
 
+It also works the other way round. Record the sentences first, and write how many seconds each one takes into `.cache/voice/seconds.json`, as `{ "the sentence": 4.2 }`. The next film then gives every sentence that time.
+
 ## 3. Check the result
 
 - 2:30 to 2:50 long
