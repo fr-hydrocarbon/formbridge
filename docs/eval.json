@@ -1,5 +1,5 @@
 {
- "date": "2026-12-24",
+ "date": "2026-12-25",
  "rehearsal": false,
  "complete": true,
  "forms": [
@@ -379,7 +379,7 @@
    "explanations": {
     "count": 19,
     "failed": 0,
-    "grade": 3.1782480867721157,
+    "grade": 3.178248086772115,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -638,7 +638,7 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 4.0104804160486,
+    "grade": 4.010480416048599,
     "aboveGrade8": 2
    },
    "finePrint": {
@@ -814,8 +814,8 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 1,
-     "gemini-3.5-flash-lite": 1
+     "gemini-3.5-flash-lite": 1,
+     "gemini-3.1-flash-lite": 1
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1086,7 +1086,7 @@
    "explanations": {
     "count": 57,
     "failed": 0,
-    "grade": 3.4194185631235507,
+    "grade": 3.4194185631235516,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1403,14 +1403,15 @@
    "turns": 20,
    "finished": true,
    "rejected": {
-    "ambiguous_date": 1
+    "ambiguous_date": 1,
+    "wrong_language": 1
    },
    "facts": 24,
    "right": 24,
    "wrong": [],
-   "secondsPerTurn": 9.39555,
-   "paidPriceUsd": 0.06225291999999999,
-   "fromCache": true
+   "secondsPerTurn": 8.93905,
+   "paidPriceUsd": 0.05959511,
+   "fromCache": false
   },
   {
    "form": "medicare-l564",
@@ -1420,8 +1421,8 @@
    "turns": 6,
    "finished": true,
    "rejected": {
-    "bad_value": 1,
-    "not_asked": 1
+    "wrong_alphabet": 1,
+    "bad_value": 1
    },
    "facts": 9,
    "right": 8,
@@ -1437,12 +1438,12 @@
       "Yousef Hadad",
       "Yusuf Hadad"
      ],
-     "got": "يوسف حداد"
+     "got": null
     }
    ],
-   "secondsPerTurn": 8.597833333333334,
-   "paidPriceUsd": 0.02267588,
-   "fromCache": true
+   "secondsPerTurn": 10.336833333333333,
+   "paidPriceUsd": 0.02285362,
+   "fromCache": false
   },
   {
    "form": "address-change",
@@ -1455,9 +1456,9 @@
    "facts": 3,
    "right": 3,
    "wrong": [],
-   "secondsPerTurn": 5.61625,
-   "paidPriceUsd": 0.0078838,
-   "fromCache": true
+   "secondsPerTurn": 21.3835,
+   "paidPriceUsd": 0.006695099999999999,
+   "fromCache": false
   },
   {
    "form": "school-bus",
@@ -1470,24 +1471,26 @@
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 4.424235294117647,
-   "paidPriceUsd": 0.050190989999999984,
-   "fromCache": true
+   "secondsPerTurn": 11.988999999999999,
+   "paidPriceUsd": 0.046756769999999996,
+   "fromCache": false
   },
   {
    "form": "rent-help",
    "about": "Chinese speaker, English rent help form",
    "heldOut": true,
    "language": "zh",
-   "turns": 17,
+   "turns": 18,
    "finished": true,
-   "rejected": {},
+   "rejected": {
+    "wrong_alphabet": 1
+   },
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 5.496352941176471,
-   "paidPriceUsd": 0.052871449999999987,
-   "fromCache": true
+   "secondsPerTurn": 9.5325,
+   "paidPriceUsd": 0.05289537,
+   "fromCache": false
   }
  ],
  "refusals": [

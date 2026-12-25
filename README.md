@@ -100,7 +100,7 @@ Some details that matter:
 ## Results
 
 <!-- eval:start -->
-Run on 2026-12-24. [Full report](docs/eval.md), with every mistake.
+Run on 2026-12-25. [Full report](docs/eval.md), with every mistake.
 
 | Measure | Result |
 | --- | ---: |
@@ -135,7 +135,7 @@ The line finder was built with these forms, so the two numbers about crosses and
 
 **One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form. Models and prompts were the same.
 
-**The interviews ran twice.** A correction to the line finder moved some frames a little, so all five conversations started again. Both times 69 of 70 facts were right, with a different mistake each time. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code.
+**The interviews ran three times.** First a correction to the line finder moved some frames a little, then the rules for the agent became stricter, so all five conversations started again. Every time 69 of 70 facts were right, with a different mistake each time. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code. In the third run it was refused, and then the agent left the name out altogether. Since then, that is refused as well.
 
 **The risk scan found all 23 clauses, each for the right reason, and raised no false alarm.** Ten of them are on the seven forms it had never been tuned on. That is a small number, so expect it to miss some in real life. It did miss one of seven reminders: the Spanish Medicare form says in two places that another form has to go with it, and the scan reported only one of them.
 
@@ -168,7 +168,7 @@ It can also do harm: of 656 places that were exactly right, it moved 6 to a wron
 
 ## What the first real runs changed
 
-We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs on 23 and 24 December 2026, not from the final measurement above:
+We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs between 23 and 25 December 2026, not from the final measurement above:
 
 | What happened | What we did |
 | --- | --- |
@@ -186,6 +186,10 @@ We built the app against a script that plays the AI. Real models then made mista
 | In that take, a corrected member number was printed over the handwriting that it corrects | The app no longer prints where one of the readers has seen writing. The answer sheet says that this one has to be done by hand |
 | In the next take, a stand-by model had placed a few answers almost a whole row too low. "Spanish" was printed over the heading of the next section | The finder first works out how far off the model is in each part of the page, from all lines and boxes there together ([numbers above](#where-the-ink-lands)) |
 | In the first take, a stand-by model also reported the footer of our own sample form as an order to the AI | The app only says so when the text names a machine or tells it to ignore something. In an alphabet other than Latin it cannot check that, and believes the reader |
+| On the next day it wrote "losartán de 50 mg, once a day" on the English form. Only half of that is translated | In front of a number, one such word is enough for a refusal |
+| A name in Arabic letters was refused, as it should be. Then the agent marked the question as skipped, and the name was missing | What the person has answered cannot be left out. The agent has to spell the name in Latin letters, or ask how it is written |
+| We read 216 groups of explanations and warnings before we stored them for the samples. One of them, for a French speaker, was in Spanish | The code now recognises the language of every explanation by its letters and small words ([`language.ts`](lib/text/language.ts)). A wrong one goes back to the model once, and after that the person gets it in English |
+| On a school form that a parent fills in for a child, the explanation said "the day you were born" | The explainer has to say whose answer it is. It also speaks to people formally now, in every language that knows the difference |
 
 ## Run it
 
@@ -246,7 +250,7 @@ ID-like numbers are masked on screen until you ask to see them.
 - At most 3 pages at a time, and one form at a time.
 - The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
 - Digits that somebody has written over are such a blind spot. Of six on [three test photos](samples/README.md), both readers got three wrong without any doubt. We asked them to report corrected handwriting, but they did not notice it, so we left that out again. Compare every number with your paper, above all the ones you have corrected.
-- The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day each for 3.1 and 3.5 Flash-Lite, 20 a day each for Helium, 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests, so a public demo on this plan has room for roughly 20 such interviews a day. The nine sample forms open without any: their readings are stored, and in English and Spanish the explanations and warnings too. Only the interview always asks the AI.
+- The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day each for 3.1 and 3.5 Flash-Lite, 20 a day each for Helium, 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests, so a public demo on this plan has room for roughly 20 such interviews a day. The nine sample forms open without any: their readings are stored, and in English, Spanish, Chinese, French, Hindi, Arabic and Bengali the explanations and warnings too. Only the interview always asks the AI.
 - On the free plan, visitors from the European Economic Area, Switzerland and the UK can only open the sample forms, whose readings are stored. For anything else the app would have to ask the AI, and Google's terms want the paid plan there. The app says so, and shows the way to the video.
 - No native speaker has checked the other 14 languages yet. The buttons and notices were written with an AI coding tool. Other models then checked them, mostly by turning them back into English without seeing the original. That led to 76 corrections, such as a Korean headline that said "in plain language" instead of "in your language". It does not replace a person who speaks the language. The texts are in [`lib/i18n/text`](lib/i18n/text), one file for each language. The questions and explanations are written by the model while you use the app.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.

@@ -1,4 +1,4 @@
-# Eval results, 2026-12-24
+# Eval results, 2026-12-25
 
 All forms were scored from model answers that an earlier run had stored. Times and prices are those of the first time.
 
@@ -114,11 +114,11 @@ The agent was improved by watching some of them. The people marked “new” wer
 
 | Person | Facts right | Turns | Finished | Answers the app refused | Time per turn | Paid price |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Spanish speaker, English clinic form | 24/24 (100.0%) | 20 | yes | ambiguous_date ×1 | 10 s | $0.063 |
-| Arabic speaker, real Medicare form in English | 8/9 (88.8%) | 6 | yes | bad_value ×1, not_asked ×1 | 9 s | $0.023 |
-| English speaker, form already half filled in by hand | 3/3 (100.0%) | 4 | yes | none | 6 s | $0.008 |
-| French speaker, English school bus form (new) | 17/17 (100.0%) | 17 | yes | none | 5 s | $0.051 |
-| Chinese speaker, English rent help form (new) | 17/17 (100.0%) | 17 | yes | none | 6 s | $0.053 |
+| Spanish speaker, English clinic form | 24/24 (100.0%) | 20 | yes | ambiguous_date ×1, wrong_language ×1 | 9 s | $0.060 |
+| Arabic speaker, real Medicare form in English | 8/9 (88.8%) | 6 | yes | wrong_alphabet ×1, bad_value ×1 | 11 s | $0.023 |
+| English speaker, form already half filled in by hand | 3/3 (100.0%) | 4 | yes | none | 22 s | $0.007 |
+| French speaker, English school bus form (new) | 17/17 (100.0%) | 17 | yes | none | 12 s | $0.047 |
+| Chinese speaker, English rent help form (new) | 17/17 (100.0%) | 18 | yes | wrong_alphabet ×1 | 10 s | $0.053 |
 
 ## Pictures that are not usable
 
@@ -144,4 +144,4 @@ The agent was improved by watching some of them. The people marked “new” wer
 - food-benefits: “Best way to reach you” was found, but its type is choice_one, not choice_many
 - address-change: listed “ID checked:”, which matches no labelled field
 - address-change: listed “Changed by:”, which matches no labelled field
-- interview, medicare-l564: “Applicant's name” should be “Youssef Haddad”, was “يوسف حداد”
+- interview, medicare-l564: “Applicant's name” should be “Youssef Haddad”, was blank
