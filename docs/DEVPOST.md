@@ -9,6 +9,17 @@ Copy the parts below into the submission form. Everything marked **TODO** has to
 
 ---
 
+## In short
+
+FormBridge helps people who struggle with paper forms to understand them and fill them in, in 15 languages. You take a photo, answer simple questions in your own language, and get the form back, filled in and ready to print.
+
+- **Nothing gets on the form without the person's own words.** The AI can only write through a tool, and ordinary code rejects every answer that no quote from the person backs up.
+- **Two different AI models read every page.** The second one never sees what the first one answered. Where they disagree, the person decides.
+- **It reads what you agree to** and marks it before you sign. It also says when a form looks like a scam.
+- **Measured, with every mistake in the open:** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 69 of 70 facts right after five interviews.
+
+**Try it in two minutes:** open the live demo, choose a language, take the sample *Clinic: new patient*, tap *Read my form* and then *Start the questions*. Answer "My name is Maria Lopez and I was born on 3/4/1988". The name lands on the paper. The date does not, because it can be two different days, so FormBridge asks which one you mean.
+
 ## The problem, and who has it
 
 A clinic, a school or a benefits office hands you a paper form. If you read slowly, or are still learning the language of the form, that sheet of paper can decide whether you get care, a place at school or help with the rent.

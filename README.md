@@ -1,5 +1,7 @@
 # FormBridge
 
+[![Checks](https://github.com/fr-hydrocarbon/formbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/fr-hydrocarbon/formbridge/actions/workflows/ci.yml)
+
 **Paper forms, in your language.** Take a photo of a form. FormBridge explains each question, asks for your answers in your language, and gives you a filled form to print and sign.
 
 Built for ForgeHacks December 2026, track *AI for Social Good*.
@@ -9,6 +11,23 @@ Built for ForgeHacks December 2026, track *AI for Social Good*.
 - Screenshots: TODO (made by `npm run e2e -- --real`, so that they show real answers)
 
 > This is not legal, medical, or immigration advice. Confirm with the issuing office before submitting. FormBridge never submits anything.
+
+## In short
+
+- **Nothing gets on the form without your own words.** The AI can only write through a tool, and ordinary code rejects every answer that no quote from you backs up.
+- **Two different AI models read every page.** The second one never sees what the first one answered. Where they disagree, you see both readings and decide.
+- **It reads what you agree to.** Having to pay, giving a permission and giving up a right are marked before you sign. If a form asks for passwords or gift cards, the app warns you.
+- **Measured, with every mistake in the open.** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 69 of 70 facts right after five interviews. [All results](#results).
+
+## Try it in two minutes
+
+You need no form of your own, and made-up answers are fine.
+
+1. Open the [live demo](https://formbridge-tawny.vercel.app), choose a language, take the sample **Clinic: new patient** and tap **Read my form**. This page has been read before, so the result is there within seconds.
+2. On the review screen, look at **You may have to pay** and **You give permission**. Then tap **Start the questions**.
+3. Answer: *My name is Maria Lopez and I was born on 3/4/1988.* The name lands on the paper. The date does not, because it can be two different days. FormBridge asks which one you mean.
+4. Tap **Stop here and see my form**, and download the PDF.
+5. Start over with the sample **"You have won a prize"** to see what the app says about a form that nobody should fill in.
 
 ## The problem
 
@@ -62,7 +81,7 @@ Some details that matter:
 - **Ink lands where a person would write.** Models only know roughly where a place is on the page, and a stand-by model can be a whole line off. So the browser takes that place as a hint, finds the printed line or tick box in the picture, and writes along it, even if the photo is tilted ([`snap.ts`](lib/image/snap.ts)). This is plain image processing without AI. It runs in the background on the person's device, and it is [measured separately](#where-the-ink-lands).
 - **Pictures, not PDFs.** Every page is sent as a picture of about 1,700 × 2,200 px at the highest detail setting, turned upright first. PDF pages are drawn in the browser for this, so a scan and a PDF go the same way ([`fit.ts`](lib/image/fit.ts)).
 - **Text on a form is data.** Forms can contain sentences that try to steer an AI. Form text only ever reaches a model as a picture, a tool result or a JSON value, never as part of a system prompt. If a page has text aimed at AI tools, the person is shown that text. One of the samples is a scam form that does this.
-- **Made for a cheap phone.** "Back" goes one screen back instead of losing every answer. Photos come out upright however the phone was held. A broken connection is called by its name, and the last step, making the PDF, works without one. The browser tests go through all of this, measure every screen in all 15 languages down to 320 pixels wide, and run in the engines of Chrome, Safari and Firefox.
+- **Made for a cheap phone.** "Back" goes one screen back instead of losing every answer. Photos come out upright however the phone was held. A broken connection is called by its name, and the last step, making the PDF, works without one. The browser tests go through all of this, measure every screen in all 15 languages down to 320 pixels wide, and run in the engines of Chrome, Safari and Firefox. On all six screens they also look for accessibility mistakes with axe (WCAG A and AA) and find none. That does not replace a test with people who use a screen reader.
 - **Read aloud on the device.** Questions, explanations and warnings can be read aloud. Some voices of a browser send the text to a server first, and a question can repeat something you said. So only voices that live on the device are used, and where there is none for a language, the button is not there ([`speech.ts`](lib/client/speech.ts)).
 - **Parts for someone else.** Many forms have a section for an employer or a doctor. FormBridge recognises these, leaves them empty and tells you whom to take the form to.
 
@@ -197,7 +216,7 @@ For the same journeys in the engine that Safari and every iPhone use, run `npx p
 
 **Never sent anywhere:** the original file and the finished PDF. Pages are prepared, and the PDF is made, in your browser.
 
-**Not stored by FormBridge:** your form, your answers, or anything else about you. There is no database and no account. The conversation lives in your browser tab. It travels to the server with each answer, signed so that it cannot be altered, and comes back. Closing the tab deletes it. The server log has the size and time of each call, never any text. The only answers that may be stored are those for the sample forms, so that the demo is fast.
+**Not stored by FormBridge:** your form, your answers, or anything else about you. There is no database and no account. The conversation lives in your browser tab. It travels to the server with each answer, signed so that it cannot be altered, and comes back. The tab also remembers the language you chose. Closing it deletes both. The server log has the size and time of each call, never any text. The only answers that may be stored are those for the sample forms, so that the demo is fast.
 
 ID-like numbers are masked on screen until you ask to see them.
 
