@@ -152,7 +152,7 @@ async function clinic(film: Film, page: Page): Promise<void> {
 
   await page.goto(site);
   await film.action();
-  film.say("FormBridge starts with your language and a photo.");
+  film.say("FormBridge speaks 15 languages. It starts with yours, and with a photo of the form.");
   await film.hold(0.8);
   await film.click(page.getByRole("button", { name: "Español", exact: true }));
   await page.locator("main.add").waitFor();
