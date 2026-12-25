@@ -172,7 +172,9 @@ function Crossing({ t, language }: ScreenProps) {
               <em>{slip.said}</em>
             </span>
             <i>Date of birth (MM/DD/YYYY)</i>
-            <b className="writes">05/03/1988</b>
+            <b>
+              <span className="writes">05/03/1988</span>
+            </b>
             <svg className="crossing-arrow" viewBox="0 0 150 74">
               <path className="draws" d="M138 4C140 44 90 66 14 52" pathLength={1} />
               <path className="appears" d="M30 38L12 52l20 13" />

@@ -455,17 +455,35 @@ button:disabled {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: clamp(1.5rem, 5vw, 4.5rem);
-  align-items: center;
+  align-items: start;
   max-width: 78rem;
   margin: 0 auto;
   padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1rem, 4vw, 2.5rem);
   padding-top: clamp(1rem, min(4vw, 3.5svh), 3.5rem);
 }
-/* On a low screen the headline steps back, so that the first button is in sight without scrolling. */
+.hero-words {
+  container-type: inline-size;
+}
+/*
+ * On a low screen the headline steps back, so that the first button is in sight without scrolling.
+ * `--fit` is the size at which its longer line just fits into the column. Some languages need more words.
+ */
 .hero h1 {
-  font-size: clamp(1.8rem, min(0.95rem + 4.75vw, 9.5svh), 4.2rem);
+  font-size: clamp(1.8rem, min(0.95rem + 4.75vw, var(--fit, 12cqi), 9.5svh), 4.2rem);
   line-height: 1.02;
   letter-spacing: -0.03em;
+}
+.hero h1:is(:lang(es), :lang(fr), :lang(pt), :lang(tl)) {
+  --fit: 9.8cqi;
+}
+.hero h1:lang(ru) {
+  --fit: 9cqi;
+}
+/* Accents above and below the letters need room of their own. */
+.hero h1:lang(vi) {
+  --fit: 7.6cqi;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 .line {
   display: block;
@@ -602,6 +620,15 @@ button:disabled {
   background:
     linear-gradient(45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%),
     linear-gradient(-45deg, transparent 43%, var(--pen) 43% 57%, transparent 57%);
+  background-color: var(--sheet);
+  forced-color-adjust: none; /* High contrast would take the cross away. */
+}
+/* High contrast takes all colours and shadows away. Then this line becomes the edge of each paper. */
+.crossing-form,
+.crossing-slip,
+.crossing-slip em,
+.triplicate .copy {
+  outline: 1px solid transparent;
 }
 /* These rows only make the paper look like a form. With little room they are left out. */
 .blank--more {
@@ -618,7 +645,8 @@ button:disabled {
   border-color: var(--pink-ink);
 }
 .writes {
-  animation: ink-in 0.9s 1.5s steps(10) both;
+  display: inline-block;
+  animation: ink-in 0.6s 1.5s steps(10) both;
 }
 @keyframes ink-in {
   from {
