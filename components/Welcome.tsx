@@ -16,6 +16,23 @@ const ASKED: Partial<Record<LanguageCode, { asks: string; said: string }>> = {
   zh: { asks: "您的出生日期是哪天？", said: "1988年5月3日" },
   bn: { asks: "আপনার জন্ম তারিখ কত?", said: "৩ মে ১৯৮৮" },
 };
+/** Who fills in the form: a made-up name that is common among the people who read this, in the letters of the form. */
+const PATIENTS: Record<Exclude<LanguageCode, "en">, string> = {
+  es: "López, María",
+  ar: "Hassan, Mariam",
+  zh: "Wang, Wei",
+  vi: "Nguyen, Lan",
+  hi: "Kumar, Amit",
+  bn: "Akter, Fatema",
+  ur: "Khan, Ayesha",
+  fr: "Dupont, Marie",
+  pt: "Silva, Ana",
+  ht: "Pierre, Rose",
+  tl: "Dela Cruz, Juan",
+  ko: "Kim, Ji-hye",
+  ru: "Ivanova, Anna",
+  th: "Jaidee, Somchai",
+};
 /** Browsers do not know how people write a date in Haitian Creole. */
 const DATE_BY_HAND: Partial<Record<LanguageCode, string>> = { ht: "3 me 1988" };
 
@@ -29,7 +46,7 @@ function slipFor(language: LanguageCode, t: Translate) {
   const date = () =>
     DATE_BY_HAND[code] ??
     new Intl.DateTimeFormat(code, { dateStyle: "long", calendar: "gregory", timeZone: "UTC" }).format(Date.UTC(1988, 4, 3));
-  return { code, ...(ASKED[code] ?? { asks: t("canaryTitle"), said: date() }) };
+  return { code, patient: PATIENTS[code], ...(ASKED[code] ?? { asks: t("canaryTitle"), said: date() }) };
 }
 
 /** How long taps do not count after the page has moved by itself. */
@@ -203,7 +220,7 @@ function Crossing({ t, language }: ScreenProps) {
           <strong>PATIENT REGISTRATION</strong>
           <span className="blank blank--more">
             <i>Last name, first name</i>
-            <b>López, María</b>
+            <b>{slip.patient}</b>
           </span>
           <span key={slip.code} className="blank blank--now">
             <span className="crossing-slip" lang={slip.code} dir={LANGUAGES[slip.code].dir}>
