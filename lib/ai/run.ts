@@ -96,7 +96,8 @@ export async function ask(question: Question): Promise<ModelAnswer> {
     const wait = Math.max(0, Math.min(...models.map(restingFor)));
     if (Date.now() + wait > giveUpAt) throw failure ?? new AppError(wait > MINUTE ? "daily_limit" : "busy");
     question.onBusy?.();
-    await sleep(wait, question.signal);
+    // A timer can go off a millisecond early. Then everybody would still be resting, and it would start all over.
+    await sleep(wait + 5, question.signal);
   }
 }
 
