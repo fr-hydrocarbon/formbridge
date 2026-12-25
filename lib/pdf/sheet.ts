@@ -189,7 +189,7 @@ export async function writeSheet(options: {
       top += 5 + (await pen.paragraph(words.finePrintFailed, MARGIN, top + 2, { width: full, size: 9.5, bold: true, color: PINK, align }));
     }
     for (const field of report.forThePerson) {
-      const what = { signature: words.signHere, consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
+      const what = { signature: officeHelps ? words.signHere : "", consent: words.agreeHere, secret: words.secretHere, someone_else: "" }[
         handsOff(field)!
       ];
       const flags = byField.get(field.id);

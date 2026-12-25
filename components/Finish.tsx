@@ -49,6 +49,8 @@ export function Finish({
   const complete = report.openRequired.length + report.openOptional.length === 0;
   const scanOpen = scan.waiting || scan.failed.length > 0;
   const { byField, loose } = sortFlags(form, finePrint);
+  /** Not on a form that looks like a scam. Nobody is told to print and sign that one. */
+  const officeHelps = officeCanHelp(form, finePrint);
 
   useEffect(() => {
     prepareDownload().catch(() => {}); // Only a head start. The button tries again and says what is wrong.
@@ -70,8 +72,8 @@ export function Finish({
   return (
     <main className="screen finish">
       <div className="finish-head">
-        <h1>{complete ? t("finishTitle") : t("finishTitleOpen")}</h1>
-        <p className="lead">{t("finishHelp")}</p>
+        <h1>{complete && officeHelps ? t("finishTitle") : t("finishTitleOpen")}</h1>
+        {officeHelps && <p className="lead">{t("finishHelp")}</p>}
         <ScamWarning t={t} finePrint={finePrint} />
         <div className="row">
           <button type="button" className="button button--main" disabled={making} onClick={() => void download()}>
@@ -107,7 +109,7 @@ export function Finish({
                 <HandIcon />
                 {t("onlyYou")}
               </h2>
-              {officeCanHelp(form, finePrint) && <p>{t("onlyYouIntro")}</p>}
+              {officeHelps && <p>{t("onlyYouIntro")}</p>}
               <ul className="todo">
                 {report.forThePerson.map((field) => (
                   <li key={field.id}>
@@ -116,13 +118,14 @@ export function Finish({
                     </b>
                     <Reasons t={t} language={language} flags={byField.get(field.id) ?? []} />
                     <span>
-                      {
-                        { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
+                      {[
+                        { signature: officeHelps && t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[
                           handsOff(field)!
-                        ]
-                      }
-                      {" · "}
-                      {t("page", { n: field.page })}
+                        ],
+                        t("page", { n: field.page }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </li>
                 ))}

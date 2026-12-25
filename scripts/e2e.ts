@@ -527,7 +527,11 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
     await visit.button("stopHere").click();
     await visit.shot(`${id}-finish`, true);
     await visit.finePrint(label, ".copy--pink");
-    if (label.kind === "scam") await visit.accessible("finish, scam form");
+    if (label.kind === "scam") {
+      const text = await visit.page.locator("main.finish").innerText();
+      for (const key of ["finishTitle", "finishHelp", "signHere"] as const) visit.check(!text.includes(visit.t(key)), `the last screen of a scam form says "${visit.t(key)}"`);
+      await visit.accessible("finish, scam form");
+    }
     const pdf = await visit.downloadPdf(`${id}-filled`);
     visit.check(pdf.length > 10_000, "the PDF is nearly empty");
     await visit.close();

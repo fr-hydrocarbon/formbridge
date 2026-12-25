@@ -316,7 +316,8 @@ describe("filled PDF", () => {
     });
     expect(sheetPages).toBeGreaterThan(0);
     const sheet = (await read(bytes, 2)).map((t) => t.text).join(" ");
-    for (const part of ["[title]", "[forYou]", "[onlyYou]", "[signHere]", "[agreeHere]", "[secretHere]", "[checkSpelling]", "[stillBlank]", "[disclaimer]", "[english]"]) {
+    // Not [signHere]: this form asks for a PIN, so it may be a scam.
+    for (const part of ["[title]", "[forYou]", "[onlyYou]", "[agreeHere]", "[secretHere]", "[checkSpelling]", "[stillBlank]", "[disclaimer]", "[english]"]) {
       expect(sheet, part).toContain(part);
     }
     expect(sheet).not.toContain("Social Security number");
@@ -356,15 +357,19 @@ describe("filled PDF", () => {
     expect(warned).not.toContain("[bringThese]");
   });
 
-  it("does not send people to the office for an explanation if the form looks like a scam", async () => {
+  it("neither sends people to the office nor tells them to sign if the form looks like a scam", async () => {
     const sign = field({ id: "sign", label: "Signature", type: "signature" });
     const explanations = { sign: { english: "You can ask the office.", translated: "Puede preguntar en la oficina." } };
     const sheet = async (...fields: FormField[]) => {
       const { bytes } = await build(fields, {}, undefined, "en", { finePrint: NOTHING, scanFailed: false, explanations });
       return (await read(bytes, 2)).map((t) => t.text).join(" ");
     };
-    expect(await sheet(sign)).toContain("preguntar en la oficina");
-    expect(await sheet(sign, field({ id: "secret", label: "Online banking password" }))).not.toContain("preguntar en la oficina");
+    const honest = await sheet(sign);
+    const scam = await sheet(sign, field({ id: "secret", label: "Online banking password" }));
+    for (const advice of ["preguntar en la oficina", "[signHere]"]) {
+      expect(honest).toContain(advice);
+      expect(scam).not.toContain(advice);
+    }
   });
 
   it("survives a form with 90 fields and long labels", async () => {
