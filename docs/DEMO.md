@@ -1,8 +1,8 @@
 # Demo video, 2:30 to 2:50
 
-A script films the app: [`scripts/film-demo.ts`](../scripts/film-demo.ts) uses it like a person would, with a pointer that can be seen. Waiting is cut out, and the film says so. A person only has to speak over it.
+A script films the app: [`scripts/film-demo.ts`](../scripts/film-demo.ts) uses it like a person would. Waiting is cut out, and the film says so. Then the scenes are put together: the camera goes close to what is spoken about, so that it can be read on a phone too. A person only has to speak over it.
 
-Everything on screen is real: the app, the AI's answers and the finished PDF. The person, María López Rivera, is made up.
+The app, the AI's answers and the finished PDF are real. Only the camera moves, the pointer, the captions and the four pictures without the app are drawn afterwards. The person, María López Rivera, is made up.
 
 ## 1. Film it
 
@@ -10,10 +10,13 @@ Everything on screen is real: the app, the AI's answers and the finished PDF. Th
 npm run build
 npm run film                       # rehearsal: a script plays the AI, and the film shows the Test mode label
 npm run film -- --real             # the film to publish. Uses about 60 free requests
-npm run film -- --real numbers     # films only this scene again, and puts the film together anew
+npm run film -- --real scam        # films only this scene again, and puts the film together anew
+npm run film -- --real --edit      # films nothing, and only puts the film together anew
 ```
 
-There are four scenes: `paper`, `clinic`, `scam` and `numbers`. `clinic` uses a new photo, so the AI really reads it in every take. `scam` opens a sample whose reading is stored. You need Google Chrome and ffmpeg. It takes as long as the film, plus the waiting for the AI. In `.cache/film/real` you then have:
+Two scenes show the app. `clinic` uses a new photo, so the AI really reads it in every take. `scam` opens a sample whose reading is stored. The app is recorded twice as large as the film ([`film.ts`](../scripts/lib/film.ts)), so it stays sharp when the camera goes closer. The other four pictures are drawn ([`cards.ts`](../scripts/lib/cards.ts)): the paper, the two finished sheets, the numbers and the end.
+
+You need Google Chrome and ffmpeg. [HyperFrames](https://github.com/heygen-com/hyperframes) puts the scenes together ([`edit.ts`](../scripts/lib/edit.ts)). It is free, `npx` fetches it the first time, and it works on your own computer. The script switches its usage statistics off. All of this takes as long as the film, plus the waiting for the AI, plus about 15 minutes to put it together. In `.cache/film/real` you then have:
 
 | File | For |
 | --- | --- |
@@ -45,7 +48,7 @@ It also works the other way round. Record the sentences first, and write how man
 
 | Scene | On screen | Shows |
 | --- | --- | --- |
-| paper | The clinic form on a table, closer and closer to *Member ID number* and *I agree to pay…* | The problem, with one number from KFF |
+| the paper | The clinic form on a table, closer and closer to *I agree to pay…* | The problem, with one number from KFF |
 | clinic | Spanish is chosen, a photo is added, the promise that it holds nothing private | How it starts |
 | | Two readers at work, one after the other | Two models, and the second does not see the first one's answers |
 | | The review screen: a digit that was written over, and two readings, with a mark where they differ | What happens when the AI is wrong, and who decides |
@@ -53,9 +56,10 @@ It also works the other way round. Record the sentences first, and write how man
 | | An explanation in two languages | Help for a helper who does not speak Spanish |
 | | "asma y presión alta" becomes two ticks on an English form | Every answer keeps the person's own words as proof |
 | | The pink list, and the reason beside *I agree to pay…* | What only a person may do, and what a box can cost |
-| | The finished PDF and the sheet in Spanish | The result |
+| the result | The finished PDF and the sheet in Spanish | Her own form, and what is left to do |
 | scam | The scam form: the warning, a password, orders to the AI | What the app warns of and refuses |
-| numbers | Results from `docs/eval.json`, then the address of the repository | Numbers that are not rounded up |
+| the numbers | Results from `docs/eval.json` | Numbers that are not rounded up |
+| the end | How many people it could help, the live demo and the repository | Whom it is for, and where to find it |
 
 ## Four screenshots
 

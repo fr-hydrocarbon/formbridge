@@ -1,32 +1,37 @@
 /**
- * Films the demo: a script uses the real app the way a person would, with a pointer that can be
- * seen. Waiting is cut out, and the film says so. The words to speak become captions.
+ * Films the demo: a script uses the real app the way a person would. Waiting is cut out, and the film
+ * says so. The words to speak become captions. Then the scenes are put together, with a camera that
+ * goes close to what is spoken about.
  *
  *   npm run build && npm run film              A script plays the AI. For trying out the timing.
  *   npm run build && npm run film -- --real    The real AI, about 45 free requests. This one can be published.
- *   npm run film -- --real numbers             Films only this scene again and puts the film together anew.
+ *   npm run film -- --real scam                Films only this scene again and puts the film together anew.
+ *   npm run film -- --real --edit              Films nothing, and only puts the film together anew.
+ *   npm run film -- --real --edit --look       Only two pictures for every sentence, to look at the camera quickly.
  *
  * Needs Google Chrome and ffmpeg. Film, captions and the text to speak go to .cache/film.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import path from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { startFakeGemini } from "../tests/helpers/fake-gemini";
-import { Film, joinScenes, VIEWPORT } from "./lib/film";
+import { goodbye, numbers, paper, result } from "./lib/cards";
+import { editFilm, recorded } from "./lib/edit";
+import { CAMERA, Film } from "./lib/film";
 import { loadLabels } from "./lib/labels";
 import { pdfToPages } from "./lib/node-pages";
 import { MARIA, sayingFor } from "./lib/people";
-import { DESK, NUMBER, NUMBER_IS, photographForm } from "./lib/photo";
+import { NUMBER, NUMBER_IS, photographForm } from "./lib/photo";
 import { headline, type EvalResult } from "./lib/report";
 import { createStandIn } from "./lib/stand-in";
 import { answersOf, rightButton } from "./lib/visitor";
 
 type Scene = (film: Film, page: Page) => Promise<void>;
-const scenes = { paper, clinic, scam, numbers } satisfies Record<string, Scene>;
+const scenes = { clinic, scam } satisfies Record<string, Scene>;
 type SceneName = keyof typeof scenes;
 const order = Object.keys(scenes) as SceneName[];
 
@@ -34,7 +39,7 @@ const real = process.argv.includes("--real");
 const wanted = process.argv.slice(2).filter((word) => !word.startsWith("--"));
 const unknown = wanted.filter((word) => !order.includes(word as SceneName));
 if (unknown.length) throw new Error(`There is no scene ${unknown.join(", ")}. There are: ${order.join(", ")}`);
-const chosen = order.filter((name) => !wanted.length || wanted.includes(name));
+const chosen = process.argv.includes("--edit") ? [] : order.filter((name) => !wanted.length || wanted.includes(name));
 
 const root = path.resolve(import.meta.dirname, "..");
 const folder = path.join(root, ".cache/film", real ? "real" : "rehearsal");
@@ -49,88 +54,83 @@ await loadLanguage("es");
 const t = translator("es");
 
 const site = `http://127.0.0.1:${await freePort()}`;
-const ai = real ? null : await startFakeGemini((await createStandIn({ paceMs: 400 })).respond);
-const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", new URL(site).port], {
-  cwd: root,
-  stdio: "ignore",
-  env: {
-    ...process.env,
-    ...(ai ? { GEMINI_BASE_URL: ai.url, GEMINI_API_KEY: "test-key-not-real", GEMINI_PAID: "" } : { GEMINI_BASE_URL: "" }),
-    FORMBRIDGE_DEV_CACHE: "", // Every take is really read. A stored answer would make the app look faster than it is.
-  },
-});
-for (let i = 0; i < 120 && !(await fetch(`${site}/api/status`).catch(() => null))?.ok; i++) await new Promise((r) => setTimeout(r, 250));
-
-/** Pages of the film that are not the app. They use its colours and letters. */
-const cards = new Map<string, string>();
-const home = await (await fetch(site)).text();
-
-const browser = await chromium.launch({ channel: "chrome" });
-try {
-  const context = await browser.newContext({
-    viewport: VIEWPORT,
-    locale: "en-US",
-    acceptDownloads: true,
-    extraHTTPHeaders: { "x-vercel-ip-country": "US", "x-forwarded-for": "10.0.0.77" },
-  });
-  await context.route(`${site}/film/**`, (route) => route.fulfill({ contentType: "text/html", body: cards.get(new URL(route.request().url()).pathname) ?? "" }));
-  for (let i = 0, take = 1; i < chosen.length; ) {
-    const name = chosen[i]!;
-    const page = await context.newPage();
-    page.setDefaultTimeout(real ? 300_000 : 20_000);
-    page.on("dialog", (dialog) => void dialog.accept());
-    const film = await Film.start(page, path.join(folder, name));
-    try {
-      await scenes[name](film, page);
-      console.log(`${name}: ${Math.round(await film.finish())} s${take > 1 ? `, take ${take}` : ""}`);
-      i++;
-      take = 1;
-    } catch (error) {
-      if (!(error instanceof NothingToShow) || ++take > MOST_TAKES) throw error;
-      console.log(`${name}: ${error.message} Once more.`);
-    }
-    await page.close();
-  }
-} finally {
-  await browser.close();
-  server.kill();
-  await ai?.close();
-}
+if (chosen.length) await filmScenes();
 
 const missing = order.filter((name) => !existsSync(path.join(folder, name, "scene.json")));
 if (missing.length) console.log(`Not put together yet. Still to film: ${missing.join(", ")}`);
 else {
-  const { file, seconds } = real ? joinScenes(folder, order, "formbridge-demo", "medium") : joinScenes(folder, order, "rehearsal", "ultrafast");
+  const sheets = ["sheet-1.png", "sheet-2.png"].map((file) => path.join(folder, "clinic", file)) as [string, string];
+  const parts = [
+    { name: "paper", ...paper(path.join(root, "samples/forms/clinic-intake.jpg")) },
+    { name: "clinic", ...recorded("clinic", path.join(folder, "clinic")) },
+    { name: "result", ...result(sheets) },
+    { name: "scam", ...recorded("scam", path.join(folder, "scam")) },
+    { name: "numbers", ...numbers(measured()) },
+    { name: "goodbye", ...goodbye("formbridge-tawny.vercel.app", "github.com/fr-hydrocarbon/formbridge") },
+  ];
+  const { file, seconds } = editFilm(root, folder, parts, real ? "formbridge-demo" : "rehearsal", process.argv.includes("--look") ? "look" : real ? "delivery" : "draft");
   console.log(`${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")} minutes. ${path.relative(root, file)}`);
   if (seconds < 150 || seconds > 170) console.log("It should be between 2:30 and 2:50.");
   if (!real) console.log("A script played the AI, and the film shows the Test mode label. Do not publish this one.");
 }
 process.exit(0);
 
+async function filmScenes(): Promise<void> {
+  const ai = real ? null : await startFakeGemini((await createStandIn({ paceMs: 400 })).respond);
+  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", new URL(site).port], {
+    cwd: root,
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      ...(ai ? { GEMINI_BASE_URL: ai.url, GEMINI_API_KEY: "test-key-not-real", GEMINI_PAID: "" } : { GEMINI_BASE_URL: "" }),
+      FORMBRIDGE_DEV_CACHE: "", // Every take is really read. A stored answer would make the app look faster than it is.
+    },
+  });
+  for (let i = 0; i < 120 && !(await fetch(`${site}/api/status`).catch(() => null))?.ok; i++) await new Promise((r) => setTimeout(r, 250));
+  const browser = await chromium.launch(CAMERA);
+  try {
+    const context = await browser.newContext({
+      viewport: null, // The window itself has the size of the picture.
+      locale: "en-US",
+      acceptDownloads: true,
+      extraHTTPHeaders: { "x-vercel-ip-country": "US", "x-forwarded-for": "10.0.0.77" },
+    });
+    for (let i = 0, take = 1; i < chosen.length; ) {
+      const name = chosen[i]!;
+      const page = await context.newPage();
+      page.setDefaultTimeout(real ? 300_000 : 20_000);
+      page.on("dialog", (dialog) => void dialog.accept());
+      const film = await Film.start(page, path.join(folder, name));
+      try {
+        await scenes[name](film, page);
+        console.log(`${name}: ${Math.round(await film.finish())} s${take > 1 ? `, take ${take}` : ""}`);
+        i++;
+        take = 1;
+      } catch (error) {
+        if (!(error instanceof NothingToShow) || ++take > MOST_TAKES) throw error;
+        console.log(`${name}: ${error.message} Once more.`);
+      }
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    server.kill();
+    await ai?.close();
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Scenes
 // ---------------------------------------------------------------------------
 
-/** The problem: a form on a table, closer and closer to the hard parts. */
-async function paper(film: Film, page: Page): Promise<void> {
-  await show(
-    page,
-    card(
-      `body{${DESK};display:grid;place-items:center}
-       .paper{width:700px;box-shadow:0 14px 50px #0009;transform-origin:50% 0;animation:look 15s ease-in-out forwards}
-       @keyframes look{0%,14%{transform:rotate(-1.2deg)}48%,56%{transform:rotate(-1.2deg) translateY(-1010px) scale(2.75)}88%,100%{transform:rotate(-1.2deg) translateY(-1660px) scale(2.75)}}
-       .source{position:fixed;right:24px;bottom:20px;padding:8px 18px;border-radius:4px;background:#14203a;color:#fff;font-size:20px;opacity:0;transition:opacity .4s}`,
-      `<img class="paper" src="/samples/clinic-intake.jpg" alt=""><p class="source">KFF Survey on Racism, Discrimination and Health, 2023</p>`,
-    ),
-  );
-  await film.action();
-  film.say("This is a form from a clinic. If you read slowly, or are still learning English, this page can stand between you and a doctor.");
-  await film.finishSpeaking(0);
-  await page.locator(".source").evaluate((source: HTMLElement) => {
-    source.style.opacity = "1";
-  });
-  film.say("In a KFF survey, 34% of adults with limited English said that made health forms hard to fill out.");
-  await film.finishSpeaking();
+/** The photo is made in a normal browser. In the one for filming it would look a little different. */
+async function takePhoto(): Promise<Buffer> {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    return await photographForm(browser);
+  } finally {
+    await browser.close();
+  }
 }
 
 /** The button beside the number that was meant. If neither reader has it, she wants to be asked. */
@@ -148,39 +148,51 @@ async function rightNumber(decision: Locator): Promise<Locator> {
 async function clinic(film: Film, page: Page): Promise<void> {
   const button = (key: Parameters<typeof t>[0]) => page.getByRole("button", { name: t(key), exact: true });
   // The script that plays the AI only knows the samples.
-  const photo = real ? await photographForm(browser) : readFileSync(path.join(root, "samples/forms/clinic-intake.jpg"));
+  const photo = real ? await takePhoto() : readFileSync(path.join(root, "samples/forms/clinic-intake.jpg"));
 
   await page.goto(site);
   await film.action();
   film.say("FormBridge speaks 15 languages. It starts with yours, and with a photo of the form.");
-  await film.hold(0.8);
+  await film.lookAt(page.locator(".languages"), 1.7);
+  await film.hold(1.2);
   await film.click(page.getByRole("button", { name: "Español", exact: true }));
+  film.lookAtAll(0.8);
   await page.locator("main.add").waitFor();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), film.click(button("chooseFile"))]);
   await chooser.setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: photo });
   await page.locator(".drafts li").waitFor();
-  await film.scrollTo(page.locator(".promise"), 0.7);
+  await film.scrollTo(page.locator(".promise"), 0.6);
+  await film.lookAt([page.locator(".drafts li"), page.locator(".drafts-go")], 1.5, 0.9);
   await film.click(page.locator(".promise input"));
   await film.click(button("readMyForm"));
 
   await page.locator(".lane--working").first().waitFor();
+  film.lookAtAll(0);
+  await film.finishSpeaking(0.1);
   film.say("One AI model reads every question. A second one reads the page again, without seeing the first one's answers. Then the code compares.");
-  await film.hold(4);
-  await film.cut(() => page.locator("main.review, .reading .error-note").first().waitFor());
+  await film.lookAt(page.locator(".lane"), 1.6);
+  const read = page.locator("main.review, .reading .error-note").first();
+  await Promise.race([film.hold(4.5), read.waitFor()]);
+  await film.cut(() => read.waitFor());
   const failed = page.locator(".reading .error-note");
   if (await failed.isVisible()) throw new Error(`Reading failed: ${await failed.innerText()}`);
-  await film.finishSpeaking(0);
+  film.lookAtAll(0);
+  await film.finishSpeaking(0.2);
 
   const open = page.locator(".decision");
   const label = clinicForm.fields.find((f) => f.id === NUMBER.field)!.label;
   const doubt = real ? page.locator(".field", { hasText: label }).locator(".decision") : open.first();
   if (!(await doubt.isVisible())) throw new NothingToShow("The two readers read the corrected digit the same way.");
   film.say("Here somebody wrote one digit over another, and the two do not read the same. The app does not pick. You look at your paper, and you decide.");
-  await film.scrollTo(doubt, 1.2);
-  await film.pointAt(doubt, 0.9);
-  await film.hold(4);
+  await film.scrollTo(doubt, 0.9);
+  const writing = doubt.locator(".paper-frame"); // One digit over another. In a rehearsal nobody wrote anything.
+  if (await writing.isVisible()) await film.lookAt(writing, 2.5);
+  await film.hold(2.9);
+  await film.lookAt(doubt, 1.9);
+  await film.hold(4.3);
   await film.click(real ? await rightNumber(doubt) : await rightButton(doubt, clinicForm));
-  await film.finishSpeaking();
+  film.lookAtAll();
+  await film.finishSpeaking(0.8);
   await film.cut(async () => {
     while ((await open.count()) > 0) await (await rightButton(open.first(), clinicForm)).click();
   });
@@ -220,10 +232,12 @@ async function clinic(film: Film, page: Page): Promise<void> {
     if (skipped) film.note(`Not shown: ${skipped} more ${skipped === 1 ? "question" : "questions"}`);
     return found;
   };
+  const talk = page.locator(".interview-talk");
   const reply = async (words: string) => {
     await film.type(page.locator("#answer"), words);
     await film.click(button("send"));
-    await film.hold(0.6);
+    film.lookAtAll(0.9);
+    await film.hold(0.9);
     // The answer lands on the paper a little before the next question comes. That is worth seeing.
     const ink = page.locator(".ink, .ink-cross");
     const working = page.locator(".interview-talk .working");
@@ -237,17 +251,25 @@ async function clinic(film: Film, page: Page): Promise<void> {
   };
 
   await film.cut(ready);
+  film.lookAtAll(0);
   film.say("The interview agent asks one question at a time, in Spanish. One sentence can answer two questions, and you see the answers land on your own paper.");
   // The agent may begin with either part of the name. A person says all of it.
   const first = await question();
+  await film.hold(0.6);
+  await film.lookAt(talk, 1.6);
+  await film.hold(1.6);
   await reply(["first_name", "last_name"].includes(first.field.id) ? sayingFor(MARIA.facts.last_name!, 0) : first.says);
   await film.finishSpeaking();
 
   if (await goOnTo("dob")) {
+    film.lookAtAll(0);
     film.say("Third of April, or March the fourth? On a form, that is a different person.");
+    await film.lookAt(talk, 1.6);
     await reply("3/4/1988");
     await film.finishSpeaking(0);
     film.say("The code refuses to guess, so the agent has to ask.");
+    await film.lookAt([page.locator(".question"), page.locator(".answer")], 1.9);
+    await film.hold(2);
     const april = page.locator(".quick button", { hasText: /abril/i }).first();
     if (await april.isVisible()) {
       await film.click(april);
@@ -256,54 +278,52 @@ async function clinic(film: Film, page: Page): Promise<void> {
     await film.finishSpeaking();
   }
 
-  const insurance = await goOnTo("insurer", "group_no");
-  if (insurance) {
+  if (await goOnTo("insurer", "group_no")) {
+    film.lookAtAll(0);
     film.say("Every question has a short explanation, in Spanish and in English, so that a helper can follow too.");
     await film.click(page.locator(".meaning summary"));
+    await film.scrollTo(page.locator(".meaning"), 0.5);
+    await film.lookAt(page.locator(".meaning"), 2);
     await film.finishSpeaking();
-    await reply(insurance.says);
   }
 
   const illnesses = await goOnTo("conditions");
   if (illnesses) {
     film.say("She answers in Spanish, and the form is filled in English. Nothing gets in without her words: every answer keeps the quote it came from.");
+    film.lookAtAll(0);
+    await film.lookAt(talk, 1.5);
     await reply(illnesses.says);
+    await film.lookAt(page.locator(".slip"), 2); // Her words, and what stands on the form because of them.
     await film.finishSpeaking();
   }
   await goOnTo();
+  film.lookAtAll(0);
 
   await film.click(button("checkMyAnswers"));
   await page.locator("main.finish").waitFor();
   film.say("Some things only you can do. FormBridge does not sign for you, and it does not agree for you.");
-  await film.scrollTo(page.locator(".copy--pink"), 1);
-  await film.pointAt(page.locator(".copy--pink li").first(), 0.8);
+  const pink = page.locator(".copy--pink");
+  await film.scrollTo(pink.locator("li").first(), 1);
+  await film.lookAt([pink.locator("h2"), pink.locator("li").first()], 1.8);
   await film.finishSpeaking();
-  const cost = page.locator(".copy--pink .reason", { hasText: t("riskPay") }).first();
-  if (!(await cost.isVisible())) throw new Error("The risk scan did not flag the clause about paying. Film this scene again, or look into it");
+  const cost = page.locator(".reason", { hasText: t("riskPay") }).first();
+  const clause = pink.locator("li", { has: cost }).first();
+  if (!(await clause.isVisible())) throw new Error("The risk scan did not flag the clause about paying. Film this scene again, or look into it");
   film.say("But it does say what you would agree to. This box can cost money: she pays for whatever the insurance does not cover.");
-  await film.pointAt(cost, 0.8);
+  await film.lookAt(clause, 2.3);
+  await film.hold(1.2);
+  await film.pointAt(clause.locator(".reason").first(), 0.8);
   await film.finishSpeaking();
 
+  film.lookAtAll(0.9);
   await film.scrollTo(page.locator(".finish-head"), 0.8);
   const saved = page.waitForEvent("download");
   await film.click(button("download"));
-  await film.hold(0.5);
+  await film.hold(0.4);
   await film.cut(() => saved);
-  await film.behindTheScenes(async () => {
-    const pdf = await pdfToPages(new Uint8Array(readFileSync(await (await saved).path())));
-    const pictures = pdf.slice(0, 2).map((p) => `<img src="data:${p.type};base64,${Buffer.from(p.bytes).toString("base64")}">`);
-    await show(
-      page,
-      card(
-        `body{display:flex;justify-content:center;gap:44px;padding-top:32px;background:var(--desk)}
-         img{height:1160px;max-width:none;box-shadow:var(--sheet-shadow);animation:down 11s ease-in-out forwards}
-         @keyframes down{0%,25%{transform:none}100%{transform:translateY(-264px)}}`,
-        pictures.join(""),
-      ),
-    );
-  });
-  film.say("The result is her own form, ready to print and sign, and a sheet in Spanish that says what is left to do. It is made on her device. Nothing is sent to the office.");
-  await film.finishSpeaking();
+  // The film shows both sheets of the finished PDF next.
+  const pdf = await pdfToPages(new Uint8Array(readFileSync(await (await saved).path())));
+  pdf.slice(0, 2).forEach((sheet, i) => writeFileSync(path.join(folder, `clinic/sheet-${i + 1}.png`), sheet.bytes));
 }
 
 /** Opens a sample in English. Its answers are stored, so this takes no time and no request. */
@@ -325,78 +345,39 @@ async function scam(film: Film, page: Page): Promise<void> {
   const orders = page.locator(".notice").first();
   await film.action();
   film.say("This form wants gift cards and a password. FormBridge warns you, and it will not take them.");
-  await film.pointAt(warning, 0.8);
-  await film.hold(1.8);
-  await film.scrollTo(secret, 1.2);
-  await film.pointAt(secret, 0.8);
+  await film.hold(0.7);
+  await film.lookAt(warning, 1.5);
+  await film.hold(2);
+  await film.scrollTo(secret, 1);
+  await film.lookAt(page.locator(".field", { has: secret }).first(), 2);
   await film.finishSpeaking();
   film.say("The form even tries to give orders to the AI. You are told about that too.");
-  await film.scrollTo(orders, 1);
-  await film.pointAt(orders, 0.8);
+  film.lookAtAll(0.8);
+  await film.scrollTo(orders, 0.9);
+  await film.lookAt(orders, 2);
   await film.finishSpeaking(0.8);
 }
 
-/** What was measured, and where to find it. */
-async function numbers(film: Film, page: Page): Promise<void> {
+/** The numbers from docs/eval.json. */
+function measured() {
   const file = path.join(root, "docs/eval.json");
-  const result = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as EvalResult) : null;
-  const measured = result && !result.rehearsal && result.complete ? headline(result) : null;
-  if (real && !measured) throw new Error("docs/eval.json is not a complete measurement. Run npm run eval first");
+  const last = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as EvalResult) : null;
+  const best = last && !last.rehearsal && last.complete ? headline(last) : null;
+  if (real && !best) throw new Error("docs/eval.json is not a complete measurement. Run npm run eval first");
   const of = (share?: readonly [number, number]) => (share ? `${share[0]} of ${share[1]}` : "TODO of TODO");
-  const forms = measured?.forms ?? labels.length;
+  const forms = String(best?.forms ?? labels.length);
   const realForms = labels.filter((l) => l.origin === "real").length;
-  const rows = [
-    [of(measured?.found), `questions found on ${forms} test forms`],
-    [of(measured?.planted), "planted mistakes caught by the second reader"],
-    [of(measured?.facts), "facts right on the form after test interviews"],
-    [of(measured?.clauses), "risky clauses flagged before signing"],
-  ];
-
-  await show(
-    page,
-    card(
-      `body{display:grid;align-content:center;gap:1.5rem;padding:0 6rem;background:var(--desk)}h1{font-size:2.6rem;margin-bottom:.8rem}
-       p{display:grid;grid-template-columns:19rem 1fr;align-items:baseline;font-size:1.7rem}b{color:var(--pen);font-size:3rem;line-height:1}
-       small{margin-top:1.2rem;font-size:1.15rem;color:var(--ink-soft)}`,
-      `<h1>Measured, with every mistake</h1>${rows.map(([number, what]) => `<p><b>${number}</b><span>${what}</span></p>`).join("")}
-       <small>${realForms} real US forms and ${labels.length - realForms} made for this project. Half of them were read within ${measured?.timeToRead ?? "TODO"}. Everything that went wrong is in the repository.</small>`,
-    ),
-  );
-  await film.action();
-  film.say(`On ${forms} test forms it found ${of(measured?.found)} questions. What it got wrong is in the repository too.`);
-  await film.finishSpeaking();
-  const logo = /<span class="brand">.*?FormBridge<\/span><\/span>/s.exec(home)?.[0] ?? "";
-  await film.cut(() =>
-    show(
-      page,
-      card(
-        `body{display:grid;align-content:center;justify-items:center;gap:1.1rem;background:var(--ink);color:#fff}
-         .brand{font-size:4.6rem;gap:1.6rem}.brand svg{width:7rem;height:auto}p{font-size:2.1rem}p+p{color:var(--canary)}small{margin-top:1.6rem;font-size:1.1rem;opacity:.8}`,
-        `${logo}<p>Paper forms, in your language.</p><p>formbridge-tawny.vercel.app</p><p>github.com/fr-hydrocarbon/formbridge</p>
-         <small>26 million: KFF, 2024. FormBridge runs on free AI models. This is not legal, medical, or immigration advice.</small>`,
-      ),
-    ),
-  );
-  film.say("About 26 million people in the United States speak English less than very well.");
-  await film.finishSpeaking();
-  film.say("FormBridge. Paper forms, in your language.");
-  await film.finishSpeaking(1.5);
-}
-
-// ---------------------------------------------------------------------------
-// Pictures that are not the app
-// ---------------------------------------------------------------------------
-
-function card(css: string, body: string): string {
-  const looks = (home.match(/<link rel="stylesheet"[^>]*>/g) ?? []).join("");
-  const fonts = /<html[^>]*class="([^"]*)"/.exec(home)?.[1] ?? "";
-  return `<!doctype html><html lang="en" class="${fonts}"><meta charset="utf-8">${looks}<style>body{height:100vh;overflow:hidden}${css}</style><body>${body}</body></html>`;
-}
-
-async function show(page: Page, html: string): Promise<void> {
-  const address = `/film/${cards.size}`;
-  cards.set(address, html);
-  await page.goto(site + address);
+  return {
+    forms,
+    found: of(best?.found),
+    rows: [
+      [of(best?.found), `questions found on ${forms} test forms`],
+      [of(best?.planted), "planted mistakes caught by the second reader"],
+      [of(best?.facts), "facts right on the form after test interviews"],
+      [of(best?.clauses), "risky clauses flagged before signing"],
+    ] as const,
+    note: `${realForms} real US forms and ${labels.length - realForms} made for this project. Half of them were read within ${best?.timeToRead ?? "TODO"}. Everything that went wrong is in the repository.`,
+  };
 }
 
 async function freePort(): Promise<number> {
