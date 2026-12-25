@@ -136,6 +136,10 @@ button:disabled {
   --sans: "Noto Sans", "Segoe UI", system-ui, sans-serif;
   font-family: var(--sans);
 }
+/* The form in the picture is English on every page. In another font, its date can reach the arrow. */
+:lang(vi) .crossing-form {
+  font-family: var(--font-atkinson), "Noto Sans", "Segoe UI", system-ui, sans-serif;
+}
 /* Korean lines break between words, not inside them. */
 :lang(ko) {
   word-break: keep-all;
