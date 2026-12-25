@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { AppError, ErrorCode } from "@/lib/errors";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
-import { BackIcon, BrandMark, CameraIcon, CheckIcon, DownloadIcon, HandIcon, LanguageIcon, LookIcon, QuestionIcon } from "./icons";
+import { BackIcon, BrandMark, CameraIcon, CheckIcon, DownloadIcon, LanguageIcon, LookIcon, QuestionIcon } from "./icons";
 import type { Step } from "./useSteps";
 
 export type ScreenProps = { t: Translate; language: LanguageCode };
@@ -122,7 +122,6 @@ export function Banner({ language }: { language: LanguageCode }) {
   const own = translator(language)("disclaimer");
   return (
     <aside className="banner">
-      <HandIcon />
       <p>
         {own !== ENGLISH_DISCLAIMER && (
           <span lang={language} dir={LANGUAGES[language].dir}>
