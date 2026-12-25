@@ -10,7 +10,7 @@ Built for ForgeHacks December 2026, track *AI for Social Good*.
 
 - Live demo: https://formbridge-tawny.vercel.app (free, so it is not private: use a sample form or made-up answers)
 - Video: TODO (filmed by `npm run film -- --real`, see [docs/DEMO.md](docs/DEMO.md))
-- Screenshots: TODO (made by `npm run e2e -- --real`, so that they show real answers)
+- Screenshots: [four of them below](#what-it-looks-like), taken while the real AI answered
 
 > This is not legal, medical, or immigration advice. Confirm with the issuing office before submitting. FormBridge never submits anything.
 
@@ -47,6 +47,16 @@ FormBridge is for those people, and for the relatives, librarians and volunteers
 3. **Fine print.** Another look at the page is only for what you agree to when you sign: having to pay, giving a permission, giving up a right. Each clause gets a reason in plain words. If the form wants a password, gift cards or money first, the app warns you.
 4. **Interview.** One question at a time, in your language, next to the spot on your own paper where the answer will go. You can answer several questions in one sentence. Questions and explanations can be read aloud.
 5. **Finished form.** A PDF with your answers in the right places, and a sheet in your language: what only you can do, what to bring, and until when.
+
+### What it looks like
+
+| The readers disagree, and you decide | One question at a time, on your own paper |
+| --- | --- |
+| ![Review screen. A photo of a form with a number on every question. Beside it a close-up of a member number in which one digit was written over, the two readings 40071836 and 400717836, and a button under each.](docs/screenshots/1-review.png) | ![Interview in Spanish. The name stands on the paper already, the space for the date of birth is marked in yellow, and the question asks for that date.](docs/screenshots/2-interview.png) |
+| **What only you can do stays with you** | **The same on a phone, in 15 languages** |
+| ![Last screen in Spanish. The filled form, and beside it a pink sheet with the boxes and the signature that are left to the person. One of them is marked: you may have to pay.](docs/screenshots/3-finish.png) | ![Three phones. The first screen in Arabic, written from right to left, the interview in Spanish, and the first screen in Hindi.](docs/phones.png) |
+
+The form, the clinic, the credit union and the people do not exist. `npm run e2e -- --real` took the pictures, so the answers are those of the real models.
 
 Everything is there in 15 languages: the questions, the explanations, the buttons and the notices. On a phone that is set to one of them, the app opens in that language.
 
@@ -237,7 +247,7 @@ ID-like numbers are masked on screen until you ask to see them.
 - The two readers are different models, but both come from Google, so they can still share a blind spot. The decoys show whether the second one is paying attention, not whether it is right.
 - Digits that somebody has written over are such a blind spot. Of six on [three test photos](samples/README.md), both readers got three wrong without any doubt. We asked them to report corrected handwriting, but they did not notice it, so we left that out again. Compare every number with your paper, above all the ones you have corrected.
 - The free plan allows a limited number of requests, and the app stops when they are used up. On 23 December 2026 Google named these limits for our project: 500 a day each for 3.1 and 3.5 Flash-Lite, 20 a day each for Helium, 3.8 Flash and 3.6 Flash, 15 a minute for 3.1 Flash-Lite and 5 a minute for Helium. An interview about 24 questions takes about 40 requests, so a public demo on this plan has room for roughly 20 such interviews a day. The nine sample forms open without any: their readings are stored, and in English and Spanish the explanations and warnings too. Only the interview always asks the AI.
-- On the free plan the app does not work for visitors from the European Economic Area, Switzerland and the UK, because Google's terms ask for the paid plan there.
+- On the free plan, visitors from the European Economic Area, Switzerland and the UK can only open the sample forms, whose readings are stored. For anything else the app would have to ask the AI, and Google's terms want the paid plan there. The app says so, and shows the way to the video.
 - No native speaker has checked the other 14 languages yet. The buttons and notices were written with an AI coding tool. Other models then checked them, mostly by turning them back into English without seeing the original. That led to 76 corrections, such as a Korean headline that said "in plain language" instead of "in your language". It does not replace a person who speaks the language. The texts are in [`lib/i18n/text`](lib/i18n/text), one file for each language. The questions and explanations are written by the model while you use the app.
 - Arabic, Hindi, Bengali, Thai, Chinese and similar scripts are printed as sharp pictures of text. They look right, but cannot be selected or searched in the PDF.
 - Reading aloud depends on the voices of the device. The Windows laptop this was built on has English voices only, so there the button is missing in the other 14 languages.
