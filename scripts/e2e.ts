@@ -164,6 +164,32 @@ class Visit {
     await this.page.screenshot({ path: path.join(out, `${name}.png`), fullPage });
   }
 
+  /** In the moment when the page moves by itself, a finger comes down on every place where a language was. */
+  async tapsWhile(selector: string, moves: () => unknown) {
+    const { page } = this;
+    await page.evaluate((selector) => {
+      const aims = [...document.querySelectorAll<HTMLElement>(".language")].map((e) => ({ lang: e.lang, ...e.getBoundingClientRect().toJSON() }) as DOMRect & { lang: string });
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector(selector)) return;
+        observer.disconnect();
+        const wrong = aims.flatMap(({ lang, x, y, width, height }) => {
+          const now = document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button");
+          now?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+          return now && now.lang !== lang ? [lang] : [];
+        });
+        document.documentElement.dataset.wrong = wrong.join(" ");
+      }).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
+    }, selector);
+    const before = await page.locator("html").getAttribute("lang");
+    await moves();
+    await page.locator("html[data-wrong]").waitFor({ state: "attached" });
+    this.check((await page.locator("html").getAttribute("data-wrong")) !== "", "no finger came down on another button, so this proves nothing");
+    await page.waitForTimeout(600);
+    this.check(await page.locator("main.welcome").isVisible(), `a tap in the moment of the change (${selector}) led on`);
+    const after = await page.locator("html").getAttribute("lang");
+    this.check(after === this.language, `a tap in the moment of the change (${selector}) led from ${before} to ${after}`);
+  }
+
   /** Rules that decide whether people with poor sight or a screen reader can use this screen. */
   async accessible(screen: string) {
     const corrected = await this.page
@@ -1077,24 +1103,7 @@ const welcomeRun: Run = {
     });
     const { page } = visit;
     await isRunning;
-    // In the moment of the change, a finger comes down on every place where a language was.
-    await page.evaluate(() => {
-      const aims = [...document.querySelectorAll<HTMLElement>(".language")].map((e) => ({ lang: e.lang, ...e.getBoundingClientRect().toJSON() }) as DOMRect & { lang: string });
-      new MutationObserver((_, observer) => {
-        observer.disconnect();
-        const wrong = aims.flatMap(({ lang, x, y, width, height }) => {
-          const now = document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button");
-          now?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-          return now && now.lang !== lang ? [lang] : [];
-        });
-        document.documentElement.dataset.wrong = wrong.join(" ");
-      }).observe(document.documentElement, { attributeFilter: ["lang"] });
-    });
-    letGo();
-    await page.locator("html[data-wrong]").waitFor({ state: "attached" });
-    visit.check((await page.locator("html").getAttribute("data-wrong")) !== "", "no finger came down on another button, so this proves nothing");
-    await page.waitForTimeout(600);
-    visit.check(await page.locator("main.welcome").isVisible(), "a tap in the moment of the change led to another language");
+    await visit.tapsWhile("html[lang=fr]", letGo);
     await page.locator(".hero .welcome-go").click();
     await page.locator(".add h1", { hasText: visit.t("addTitle") }).waitFor();
     await visit.close();
@@ -1171,6 +1180,7 @@ const withVoices = (...voices: { lang: string; name: string; localService: boole
     const list = ${JSON.stringify(voices.map((v) => ({ ...v, voiceURI: v.name })))};
     let current = null;
     window.spoken = [];
+    window.bringVoice = (voice) => { list.push({ ...voice, voiceURI: voice.name }); speechSynthesis.dispatchEvent(new Event("voiceschanged")); };
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     Object.defineProperty(window, "speechSynthesis", { value: Object.assign(new EventTarget(), {
       getVoices: () => [...list],
@@ -1187,6 +1197,14 @@ const speechRun: Run = {
     const online = { lang: "es-MX", name: "Dalia Online", localService: false };
     const near = { lang: "es_US", name: "Paulina", localService: true };
     const english = { lang: "en-US", name: "Samantha", localService: true };
+    // A voice can arrive late, and its button moves the list of languages.
+    const late = await Visit.start(browser, this.name, "es", { phone: true, locale: "es-ES", prepare: withVoices(english) });
+    await late.page.locator("html[lang=es] .hero .welcome-go").waitFor();
+    await late.page.waitForTimeout(600);
+    late.check((await late.page.locator(".hero .listen").count()) === 0, "offers to read Spanish with an English voice");
+    await late.tapsWhile(".hero .listen", () => late.page.evaluate((voice) => (window as unknown as { bringVoice: (v: typeof voice) => void }).bringVoice(voice), near));
+    await late.close();
+
     for (const [voices, reader] of [
       [[online, near, english], "Paulina"],
       [[online, english], null],

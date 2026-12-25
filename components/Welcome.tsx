@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, type MouseEvent } from "react";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
 import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
+import { useVoice } from "@/lib/client/speech";
 import { gently, type ScreenProps } from "./common";
 import { CheckIcon, LookIcon, SendIcon, TurnIcon } from "./icons";
 import { Listen } from "./Listen";
@@ -31,21 +32,22 @@ function slipFor(language: LanguageCode, t: Translate) {
   return { code, ...(ASKED[code] ?? { asks: t("canaryTitle"), said: date() }) };
 }
 
-/** How long taps do not count after the page has changed its language by itself. */
+/** How long taps do not count after the page has moved by itself. */
 const SETTLING_MS = 500;
 
 /**
- * The page changes to the language of the browser by itself, and everything on it moves. A finger
- * that was on its way would land on another language. So a tap right after the change does not count.
+ * The page changes to the language of the browser by itself, and the button that reads aloud comes when
+ * the device has found its voice. Both move the list. A finger that was on its way would land on another
+ * language. So a tap right after such a change does not count.
  */
-function useSteadyTaps(language: LanguageCode) {
-  const last = useRef(language);
+function useSteadyTaps(layout: string) {
+  const last = useRef(layout);
   const changedAt = useRef(-Infinity);
   useEffect(() => {
-    if (last.current === language) return;
-    last.current = language;
+    if (last.current === layout) return;
+    last.current = layout;
     changedAt.current = performance.now();
-  }, [language]);
+  }, [layout]);
   return (event: MouseEvent) => {
     // When the finger came down, not when a busy phone got round to it. The keyboard does not lose its place.
     if (event.detail > 0 && event.timeStamp - changedAt.current < SETTLING_MS) event.stopPropagation();
@@ -71,7 +73,10 @@ export function Welcome({
   /** Leads to the sample forms, for people who have no form with them. */
   onSample: () => void;
 }) {
-  const onlySteadyTaps = useSteadyTaps(language);
+  // English is also for everybody whose language the app does not speak. Any other language is their own.
+  const isTheirs = language !== "en";
+  const hasVoice = useVoice(language) !== null;
+  const onlySteadyTaps = useSteadyTaps(`${language} ${isTheirs && hasVoice}`); // In English, that button is below the list.
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!missing) return;
@@ -79,8 +84,6 @@ export function Welcome({
     again.current?.nextElementSibling?.scrollIntoView({ block: "nearest", behavior: gently() });
   }, [missing]);
 
-  // English is also for everybody whose language the app does not speak. Any other language is their own.
-  const isTheirs = language !== "en";
   const beforeTheStart = (
     <>
       {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
