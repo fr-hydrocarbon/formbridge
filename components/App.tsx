@@ -229,9 +229,11 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   // new screen, and the keyboard and screen readers go on from its heading, not from the top.
   const lastStep = useRef(step);
   const heading = { welcome: null, add: t("addTitle"), reading: t("readingTitle"), review: t("reviewTitle"), interview: t("yourAnswers"), finish: t("download") }[step];
+  const line = shown === "en" ? "paper forms, in your language" : t("tagline").replace("\n", " ");
+  const title = heading ? `${heading} · FormBridge` : `FormBridge: ${line}`;
   useEffect(() => {
-    document.title = heading ? `${heading} · FormBridge` : "FormBridge: paper forms, in your language";
-  }, [heading]);
+    document.title = title;
+  }, [title]);
   useEffect(() => {
     const wanted = landing.current;
     if (lastStep.current === step && !wanted) return;

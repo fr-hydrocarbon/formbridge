@@ -838,6 +838,19 @@ button:disabled {
   margin-bottom: 0.5rem;
   font-size: 1.3rem;
 }
+.triplicate h2 {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 1.2rem;
+}
+/* No single word on a line of its own. */
+:is(.hero, .add) .lead,
+.triplicate p {
+  text-wrap: pretty;
+}
+:is(.hero, .add) .free-answers {
+  text-wrap: balance;
+}
 .welcome-end {
   display: none;
 }
@@ -1991,6 +2004,10 @@ button.field-number {
 @media (max-width: 359px) {
   html {
     scroll-padding-top: 8.5rem; /* The warning takes more lines here. */
+  }
+  .welcome-go {
+    padding-inline: 0.6rem;
+    font-size: 1rem;
   }
   .language {
     padding-inline: 0.3rem;

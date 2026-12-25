@@ -118,8 +118,10 @@ export function Welcome({
           </h1>
           {isTheirs && start}
           {isTheirs && beforeTheStart}
-          <h2 className="choose">{t(isTheirs ? "changeLanguage" : "chooseLanguage")}</h2>
-          <div className={isTheirs ? "languages" : "languages languages--first"}>
+          <h2 id="choose" className="choose">
+            {t(isTheirs ? "changeLanguage" : "chooseLanguage")}
+          </h2>
+          <div className={isTheirs ? "languages" : "languages languages--first"} role="group" aria-labelledby="choose">
             {LANGUAGE_CODES.map((code) => {
               const { native, english } = LANGUAGES[code];
               const isNow = isTheirs && code === language;
@@ -165,17 +167,17 @@ export function Welcome({
         <Crossing t={t} language={language} />
       </section>
 
-      <section className="triplicate" aria-label="FormBridge">
+      <section className="triplicate">
         <article className="copy copy--white">
-          <h3>{t("whiteTitle")}</h3>
+          <h2>{t("whiteTitle")}</h2>
           <p>{t("whiteText")}</p>
         </article>
         <article className="copy copy--canary">
-          <h3>{t("canaryTitle")}</h3>
+          <h2>{t("canaryTitle")}</h2>
           <p>{t("canaryText")}</p>
         </article>
         <article className="copy copy--pink">
-          <h3>{t("pinkTitle")}</h3>
+          <h2>{t("pinkTitle")}</h2>
           <p>{t("pinkText")}</p>
         </article>
       </section>

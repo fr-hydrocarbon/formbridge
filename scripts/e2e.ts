@@ -773,6 +773,7 @@ const returnRun: Run = {
     await isIn("fr");
     visit.check(await page.locator("main.welcome").isVisible(), "changing the language leads away from the first screen");
     visit.check(await goesOnFrom("main h1"), "after a change of the language, the page does not go on from its heading");
+    visit.check((await page.title()).includes(visit.t("tagline").replace("\n", " ")), "the tab has a title in another language");
 
     // Phones often load a tab again after the camera.
     await page.reload();
