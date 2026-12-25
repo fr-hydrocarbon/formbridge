@@ -8,7 +8,11 @@ const textsOf = async (code: LanguageCode): Promise<string[]> => {
     typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(flat) : [];
   return flat(Object.values((await import(`../lib/i18n/text/${code}.ts`)) as object)).filter((text) => text.length > 15);
 };
-const groups = (texts: string[], size: number) => Array.from({ length: Math.floor(texts.length / size) }, (_, i) => texts.slice(i * size, (i + 1) * size));
+/** Every possible group of neighbours. With only some of them, a new text elsewhere could decide whether a test passes. */
+const groups = (texts: string[], size: number) => Array.from({ length: texts.length - size + 1 }, (_, i) => texts.slice(i, i + size));
+/** Only these can be mixed up. The others have letters of their own, so a few groups are enough. */
+const FAMILIES: LanguageCode[][] = [["en", "es", "fr", "pt", "ht", "vi", "tl"], ["ar", "ur"]];
+const shareLetters = (a: LanguageCode, b: LanguageCode) => FAMILIES.some((family) => family.includes(a) && family.includes(b));
 
 describe("the language of a text", () => {
   it.each(LANGUAGE_CODES)("knows %s from the 14 others", async (code) => {
@@ -18,7 +22,8 @@ describe("the language of a text", () => {
     expect(groups(texts, 2).filter((group) => !isWrittenIn(code, group))).toEqual([]);
     // An explanation comes in groups of up to 12.
     for (const other of LANGUAGE_CODES.filter((c) => c !== code)) {
-      expect(groups(texts, 12).filter((group) => isWrittenIn(other, group)), other).toEqual([]);
+      const some = groups(texts, 12).filter((_, i) => shareLetters(code, other) || i % 12 === 0);
+      expect(some.filter((group) => isWrittenIn(other, group)), other).toEqual([]);
     }
   });
 

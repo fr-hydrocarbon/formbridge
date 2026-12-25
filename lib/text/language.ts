@@ -31,8 +31,8 @@ const letters = (kind: RegExp) => (text: string) => (text.match(kind)?.length ??
 const SIGNS: Partial<Record<LanguageCode, (text: string) => number>> = {
   en: words("the a an you your of to and or this that these is are was not if it for with from who which they their has have will can do does write leave here what when where any before on in by"),
   es: words("el la los las de del al a un una y o e que en con por para si no se es está son su sus usted le lo este esta esto como más escriba deje aquí puede pida número firmar antes cuando le ha ser"),
-  pt: words("o a os as de do da dos das ao no na nos nas um uma e ou que em com por para se não é está são seu sua seus suas você este esta isto como mais escreva deixe aqui pode peça número assinar antes quando foi ser"),
-  fr: words("le la les l de d du des au aux un une et ou que qu en dans avec par pour si ne n pas se s est sont son sa ses il elle y votre vos vous ce cet cette ces plus écrivez inscrivez laissez ici pouvez demandez numéro signer avant quand être"),
+  pt: words("o a à os as às de do da dos das ao pelo pela no na nos nas um uma e ou que em com por para se não é está são seu sua seus suas você este esta isto isso há já até como mais escreva deixe aqui pode peça número assinar antes quando foi ser"),
+  fr: words("le la les l à de d du des au aux un une et ou que qu en dans avec par pour si ne n pas se s est sont son sa ses il elle y votre vos vous ce cet cette ces plus écrivez inscrivez laissez ici pouvez demandez numéro signer avant quand être"),
   ht: words("la a an lan nan ou yo li ki sa pa se gen yon ak pou oswa si w l te ap ekri mete kite isit kapab mande nimewo siyen anvan lè fòm non mwen nou de pa tout"),
   vi: words("quý vị của và là không có thể để này đó hãy viết ghi điền số tên nếu hoặc với cho được khi trước ký ở đây người những các một trong về nơi phần"),
   tl: words("ang ng mga sa ay na kung ito iyon inyong inyo ninyo kayo para at o hindi may isulat ilagay iwan dito puwede maaari tanungin bago pumirma numero pangalan niya nila ni si ba"),
