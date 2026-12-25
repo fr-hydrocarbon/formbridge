@@ -39,6 +39,8 @@ const spanish: Table = {
     freeAnswers: "Esta demostración gratuita no es privada. Use respuestas inventadas.",
     orSample: "¿No tiene un formulario a mano? Pruebe uno de los nuestros.",
     sampleNote: "Algunos son formularios reales del gobierno de EE. UU. Los demás son inventados para hacer pruebas.",
+    samplesStillOpen: "Todavía puede abrir nuestros formularios de ejemplo.",
+    watchFilm: "Ver el video",
 
     readingTitle: "Leyendo su formulario",
     readingHelp:

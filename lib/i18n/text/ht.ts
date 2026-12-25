@@ -38,6 +38,8 @@ const haitianCreole: Table = {
     freeAnswers: "Demo gratis sa a pa prive. Bay repons envante.",
     orSample: "Ou pa gen yon fòm sou ou? Eseye youn nan pa nou yo.",
     sampleNote: "Kèk nan yo se vrè fòm gouvènman ameriken an. Lòt yo envante pou fè tès.",
+    samplesStillOpen: "Ou ka toujou louvri fòm egzanp nou yo.",
+    watchFilm: "Gade videyo a",
 
     readingTitle: "N ap li fòm ou a",
     readingHelp:

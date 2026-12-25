@@ -37,6 +37,8 @@ const korean: Table = {
     freeAnswers: "이 무료 체험판은 비공개가 아닙니다. 지어낸 답을 사용하세요.",
     orSample: "지금 양식이 없으신가요? 저희 양식으로 해 보세요.",
     sampleNote: "일부는 실제 미국 정부 양식입니다. 나머지는 시험용으로 만든 것입니다.",
+    samplesStillOpen: "예시 양식은 그대로 열어 보실 수 있습니다.",
+    watchFilm: "동영상 보기",
 
     readingTitle: "양식을 읽는 중",
     readingHelp:

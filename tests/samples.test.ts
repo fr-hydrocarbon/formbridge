@@ -6,6 +6,7 @@ import { verifyPage } from "@/lib/ai/verify";
 import type { FormField } from "@/lib/form/schema";
 import { probeImage } from "@/lib/image/probe";
 import { SAMPLES } from "@/lib/samples";
+import { forVisitor } from "@/lib/server/limits";
 
 /**
  * The sample forms open without the AI, from the stored answers of its real models. They are found by a
@@ -43,6 +44,11 @@ describe("the sample forms", () => {
     const fields = await open(file);
     expect(fields.length).toBeGreaterThan(5);
     expect(fields.filter((f) => !f.check || f.check.verdict === "not_checked")).toEqual([]);
+  });
+
+  it("open for visitors from countries where the free AI may not be used. The notice there says so", async () => {
+    const visitor = new Request("http://localhost", { headers: { "x-vercel-ip-country": "DE" } });
+    expect((await forVisitor(visitor, () => open("clinic-intake.jpg"))).length).toBeGreaterThan(5);
   });
 
   it("show a real disagreement, exactly one, about the digit that was written over", async () => {

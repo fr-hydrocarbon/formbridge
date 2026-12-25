@@ -41,6 +41,8 @@ const tagalog: Table = {
     freeAnswers: "Hindi pribado ang libreng demo na ito. Gumamit ng gawa-gawang sagot.",
     orSample: "Walang dalang form? Subukan ang isa sa amin.",
     sampleNote: "Ang ilan ay tunay na form ng gobyerno ng US. Ang iba ay ginawa lang para sa pagsubok.",
+    samplesStillOpen: "Mabubuksan pa rin ninyo ang aming mga halimbawang form.",
+    watchFilm: "Panoorin ang video",
 
     readingTitle: "Binabasa ang inyong form",
     readingHelp:

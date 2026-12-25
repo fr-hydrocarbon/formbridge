@@ -39,6 +39,8 @@ const vietnamese: Table = {
     freeAnswers: "Bản dùng thử miễn phí này không riêng tư. Hãy dùng câu trả lời không có thật.",
     orSample: "Không có sẵn mẫu đơn? Hãy thử một mẫu của chúng tôi.",
     sampleNote: "Một số là mẫu đơn thật của chính phủ Hoa Kỳ. Số còn lại được tạo ra để thử nghiệm.",
+    samplesStillOpen: "Quý vị vẫn có thể mở các mẫu đơn ví dụ của chúng tôi.",
+    watchFilm: "Xem video",
 
     readingTitle: "Đang đọc mẫu đơn của quý vị",
     readingHelp:

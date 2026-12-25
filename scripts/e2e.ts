@@ -1262,7 +1262,16 @@ const inParallel: Run[] = [
   failRun("broken_file", (visit) =>
     visit.upload({ name: "half.jpg", mimeType: "image/jpeg", buffer: readFileSync(path.join(SAMPLES_DIR, "forms/clinic-intake.jpg")).subarray(0, 400) }),
   ),
-  failRun("region", async () => {}, "DE"),
+  failRun(
+    "region",
+    async (visit) => {
+      const film = visit.page.locator(".error-note a");
+      visit.check((await film.getAttribute("href"))!.startsWith("https://github.com/fr-hydrocarbon/formbridge"), "the notice does not lead to the film");
+      await visit.shot("error-region");
+      await visit.accessible("add, in a country without the free AI");
+    },
+    "DE",
+  ),
   failRun("too_many_pages", async (visit) => {
     const page = path.join(SAMPLES_DIR, "forms/clinic-intake.jpg");
     await visit.upload(page, page, page, page);

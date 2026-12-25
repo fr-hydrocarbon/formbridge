@@ -39,6 +39,8 @@ export const strings = {
   freeAnswers: "This free demo is not private. Use made-up answers.",
   orSample: "No form at hand? Try one of ours.",
   sampleNote: "Some are real US government forms. The others are made up for testing.",
+  samplesStillOpen: "You can still open our sample forms.",
+  watchFilm: "Watch the video",
 
   readingTitle: "Reading your form",
   readingHelp:

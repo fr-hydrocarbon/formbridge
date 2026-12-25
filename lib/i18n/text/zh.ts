@@ -37,6 +37,8 @@ const chinese: Table = {
     freeAnswers: "这个免费演示不保密。请使用编造的答案。",
     orSample: "手边没有表格？试试我们的样表。",
     sampleNote: "其中一些是美国政府的真实表格，其他的是为测试而制作的。",
+    samplesStillOpen: "您仍然可以打开我们的示例表格。",
+    watchFilm: "观看视频",
 
     readingTitle: "正在读取您的表格",
     readingHelp: "每一页由两个阅读器处理。第二个会重新读一遍，而且看不到第一个的答案。内容很多的一页可能需要一两分钟。",

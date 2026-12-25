@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import type { AppError } from "@/lib/errors";
+import type { AppError, ErrorCode } from "@/lib/errors";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
 import { BackIcon, BrandMark, CameraIcon, CheckIcon, DownloadIcon, HandIcon, LanguageIcon, LookIcon, QuestionIcon } from "./icons";
@@ -129,6 +129,11 @@ export function Banner({ language }: { language: LanguageCode }) {
   );
 }
 
+/** The way to the film. It stands on the first page of the repository. */
+const FILM = "https://github.com/fr-hydrocarbon/formbridge#readme";
+/** Trying again does not help here. But the samples have been read before, and the film shows the rest. */
+const NO_AI: readonly ErrorCode[] = ["region", "daily_limit"];
+
 export function ErrorNote({
   error,
   language,
@@ -140,6 +145,7 @@ export function ErrorNote({
   where?: string;
   children?: ReactNode;
 }) {
+  const t = translator(language);
   const text = errorText(language, error.code);
   // What the model saw helps ("This is a photo of a receipt"). Page counts and the like do too.
   const showDetail = error.detail && ["not_a_form", "unreadable"].includes(error.code);
@@ -149,6 +155,14 @@ export function ErrorNote({
       <div>
         <h3>{where ? `${where}: ${text.title}` : text.title}</h3>
         <p>{text.help}</p>
+        {NO_AI.includes(error.code) && (
+          <p>
+            {t("samplesStillOpen")}{" "}
+            <a className="link" href={FILM} target="_blank" rel="noreferrer">
+              {t("watchFilm")}
+            </a>
+          </p>
+        )}
         {showDetail && (
           <p className="error-detail" lang="en" dir="ltr">
             {error.detail}

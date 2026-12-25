@@ -40,6 +40,8 @@ const french: Table = {
     freeAnswers: "Cette démo gratuite n'est pas privée. Donnez des réponses inventées.",
     orSample: "Pas de formulaire sous la main\u00a0? Essayez un des nôtres.",
     sampleNote: "Certains sont de vrais formulaires du gouvernement américain. Les autres sont inventés pour les tests.",
+    samplesStillOpen: "Vous pouvez quand même ouvrir nos formulaires d'exemple.",
+    watchFilm: "Voir la vidéo",
 
     readingTitle: "Lecture de votre formulaire",
     readingHelp:
