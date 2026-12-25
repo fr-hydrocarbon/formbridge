@@ -360,6 +360,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           onForm={setForm}
           onMissed={setMissed}
           onReopen={reopenDecision}
+          onStartOver={startOver}
           onNext={startQuestions}
         />
       )}

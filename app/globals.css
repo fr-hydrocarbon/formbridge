@@ -1232,6 +1232,9 @@ button:disabled {
 .review-list {
   grid-area: 2 / 2;
 }
+.review-list > .link--start {
+  margin-top: 0.7rem;
+}
 .review > .scam-warning ~ .review-head {
   grid-row: 2;
 }
@@ -1261,7 +1264,7 @@ button:disabled {
   gap: 0.5rem;
   margin-top: 1.8rem;
 }
-.group--look {
+:is(.group--look, .group--warn) {
   color: var(--look);
 }
 .group--you {

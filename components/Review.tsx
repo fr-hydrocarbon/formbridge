@@ -42,6 +42,7 @@ export function Review({
   onForm,
   onMissed,
   onReopen,
+  onStartOver,
   onNext,
 }: ScreenProps & {
   /** What the readers found, before the person decided anything. */
@@ -56,6 +57,7 @@ export function Review({
   onForm: (form: FormDoc) => void;
   onMissed: (missed: FormField[]) => void;
   onReopen: (ids: readonly string[]) => void;
+  onStartOver: () => void;
   onNext: () => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
@@ -72,7 +74,8 @@ export function Review({
   ];
   const settledIds = new Set(settled.map((s) => s.before[0].id));
   const others = form.fields.filter((f) => handsOff(f) === "someone_else" && !issueIds.has(f.id));
-  const yours = form.fields.filter((f) => !["someone_else", null].includes(handsOff(f)) && !issueIds.has(f.id));
+  const secrets = form.fields.filter((f) => handsOff(f) === "secret" && !issueIds.has(f.id));
+  const yours = form.fields.filter((f) => ["signature", "consent"].includes(handsOff(f) ?? "") && !issueIds.has(f.id));
   const rest = form.fields.filter((f) => handsOff(f) === null && !issueIds.has(f.id));
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
   const agreed = rest.filter((f) => f.check?.verdict === "agree");
@@ -82,20 +85,21 @@ export function Review({
   useKeepPlace(toDecide, ".group--look, .group--decided");
   const { byField, loose } = sortFlags(form, finePrint);
   const askTheOffice = officeCanHelp(form, finePrint);
+  /** Then nothing on this screen may help to fill the form in, or lead on by itself. */
+  const isSuspect = !askTheOffice;
 
-  /** "Both readers agree" is an all-clear. So nothing may be open, unchecked, or settled by the person. */
+  /** "Both readers agree" is an all-clear. So nothing may be suspicious, open, unchecked, or settled by the person. */
   const pagesUnchecked = [...new Set(form.fields.filter((f) => f.check?.verdict === "not_checked").map((f) => f.page))];
   const failed = () => (pages.length > 1 ? `${pagesUnchecked.map((n) => t("page", { n })).join(" · ")}: ${t("checkFailed")}` : t("checkFailed"));
-  const summary = toDecide ? t("reviewDecide") : pagesUnchecked.length ? failed() : settled.length ? null : t("reviewAllGood");
+  const summary = toDecide ? t("reviewDecide") : pagesUnchecked.length ? failed() : settled.length || isSuspect ? null : t("reviewAllGood");
 
+  const toneOf = (field: FormField): Marker["tone"] => {
+    if (issueOf(field) || field.check?.verdict === "not_checked") return "look";
+    const reserved = handsOff(field);
+    return reserved ? ({ someone_else: "other", secret: "look", signature: "you", consent: "you" } as const)[reserved] : "agree";
+  };
   const markers = (page: number): Marker[] =>
-    form.fields
-      .filter((f) => f.page === page)
-      .map((f) => ({
-        id: f.id,
-        number: numbers.get(f.id)!,
-        tone: issueOf(f) || f.check?.verdict === "not_checked" ? "look" : handsOff(f) === "someone_else" ? "other" : handsOff(f) ? "you" : "agree",
-      }));
+    form.fields.filter((f) => f.page === page).map((f) => ({ id: f.id, number: numbers.get(f.id)!, tone: toneOf(f) }));
 
   const pick = (id: string) => {
     setPicked(id);
@@ -131,8 +135,9 @@ export function Review({
       formLanguage={form.language}
       field={field}
       number={numbers.get(field.id)}
-      explanation={!askTheOffice && ["signature", "consent"].includes(handsOff(field) ?? "") ? undefined : explanations[field.id]}
+      explanation={isSuspect && handsOff(field) !== "secret" ? undefined : explanations[field.id]}
       flags={byField.get(field.id)}
+      isSuspect={isSuspect}
       isPicked={picked === field.id}
       onPick={() => setPicked(field.id)}
     >
@@ -259,6 +264,16 @@ export function Review({
           </Notice>
         )}
 
+        {secrets.length > 0 && (
+          <section>
+            <h2 className="group group--warn">
+              <LookIcon />
+              {t("secretHere")} ({secrets.length})
+            </h2>
+            <ul className="fields">{secrets.map((field) => item(field))}</ul>
+          </section>
+        )}
+
         {cards.length > 0 && (
           <section>
             {toDecide > 0 ? (
@@ -322,15 +337,15 @@ export function Review({
           </details>
         )}
 
-        {/* Nobody should go past a doubt without noticing. Who wants to go on anyway finds the way at the end. */}
-        {toDecide > 0 && (
+        {/* Nobody should go past a doubt or a warning without noticing. Who wants to go on anyway finds the way at the end. */}
+        {(isSuspect || toDecide > 0) && (
           <button type="button" className="link link--start" onClick={onNext}>
             {t("startQuestions")}
           </button>
         )}
         <div className="next">
-          <button type="button" className="button button--main button--wide" onClick={toDecide > 0 ? goToDecisions : onNext}>
-            {toDecide > 0 ? `${t("lookAtThese")} (${toDecide})` : t("startQuestions")}
+          <button type="button" className="button button--main button--wide" onClick={isSuspect ? onStartOver : toDecide > 0 ? goToDecisions : onNext}>
+            {isSuspect ? t("startOver") : toDecide > 0 ? `${t("lookAtThese")} (${toDecide})` : t("startQuestions")}
           </button>
         </div>
       </div>
@@ -353,6 +368,7 @@ function FieldItem({
   number,
   explanation,
   flags,
+  isSuspect,
   isPicked,
   onPick,
   children,
@@ -362,8 +378,11 @@ function FieldItem({
   number: number | undefined;
   explanation: Explanation | undefined;
   flags: readonly Flag[] | undefined;
+  /** Nobody should be told to sign a form that may be a scam. */
+  isSuspect: boolean;
   isPicked: boolean;
   onPick: () => void;
+  /** What there is to decide about it. */
   children?: ReactNode;
 }) {
   const [isShown, setIsShown] = useState(false);
@@ -372,7 +391,13 @@ function FieldItem({
   const help = explanation && (language === "en" ? explanation.english : explanation.translated);
   const reserved = handsOff(field);
   const todo =
-    reserved && { signature: t("signHere"), consent: t("agreeHere"), secret: t("secretHere"), someone_else: null }[reserved];
+    reserved &&
+    {
+      signature: isSuspect ? null : t("signHere"),
+      consent: t("agreeHere"),
+      secret: children ? t("secretHere") : null, // Without a decision it is in the list with this heading.
+      someone_else: null,
+    }[reserved];
   return (
     <li id={`field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`} onClick={onPick}>
       {number === undefined || !field.box ? (

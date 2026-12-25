@@ -1311,8 +1311,13 @@ const inParallel: Run[] = [
     visit.check(text.includes(visit.t("aiTextFound")), "the text aimed at AI was not reported");
     // "The office" is where the scam comes from.
     for (const key of ["askWhyItIsThere", "onlyYouIntro"] as const) visit.check(!text.includes(visit.t(key)), `a scam form sends people to the office: "${visit.t(key)}"`);
-    const secrets = await visit.page.getByText(visit.t("secretHere")).count();
+    visit.check(!text.includes(visit.t("signHere")), "a scam form is to be signed");
+    // A password is nothing that "only you can do". It has a warning of its own.
+    const heading = visit.page.getByRole("heading", { name: visit.t("secretHere") });
+    const secrets = await visit.page.locator("section", { has: heading }).locator(".field").count();
     visit.check(secrets === 4, `4 fields ask for secrets, ${secrets} were marked`);
+    const large = await visit.page.locator(".next button").innerText();
+    visit.check(large === visit.t("startOver"), `on a scam form, the large button says "${large}"`);
   }),
   filesRun,
   speechRun,
