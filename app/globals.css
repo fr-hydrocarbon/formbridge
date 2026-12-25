@@ -1135,11 +1135,25 @@ button:disabled {
   font-weight: 700;
   line-height: 1.6;
 }
+/* Behind the last choice, not on top of the words and boxes. PagePaper.tsx knows where they end. */
+.paper-marker--choices span {
+  top: 50%;
+  right: auto;
+  transform: translateY(-50%);
+}
 /* Beside a tick box, not on top of it. */
 .paper-marker--tick span {
   top: 50%;
   right: calc(100% + 0.25em);
   transform: translateY(-50%);
+}
+/* From right to left, the words begin where the numbers are on other forms. */
+.is-rtl .paper-marker span {
+  right: auto;
+  left: -0.5em;
+}
+.is-rtl .paper-marker--tick span {
+  left: calc(100% + 0.25em);
 }
 .paper-marker--look {
   border-color: var(--look);
@@ -1154,6 +1168,14 @@ button:disabled {
 }
 .paper-marker--you span {
   background: var(--pink-ink);
+}
+/* For an employer or an office. Pink would say that it is for the person. */
+.paper-marker--other {
+  border-color: var(--edge);
+  background: rgb(109 122 146 / 0.14);
+}
+.paper-marker--other span {
+  background: var(--ink-soft);
 }
 .paper-marker.is-focus {
   z-index: 2;

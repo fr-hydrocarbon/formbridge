@@ -9,7 +9,7 @@ import { chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, MAX_SIZE, MIN_SIZE, paperFor, type Measure } from "@/lib/pdf/layout";
 
-export type Marker = { id: string; number: number; tone: "agree" | "look" | "you" };
+export type Marker = { id: string; number: number; tone: "agree" | "look" | "you" | "other" };
 
 /** `sinks` is how steep the printed line is on a tilted photo, as height for each step to the right. */
 const place = (box: Box, sinks = 0): CSSProperties => ({
@@ -19,6 +19,15 @@ const place = (box: Box, sinks = 0): CSSProperties => ({
   height: `${(box.y2 - box.y1) * 100}%`,
   ...(sinks ? { transform: `rotate(${Math.atan(sinks)}rad)`, transformOrigin: "50% 100%" } : {}),
 });
+
+/**
+ * Where the choices of a question end, words and all, as a part of the page. The words begin behind the
+ * box, or before it on a form that is read from right to left. The number of the question goes behind them.
+ */
+function endOfChoices({ box, options }: FormField, isRightToLeft: boolean): number {
+  const letter = 0.0095;
+  return Math.max(box!.x2, ...options.map((o) => (o.box ? o.box.x2 + (isRightToLeft ? 0 : letter * (o.label.length + 1)) : 0)));
+}
 
 /**
  * The person's own paper, with their answers appearing on it in blue ink. It can show the
@@ -59,12 +68,13 @@ export function PagePaper({
   const pageHeight = size.width * (page.height / page.width);
   const view = follow ? zoomOn(focus?.box ?? null, size, pageHeight) : { scale: 1, x: 0, y: 0 };
   const fields = form.fields.filter((f) => f.page === number);
+  const isRightToLeft = directionOf(form.language) === "rtl";
   const steepness = (field: FormField) => ((field.tilt ?? 0) * page.height) / page.width;
 
   return (
     <div ref={frame} className={`paper-frame ${follow ? "paper-frame--follow" : ""}`} role="group" aria-label={label}>
       <div
-        className="paper-page"
+        className={isRightToLeft ? "paper-page is-rtl" : "paper-page"}
         dir="ltr"
         style={{
           aspectRatio: `${page.width} / ${page.height}`,
@@ -81,6 +91,9 @@ export function PagePaper({
           const field = fields.find((f) => f.id === marker.id);
           const box = field?.box;
           if (!box) return null;
+          const wide = box.x2 - box.x1;
+          const isTick = wide < 0.04;
+          const end = !isTick && field.options.length > 0 ? endOfChoices(field, isRightToLeft) : 1;
           return (
             <button
               key={marker.id}
@@ -89,7 +102,7 @@ export function PagePaper({
               className={[
                 "paper-marker",
                 `paper-marker--${marker.tone}`,
-                box.x2 - box.x1 < 0.04 && "paper-marker--tick",
+                isTick ? "paper-marker--tick" : end < 0.95 && "paper-marker--choices",
                 marker.id === focusId && "is-focus",
               ]
                 .filter(Boolean)
@@ -98,7 +111,7 @@ export function PagePaper({
               onClick={() => onPick?.(marker.id)}
               aria-label={String(marker.number)}
             >
-              <span>{marker.number}</span>
+              <span style={end < 0.95 ? { left: `calc(${((end - box.x1) / wide) * 100}% + 0.25em)` } : undefined}>{marker.number}</span>
             </button>
           );
         })}

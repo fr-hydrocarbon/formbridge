@@ -62,7 +62,8 @@ export function Review({
       .map((f) => ({
         id: f.id,
         number: numbers.get(f.id)!,
-        tone: issueIds.has(f.id) || f.check?.verdict === "not_checked" ? "look" : handsOff(f) ? "you" : "agree",
+        tone:
+          issueIds.has(f.id) || f.check?.verdict === "not_checked" ? "look" : handsOff(f) === "someone_else" ? "other" : handsOff(f) ? "you" : "agree",
       }));
 
   const pick = (id: string) => {
