@@ -1290,6 +1290,19 @@ const AT_ONCE = Math.max(2, Math.min(6, availableParallelism() - 2));
 const started = Date.now();
 const browser = await (engine === "webkit" ? webkit.launch() : engine === "firefox" ? firefox.launch() : chromium.launch({ channel: "chrome" }));
 const results: { name: string; ok: boolean; seconds: number }[] = [];
+/** What the browser was waiting for stands below the first line. A timeout alone explains nothing. */
+const reasonOf = (error: unknown): string =>
+  error instanceof Error
+    ? error.message
+        .replace(/\u001b\[\d+m/g, "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && line !== "Call log:")
+        .slice(0, 14)
+        .join(" | ")
+        .slice(0, 1500)
+    : String(error);
+
 async function attempt(run: Run) {
   if (only.length && !only.some((word) => run.name.includes(word))) return;
   const from = Date.now();
@@ -1297,7 +1310,7 @@ async function attempt(run: Run) {
   try {
     await run.go(browser);
   } catch (error) {
-    failures.push({ run: run.name, what: error instanceof Error ? error.message.split("\n")[0]!.slice(0, 400) : String(error) });
+    failures.push({ run: run.name, what: reasonOf(error) });
   }
   const ok = !failures.slice(before).some((f) => f.run === run.name);
   if (!ok) {
