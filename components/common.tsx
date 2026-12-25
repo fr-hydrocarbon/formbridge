@@ -42,7 +42,9 @@ export function useKeepPlace(count: number, heading: string) {
     const timer = setTimeout(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       const place = document.querySelector<HTMLElement>(heading) ?? document.querySelector<HTMLElement>("main h1");
-      if (place) goOnFrom(place);
+      if (!place) return;
+      goOnFrom(place);
+      place.scrollIntoView({ block: "nearest", behavior: gently() }); // The page may have become much shorter.
     }, 50);
     return () => clearTimeout(timer);
   }, [count, heading]);
