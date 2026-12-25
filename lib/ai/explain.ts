@@ -2,6 +2,7 @@ import "server-only";
 import { ExplanationBatchSchema, type Explanation, type ExplanationBatch, type FormDoc, type FormField } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
+import { inLanguageOrEnglish, languageProblems } from "@/lib/text/language";
 import { averageGrade } from "@/lib/text/readability";
 import type { UsageRecord } from "./models";
 import { EXPLAIN_SYSTEM } from "./prompts";
@@ -76,22 +77,24 @@ async function explainGroup(about: AboutForm, group: readonly FormField[], langu
   if (cached) return { ...cached, usage: cached.usage.map((u) => ({ ...u, fromCache: true })) };
 
   const ids = group.map((f) => f.id);
-  const { value, usage } = await runStructured({
+  const answer = await runStructured({
     role: "explainer",
     component: "explain",
     system: EXPLAIN_SYSTEM,
     content: [{ type: "text", text: request }],
     schema: ExplanationBatchSchema,
-    check: (batch) => explanationProblems(batch, ids),
+    check: (batch) => explanationProblems(batch, ids, language),
     thinking: THINKING,
     maxTokens: 16_000,
     signal,
   });
-  await writeCache(key, { value, usage });
-  return { value, usage };
+  const { explanations } = answer.value;
+  const stored: Stored = { value: { explanations: explanations.map(inLanguageOrEnglish(language, explanations)) }, usage: answer.usage };
+  await writeCache(key, stored);
+  return stored;
 }
 
-export function explanationProblems(batch: ExplanationBatch, ids: readonly string[]): string[] {
+export function explanationProblems(batch: ExplanationBatch, ids: readonly string[], language: LanguageCode): string[] {
   const got = new Set(batch.explanations.map((e) => e.id));
   const problems: string[] = [];
   const missing = ids.filter((id) => !got.has(id));
@@ -100,6 +103,7 @@ export function explanationProblems(batch: ExplanationBatch, ids: readonly strin
   if (unknown.length) problems.push(`explanations has ids that were not asked for: ${unknown.join(", ")}`);
   const empty = batch.explanations.filter((e) => !e.english.trim() || !e.translated.trim()).map((e) => e.id);
   if (empty.length) problems.push(`these explanations are empty: ${empty.join(", ")}`);
+  problems.push(...languageProblems(language, batch.explanations));
   const grade = averageGrade(batch.explanations.map((e) => e.english));
   if (grade > GRADE_LIMIT) {
     problems.push(

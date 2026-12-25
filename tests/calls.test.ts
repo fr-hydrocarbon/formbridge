@@ -481,9 +481,21 @@ describe("risk scan", () => {
   it("wants plain English and no empty texts", () => {
     const hard = "Indicate the residential municipality corresponding to your documentation of identification.";
     const scan = (english: string) => ({ flags: [{ ...flag, kind: "pay" as const, english }], to_bring: [], deadlines: [] });
-    expect(scanProblems(scan(flag.english), ["p1_pay"])).toEqual([]);
-    expect(scanProblems(scan(hard), ["p1_pay"]).join()).toContain("grade 6");
-    expect(scanProblems({ ...scan(flag.english), to_bring: [{ ...lease, translated: " " }] }, ["p1_pay"]).join()).toContain("1 entries have an empty");
+    expect(scanProblems(scan(flag.english), ["p1_pay"], "es")).toEqual([]);
+    expect(scanProblems(scan(hard), ["p1_pay"], "es").join()).toContain("grade 6");
+    expect(scanProblems({ ...scan(flag.english), to_bring: [{ ...lease, translated: " " }] }, ["p1_pay"], "es").join()).toContain("1 entries have an empty");
+  });
+
+  it("asks again when the warnings are in another language, and shows English if that does not help", async () => {
+    // From a real run: a French speaker got these in Spanish.
+    const french = { ...flag, translated: "Vous devez payer ce que votre assurance ne paie pas." };
+    fake.respondWith((_request, n) => json({ flags: [n === 1 ? flag : french], to_bring: [], deadlines: [] }));
+    expect((await scanPage(image, fields, "fr", signal())).finePrint.flags[0]!.translated).toBe(french.translated);
+    expect(asked(fake.requests[1]!)).toContain("has to be in French");
+
+    fake.respondWith(() => json({ flags: [flag], to_bring: [], deadlines: [] }));
+    expect((await scanPage(image, fields, "fr", signal())).finePrint.flags).toMatchObject([{ kind: "pay", translated: flag.english }]);
+    expect(fake.requests).toHaveLength(2);
   });
 
   it("fails instead of reporting that there is nothing to worry about", async () => {
@@ -536,5 +548,14 @@ describe("explanations", () => {
     expect(fake.requests).toHaveLength(2);
     expect(asked(fake.requests[1]!)).toContain("grade 6");
     expect(got.p1_f0!.english).toBe("Write your name here.");
+  });
+
+  it("asks again when an explanation is in another language", async () => {
+    const french = (ids: string[]) => json({ explanations: ids.map((id) => ({ id, english: "Write your name here.", translated: "Écrivez votre nom ici, avec votre prénom." })) });
+    fake.respondWith((request, n) => (n === 1 ? reply(idsIn(request)) : french(["p1_f0", "p1_f1"])));
+    const got: Record<string, Explanation> = {};
+    await explainFields(about, fields.slice(0, 2), "fr", signal(), (batch) => Object.assign(got, batch));
+    expect(fake.requests).toHaveLength(2);
+    expect(got.p1_f1!.translated).toContain("votre prénom");
   });
 });

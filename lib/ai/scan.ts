@@ -3,6 +3,7 @@ import { toFinePrint } from "@/lib/form/fine-print";
 import { PageScanSchema, type FinePrint, type FormField, type PageScan } from "@/lib/form/schema";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { cacheKey, readCache, writeCache } from "@/lib/server/cache";
+import { inLanguageOrEnglish, languageProblems } from "@/lib/text/language";
 import { averageGrade } from "@/lib/text/readability";
 import { imageNote, imagePart, type PageImage } from "./extract";
 import type { UsageRecord } from "./models";
@@ -42,24 +43,30 @@ export async function scanPage(
         system: SCAN_SYSTEM,
         content: [imagePart(image), { type: "text", text: `${imageNote(image)} Read its fine print.\n${request}` }],
         schema: PageScanSchema,
-        check: (scan) => scanProblems(scan, fields.map((f) => f.id)),
+        check: (scan) => scanProblems(scan, fields.map((f) => f.id), language),
         thinking: THINKING,
         maxTokens: 16_000,
         signal,
         onBusy,
       });
-  if (!cached) await writeCache(key, result);
+  if (!cached) {
+    const { flags, to_bring, deadlines } = result.value;
+    const told = inLanguageOrEnglish(language, [...flags, ...to_bring, ...deadlines]);
+    result.value = { ...result.value, flags: flags.map((f) => ({ ...f, ...told(f) })), to_bring: to_bring.map(told), deadlines: deadlines.map(told) };
+    await writeCache(key, result);
+  }
   return { finePrint: toFinePrint(result.value, fields, image.page), usage: result.usage };
 }
 
 /** Rules the JSON schema cannot express. They are sent back to the model once. */
-export function scanProblems(scan: PageScan, ids: readonly string[]): string[] {
+export function scanProblems(scan: PageScan, ids: readonly string[], language: LanguageCode): string[] {
   const problems: string[] = [];
   const unknown = scan.flags.flatMap((f) => (f.field_id && !ids.includes(f.field_id) ? [f.field_id] : []));
   if (unknown.length) problems.push(`flags has field ids that are not in the list: ${unknown.join(", ")}. Use null if the words belong to no field.`);
   const all = [...scan.flags, ...scan.to_bring, ...scan.deadlines];
   const empty = all.filter((e) => !e.quote.trim() || !e.english.trim() || !e.translated.trim()).length;
   if (empty) problems.push(`${empty} entries have an empty quote, english or translated text.`);
+  problems.push(...languageProblems(language, all));
   const grade = scan.flags.length ? averageGrade(scan.flags.map((f) => f.english)) : 0;
   if (grade > GRADE_LIMIT) problems.push(`The English reads at about grade ${grade.toFixed(1)}. The target is grade 6. Use shorter sentences and shorter words.`);
   return problems;

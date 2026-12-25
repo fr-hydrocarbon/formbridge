@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { EXPLAIN_SYSTEM, EXTRACT_SYSTEM, INTERVIEW_SYSTEM, SCAN_SYSTEM, VERIFY_SYSTEM } from "@/lib/ai/prompts";
 import type { Box, ExtractedField, FieldCheck, InterviewReply, ModelBox, PageExtraction, PageScan, PageVerification } from "@/lib/form/schema";
-import { LANGUAGE_CODES } from "@/lib/i18n/languages";
+import { LANGUAGE_CODES, LANGUAGES } from "@/lib/i18n/languages";
 import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { json, wordsOf, type FakeReply, type FakeRequest, type FakeStep, type SentStep } from "../../tests/helpers/fake-gemini";
 import type { TruthField } from "../samples/paper";
@@ -212,16 +212,19 @@ const EXPLAINED: Record<string, [english: string, spanish: string]> = {
   ],
 };
 
+/** A sentence of the app in the person's language, because the app sends back what is in another one. */
+function inTheirLanguage(prompt: string, words: string): string {
+  const code = LANGUAGE_CODES.find((c) => LANGUAGES[c].prompt === prompt) ?? "en";
+  return `«${words}» ${translator(code)("freeAnswers")}`;
+}
+
 function explainReply(request: FakeRequest) {
   const { fields, language } = JSON.parse(wordsOf(request.input[0])) as { fields: { id: string; label: string }[]; language: string };
-  const generic = language.includes("Arabic")
-    ? (label: string) => `هذا السؤال عن «${label}». (نص تجريبي.)`
-    : (label: string) => `Aquí se pide «${label}». (Texto de prueba.)`;
   return {
     explanations: fields.map(({ id, label }) => {
       const [english, translated] = (language.includes("Spanish") && EXPLAINED[id.replace(/^p\d_/, "")]) || [
         `This asks for “${label}”. (Scripted test text.)`,
-        generic(label),
+        inTheirLanguage(language, label),
       ];
       return { english, translated, id };
     }),
@@ -241,10 +244,9 @@ function scanReply(picture: KnownPicture, text: string): PageScan {
   const own = <T extends { page: number }>(list: readonly T[]) => list.filter((item) => item.page === picture.page);
   const reason = (quote: string, id = "") => {
     const known = EXPLAINED[id];
-    const scripted = language.includes("Arabic") ? `هذا الجزء عن «${quote}». (نص تجريبي.)` : `Esto trata de «${quote}». (Texto de prueba.)`;
     return known && language.includes("Spanish")
       ? { english: known[0], translated: known[1] }
-      : { english: `This is about “${quote}”. (Scripted test text.)`, translated: scripted };
+      : { english: `This is about “${quote}”. (Scripted test text.)`, translated: inTheirLanguage(language, quote) };
   };
   return {
     flags: own(label.flags).map((flag) => ({
