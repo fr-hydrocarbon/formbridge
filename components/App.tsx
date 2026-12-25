@@ -56,6 +56,9 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [missed, setMissed] = useState<FormField[]>([]);
   /** Before the person decided anything, so that every decision can be taken back. */
   const [firstReading, setFirstReading] = useState<Reading | null>(null);
+  /** The pages it was read from, and the language of the words around it. */
+  const [source, setSource] = useState<{ pages: readonly PageDraft[]; language: LanguageCode } | null>(null);
+  const isRead = form !== null && source !== null && pages.length === source.pages.length && pages.every((page, i) => page === source.pages[i]);
   const [decoys, setDecoys] = useState({ planted: 0, caught: 0 });
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
   /** The fine print of each page, once it has been read. */
@@ -164,6 +167,27 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     }
   };
 
+  /** Everything that is said about the form, in the person's language. The form itself stays as it was read. */
+  const tellAbout = ({ form: about, missed: also }: Reading, all: readonly PageDraft[], signal: AbortSignal) => {
+    setExplanations({});
+    void explainAll(about, [...about.fields, ...also], signal);
+    scanPages(all, all.map((_, i) => i + 1), about.fields, signal);
+  };
+
+  /**
+   * The same pages are not read twice. Whoever went back, perhaps by accident, finds the reading and every
+   * decision again. If they went back for another language, only the words around the form change.
+   */
+  const showAgain = () => {
+    goTo("review");
+    if (!source || !firstReading || source.language === language) return;
+    work.current?.abort();
+    const controller = new AbortController();
+    work.current = controller;
+    setSource({ ...source, language });
+    tellAbout(firstReading, pages, controller.signal);
+  };
+
   const read = async (drafts: PageDraft[]) => {
     work.current?.abort();
     const controller = new AbortController();
@@ -188,11 +212,11 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       setForm(result.form);
       setMissed(result.missed);
       setFirstReading({ form: result.form, missed: result.missed });
+      setSource({ pages: result.pages, language });
       setDecoys(result.decoys);
       addUsage(result.usage);
       swapTo("review");
-      void explainAll(result.form, [...result.form.fields, ...result.missed], controller.signal);
-      scanPages(result.pages, result.pages.map((_, i) => i + 1), result.form.fields, controller.signal);
+      tellAbout(result, result.pages, controller.signal);
     } catch {
       // Each page shows its own reason on the reading screen.
     }
@@ -304,8 +328,9 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           samples={samples}
           problem={service.problem}
           isFree={service.free}
+          isRead={isRead}
           onPages={setPages}
-          onRead={() => void read(pages)}
+          onRead={() => (isRead ? showAgain() : void read(pages))}
         />
       )}
       {step === "reading" && (

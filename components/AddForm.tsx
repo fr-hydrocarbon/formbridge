@@ -26,6 +26,7 @@ export function AddForm({
   samples,
   problem,
   isFree,
+  isRead,
   onPages,
   onRead,
 }: ScreenProps & {
@@ -35,6 +36,8 @@ export function AddForm({
   problem: ErrorCode | null;
   /** The free AI service must not get real personal details. */
   isFree: boolean;
+  /** These pages have been read already. The promise about them has been given. */
+  isRead: boolean;
   onPages: (change: (pages: PageDraft[]) => PageDraft[]) => void;
   onRead: () => void;
 }) {
@@ -43,7 +46,7 @@ export function AddForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
   const [promised, setPromised] = useState(false);
-  const needsPromise = isFree && pages.some((page) => !page.sample);
+  const needsPromise = isFree && !isRead && pages.some((page) => !page.sample);
 
   useKeepPlace(pages.length, ".drafts h2");
 

@@ -113,7 +113,7 @@ class Visit {
   private constructor(
     readonly name: string,
     readonly page: Page,
-    readonly language: LanguageCode,
+    public language: LanguageCode,
   ) {}
 
   static async start(
@@ -797,6 +797,67 @@ const decisionRun: Run = {
   },
 };
 
+/** A swipe by accident must not cost a minute, a promise or a decision. And a helper may want another language. */
+const keptRun: Run = {
+  name: "back: the same pages are not read twice",
+  async go(browser) {
+    const label = labels.get("address-change")!;
+    const number = label.fields.find((f) => f.id === "member_no")!.value!.slice(-4);
+    const visit = await Visit.start(browser, this.name, "es", { phone: true });
+    const { page } = visit;
+    const asked = { extract: 0, explain: 0, scan: 0 };
+    page.on("request", (request) => {
+      const what = new URL(request.url()).pathname.replace("/api/", "");
+      if (what in asked) asked[what as keyof typeof asked]++;
+    });
+    const settled = page.locator(".settled", { hasText: number });
+    const goBack = async () => {
+      await page.goBack();
+      await page.locator("main.add").waitFor();
+    };
+    const lookAgain = async () => {
+      await visit.button("readMyForm").click();
+      await page.locator("main.review").waitFor();
+    };
+
+    await visit.chooseLanguage();
+    await visit.upload(path.join(SAMPLES_DIR, "forms", label.file));
+    await page.locator(".drafts li").waitFor();
+    await visit.read();
+    await visit.finePrint(label, ".review-list");
+    await visit.decide(label);
+    const first = { ...asked };
+    await goBack();
+    visit.check(!(await page.locator(".promise").isVisible()), "the promise about the same photo is asked for again");
+    await lookAgain();
+    visit.check(await settled.isVisible(), "the decision got lost");
+    visit.check(JSON.stringify(asked) === JSON.stringify(first), `asked the AI again: ${JSON.stringify(asked)} after ${JSON.stringify(first)}`);
+
+    // In another language, only the words around the form are new.
+    await goBack();
+    await page.goBack();
+    await page.locator("main.welcome").waitFor();
+    visit.language = "fr";
+    await page.waitForTimeout(600); // A tap right after the change of the screen does not count.
+    await page.getByRole("button", { name: LANGUAGES.fr.native, exact: true }).click();
+    await page.locator("html[lang=fr]").waitFor({ state: "attached" });
+    await page.waitForTimeout(600);
+    await page.locator(".hero .welcome-go").click();
+    await page.locator("main.add").waitFor();
+    await lookAgain();
+    visit.check(await settled.isVisible(), "the decision got lost with the language");
+    await visit.finePrint(label, ".review-list");
+    visit.check(asked.extract === first.extract, "the pages were read again for another language");
+    visit.check(asked.explain > first.explain && asked.scan > first.scan, "the explanations are still in the first language");
+
+    // A page that was turned is another page.
+    await goBack();
+    await visit.button("turn").click();
+    await page.locator(".promise").waitFor();
+    await visit.close();
+  },
+};
+
 /** Nobody should have to find their language twice, start over, or tap in vain. */
 const returnRun: Run = {
   name: "welcome: another language, a reload, the way back, and a tap before the app is there",
@@ -1250,6 +1311,7 @@ const inParallel: Run[] = [
   filesRun,
   speechRun,
   backRun,
+  keptRun,
   keyboardRun,
   welcomeRun,
   returnRun,
