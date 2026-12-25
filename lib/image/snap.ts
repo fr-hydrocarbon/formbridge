@@ -584,11 +584,14 @@ function placeOfWriting(box: Box, drift: number, rules: readonly Rule[], { width
   const middle = ((box.x1 + box.x2) / 2) * width;
   const lines = rules.filter((r) => r.left <= middle && r.right >= middle && r.right - r.left > (box.x2 - box.x1) * width * 0.6);
   const nearest = ({ y2 }: Box) =>
-    lines.map(({ slope, yAt }) => ({ slope, away: Math.abs(yAt(middle) - y2 * height) })).sort((a, b) => a.away - b.away)[0] ?? { slope: 0, away: Infinity };
+    lines.map(({ slope, yAt }) => ({ slope, off: yAt(middle) - y2 * height })).sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0] ?? { slope: 0, off: Infinity };
   const there = moved(box, drift / height);
-  const place = nearest(box).away < nearest(there).away ? box : there;
-  const { slope, away } = nearest(place);
-  return Math.abs(slope) < 0.002 || away > height * 0.012 ? { box: place } : { box: place, tilt: (slope * width) / height };
+  const place = Math.abs(nearest(box).off) < Math.abs(nearest(there).off) ? box : there;
+  const { slope, off } = nearest(place);
+  if (Math.abs(off) > height * 0.012) return { box: place };
+  // Writing stands on its line. A model often puts the bottom of the box a little too high.
+  const onLine = { box: moved(place, off / height) };
+  return Math.abs(slope) < 0.002 ? onLine : { ...onLine, tilt: (slope * width) / height };
 }
 
 /**

@@ -239,14 +239,21 @@ describe("a model whose places drift", () => {
     const fields = read(() => 50).map((f, i) => (seen.has(f.id) ? { ...right[i]!, existingValue: "Rosa" } : f));
     const placed = snapToPaper(fields, draw());
     expect(missed(placed).map((f) => f.id)).toEqual([]);
-    for (const f of placed.filter((f) => seen.has(f.id))) expect(f.box).toEqual(right.find((r) => r.id === f.id)!.box);
+    for (const f of placed.filter((f) => seen.has(f.id))) expect(Math.abs(pixels(f).top - pixels(right.find((r) => r.id === f.id)).top)).toBeLessThanOrEqual(2);
+  });
+
+  it("puts the mark on writing down to its line, if the model ended it a little too high", () => {
+    const written = text("a", 210, 316, 700, 352, { existingValue: "Rosa" });
+    const [placed] = snapToPaper([written], new Drawing().line(200, 900, 372));
+    expect(Math.abs(pixels(placed).bottom - 373)).toBeLessThanOrEqual(1);
+    expect(pixels(placed).bottom - pixels(placed).top).toBe(36);
   });
 
   it("draws the mark on writing along its line on a tilted photo", () => {
     const page = new Drawing().line(200, 900, 380, -28);
     const written = text("a", 210, 330, 700, 372, { existingValue: "Rosa" });
     const [placed] = snapToPaper([written], page);
-    expect(placed!.box).toEqual(written.box);
+    expect(Math.abs(pixels(placed).bottom - 371)).toBeLessThanOrEqual(2); // The line is 371 pixels down in the middle of the writing.
     expect(placed!.tilt).toBeCloseTo((-28 / 700) * (W / H), 2);
   });
 });
