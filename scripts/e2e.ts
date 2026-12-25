@@ -864,6 +864,18 @@ const returnRun: Run = {
     letGo();
     await early.page.locator(".add h1", { hasText: early.t("addTitle") }).waitFor();
     await early.close();
+
+    // While the page loads, the page and the app can both hear the same tap. It still leads on by one screen, not by two.
+    const twice = await Visit.start(browser, this.name, "fr", { phone: true });
+    await twice.page.getByRole("button", { name: LANGUAGES.fr.native, exact: true }).evaluate((button) => {
+      (button as HTMLElement).click();
+      (button as HTMLElement).click();
+    });
+    await twice.page.locator(".add h1", { hasText: twice.t("addTitle") }).waitFor();
+    await twice.page.goBack();
+    await twice.page.waitForTimeout(400);
+    twice.check(await twice.page.locator("main.welcome").isVisible(), "one tap on a language has to be taken back twice");
+    await twice.close();
   },
 };
 

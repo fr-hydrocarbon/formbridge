@@ -106,15 +106,17 @@ export function App({ samples }: { samples: readonly Sample[] }) {
 
   /** The part of the page to go on from after the next change, if it is not the heading of a new screen. */
   const landing = useRef<string | null>(null);
-  const lastTapped = useRef<LanguageCode | null>(null);
+  /** Not only a state: while the page loads, one tap can be heard twice before anything is drawn again. */
+  const onItsWay = useRef<LanguageCode | null>(null);
   const chooseLanguage = async (code: LanguageCode, place: string | null = null) => {
-    if (code === opening) return;
+    if (code === onItsWay.current) return;
     hasChosen.current = true;
-    lastTapped.current = code;
+    onItsWay.current = code;
     setMissing(null);
     setOpening(code);
     const arrived = await loadLanguage(code);
-    if (lastTapped.current !== code) return; // Another language was tapped in the meantime.
+    if (onItsWay.current !== code) return; // Another language was tapped in the meantime.
+    onItsWay.current = null;
     setOpening(null);
     // Going on in English would only lose the people who cannot read it. They stay here and hear why.
     if (!arrived) return setMissing(code);
