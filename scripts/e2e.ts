@@ -21,7 +21,7 @@ import sharp from "sharp";
 import { MODELS } from "@/lib/ai/models";
 import type { Box } from "@/lib/form/schema";
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from "@/lib/i18n/languages";
-import { errorText, loadLanguage, RISK_TITLES, translator } from "@/lib/i18n/strings";
+import { errorText, loadLanguage, RISK_TITLES, translator, type StringKey } from "@/lib/i18n/strings";
 import type { ErrorCode } from "@/lib/errors";
 import { startFakeGemini, text as saying, type FakeReply } from "../tests/helpers/fake-gemini";
 import { loadFinePrint, loadLabels, SAMPLES_DIR, type Label } from "./lib/labels";
@@ -748,6 +748,52 @@ const backRun: Run = {
   },
 };
 
+/** The moment this app is made for. Nobody goes past a doubt without noticing, and no decision is final. */
+const decisionRun: Run = {
+  name: "review: a disagreement, the decision, and the way back",
+  async go(browser) {
+    const label = labels.get("address-change")!;
+    const number = label.fields.find((f) => f.id === "member_no")!.value!.slice(-4);
+    for (const phone of [false, true]) {
+      const visit = await Visit.start(browser, this.name, "es", { phone });
+      const { page } = visit;
+      const saysAtTheTop = (key: StringKey) => page.locator(".review-head .lead", { hasText: visit.t(key) }).isVisible();
+      const goesOnFrom = (selector: string) => page.evaluate((wanted) => document.activeElement?.matches(wanted) ?? false, selector);
+      await visit.chooseLanguage();
+      await visit.openSample(label);
+      await visit.button("readMyForm").click();
+      await page.locator("main.review").waitFor();
+      const open = page.locator(".decision");
+      const count = await open.count();
+      visit.check(await open.filter({ hasText: visit.t("differsValue") }).isVisible(), "the readers agree about the number, so this proves nothing");
+      visit.check(await saysAtTheTop("reviewDecide"), "the line at the top does not say that there is something to decide");
+      visit.check((await page.locator(".field:has(.decision) .confidence--high").count()) === 0, "a question is called clear while the readers disagree about it");
+
+      // The large button leads to the decision, not past it. There, the writing itself can be seen.
+      await page.locator(".next").getByRole("button", { name: `${visit.t("lookAtThese")} (${count})`, exact: true }).click();
+      visit.check(await goesOnFrom(".group--look"), "the button does not lead to the decisions");
+      visit.check(await open.first().locator(".paper-focus").isVisible(), "the decision does not show the place on the paper");
+      await page.waitForTimeout(800);
+      await visit.accessible("review, a disagreement");
+
+      await visit.decide(label);
+      const settled = page.locator(".settled", { hasText: number });
+      visit.check(await settled.isVisible(), "the screen does not say what the person chose");
+      visit.check(await page.locator(".group--decided", { hasText: visit.t("decided") }).isVisible(), "the screen does not say that the person decided");
+      visit.check(!(await saysAtTheTop("reviewAllGood")), "the screen says that the readers agree, although a person had to decide");
+      await page.waitForFunction(() => document.activeElement?.matches(".group--decided")).catch(() => visit.check(false, "after the decision, the place on the page is lost"));
+
+      await settled.getByRole("button").click();
+      visit.check((await open.count()) === 1, "a decision cannot be taken back");
+      visit.check(await saysAtTheTop("reviewDecide"), "after taking a decision back, the line at the top is wrong");
+      await visit.decide(label);
+      await visit.button("startQuestions").click();
+      await page.locator("main.interview").waitFor();
+      await visit.close();
+    }
+  },
+};
+
 /** Nobody should have to find their language twice, start over, or tap in vain. */
 const returnRun: Run = {
   name: "welcome: another language, a reload, the way back, and a tap before the app is there",
@@ -1192,6 +1238,7 @@ const inParallel: Run[] = [
   keyboardRun,
   welcomeRun,
   returnRun,
+  decisionRun,
   offlineRun,
   ...(engine === "firefox" ? [] : [oldBrowserRun]), // Firefox itself crashes when these functions are taken away.
   failRun("not_a_form", uploadAndRead("not-forms/receipt.jpg")),

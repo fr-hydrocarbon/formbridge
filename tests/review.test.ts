@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
+import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, reopen, settledDecisions, takeSecond } from "@/lib/form/review";
 import type { FormField } from "@/lib/form/schema";
 import { seedAnswers } from "@/lib/form/state";
 import { field, form } from "./helpers/forms";
@@ -108,5 +108,49 @@ describe("review decisions", () => {
     expect(addMissed(start, missed(at(0.3))).fields.map((f) => f.id)).toEqual(["one", "m", "two", "next_page"]);
     expect(addMissed(start, missed(null)).fields.map((f) => f.id)).toEqual(["one", "two", "m", "next_page"]);
     expect(addMissed(start, missed(at(0.01))).fields[0]!.id).toBe("m");
+  });
+
+  describe("after a decision", () => {
+    const fine = field({ id: "fine", box: at(0.05) });
+    const last = field({ id: "last", box: at(0.9) });
+    const extra = field({ id: "m", source: "second_reader", box: at(0.3), check: checked({ differences: ["not_on_page"] }) });
+    const read = { form: form([fine, label, value, last]), missed: [extra] };
+    const ids = (reading: { form: { fields: readonly FormField[] } }) => reading.form.fields.map((f) => f.id);
+    const made = (now: Parameters<typeof settledDecisions>[1]) => settledDecisions(read, now).map((s) => [s.before[0].id, s.now?.id ?? null]);
+
+    it("knows what was decided, also about questions that are gone or new", () => {
+      expect(made(read)).toEqual([]);
+      expect(made({ form: takeSecond(read.form, "b"), missed: [extra] })).toEqual([["b", "b"]]);
+      expect(made({ form: removeField(read.form, "a"), missed: [] })).toEqual([["a", null], ["m", null]]);
+      expect(made({ form: addMissed(read.form, extra), missed: [] })).toEqual([["m", "m"]]);
+    });
+
+    it("does not call a question decided while something about it is open", () => {
+      const twice = field({ id: "t", check: checked({ differences: ["filled_by", "required"] }) });
+      const start = { form: form([twice]), missed: [] };
+      const once = { ...start, form: keepFirst(start.form, "t") };
+      expect(settledDecisions(start, once)).toEqual([]);
+      expect(settledDecisions(start, { ...start, form: keepFirst(once.form, "t") })).toHaveLength(1);
+      expect(reopen(start, { ...start, form: takeSecond(once.form, "t") }, ["t"])).toEqual(start);
+    });
+
+    it("takes any decision back, and leaves the others alone", () => {
+      const all = { form: addMissed(removeField(takeSecond(read.form, "b"), "a"), extra), missed: [] };
+      expect(ids(all)).toEqual(["fine", "b", "last", "m"].sort((x, y) => ids(all).indexOf(x) - ids(all).indexOf(y)));
+      const withA = reopen(read, all, ["a"]);
+      expect(ids(withA).filter((id) => id !== "m")).toEqual(["fine", "a", "b", "last"]);
+      expect(withA.form.fields.find((f) => f.id === "a")).toEqual(label);
+      expect(withA.form.fields.find((f) => f.id === "b")).toMatchObject({ existingValue: "4477", check: { verdict: "decided" } });
+      expect(withA.missed).toEqual([]);
+      const withM = reopen(read, withA, ["m"]);
+      expect(ids(withM)).toEqual(["fine", "a", "b", "last"]);
+      expect(withM.missed).toEqual([extra]);
+      expect(reopen(read, withM, ["b"])).toEqual(read);
+    });
+
+    it("gives back a question that was removed at the end of the form", () => {
+      const end = { form: form([fine, label]), missed: [] };
+      expect(reopen(end, { ...end, form: removeField(end.form, "a") }, ["a"])).toEqual(end);
+    });
   });
 });

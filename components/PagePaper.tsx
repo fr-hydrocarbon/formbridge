@@ -31,7 +31,8 @@ function endOfChoices({ box, options }: FormField, isRightToLeft: boolean): numb
 
 /**
  * The person's own paper, with their answers appearing on it in blue ink. It can show the
- * whole page, or follow one question and zoom in on where it is.
+ * whole page, or follow one question and zoom in on where it is. A close-up is for a small
+ * frame, in which somebody wants to read what is written there.
  */
 export function PagePaper({
   page,
@@ -41,6 +42,7 @@ export function PagePaper({
   markers = [],
   focusId = null,
   follow = false,
+  isCloseUp = false,
   onPick,
   label,
 }: {
@@ -51,6 +53,7 @@ export function PagePaper({
   markers?: Marker[];
   focusId?: string | null;
   follow?: boolean;
+  isCloseUp?: boolean;
   onPick?: (id: string) => void;
   label: string;
 }) {
@@ -66,7 +69,7 @@ export function PagePaper({
 
   const focus = form.fields.find((f) => f.id === focusId && f.page === number) ?? null;
   const pageHeight = size.width * (page.height / page.width);
-  const view = follow ? zoomOn(focus?.box ?? null, size, pageHeight) : { scale: 1, x: 0, y: 0 };
+  const view = follow ? zoomOn(focus?.box ?? null, size, pageHeight, isCloseUp) : { scale: 1, x: 0, y: 0 };
   const fields = form.fields.filter((f) => f.page === number);
   const isRightToLeft = directionOf(form.language) === "rtl";
   const steepness = (field: FormField) => ((field.tilt ?? 0) * page.height) / page.width;
@@ -121,21 +124,22 @@ export function PagePaper({
 }
 
 /** Zooms so the question's space fills most of the view, but never past the page edges. */
-function zoomOn(box: Box | null, frame: { width: number; height: number }, pageHeight: number) {
+function zoomOn(box: Box | null, frame: { width: number; height: number }, pageHeight: number, isCloseUp: boolean) {
   if (!frame.width || !pageHeight) return { scale: 1, x: 0, y: 0 };
   if (!box) {
     const scale = Math.min(1, frame.height / pageHeight);
     return { scale, x: (frame.width * (1 - scale)) / 2, y: 0 };
   }
-  const wanted = Math.max(0.5, Math.min(1, (box.x2 - box.x1) * 1.5));
-  const scale = Math.min(2.4, 1 / wanted);
+  const wide = box.x2 - box.x1;
+  // In a close-up, the page is at least 640 pixels wide, on a phone too. Handwriting can be read then.
+  const scale = isCloseUp ? Math.min(1 / (wide * 1.1), Math.max(2, 640 / frame.width)) : Math.min(2.4, 1 / Math.max(0.5, Math.min(1, wide * 1.5)));
   const clamp = (offset: number, view: number, content: number) => Math.min(0, Math.max(view - content, offset));
   const centreX = ((box.x1 + box.x2) / 2) * frame.width * scale;
   const centreY = ((box.y1 + box.y2) / 2) * pageHeight * scale;
   return {
     scale,
     x: clamp(frame.width / 2 - centreX, frame.width, frame.width * scale),
-    y: clamp(frame.height * 0.46 - centreY, frame.height, pageHeight * scale),
+    y: clamp(frame.height * (isCloseUp ? 0.5 : 0.46) - centreY, frame.height, pageHeight * scale),
   };
 }
 

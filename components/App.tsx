@@ -8,6 +8,7 @@ import { readForm, type PageProgress } from "@/lib/client/reader";
 import type { UsageRecord } from "@/lib/ai/models";
 import { joinFinePrint } from "@/lib/form/fine-print";
 import type { Answers, Explanation, FinePrint, FormDoc, FormField } from "@/lib/form/schema";
+import { reopen, type Reading } from "@/lib/form/review";
 import { seedAnswers } from "@/lib/form/state";
 import { isLanguage, LANGUAGES, languageOfBrowser, type LanguageCode } from "@/lib/i18n/languages";
 import { interfaceLanguage, loadLanguage, translator } from "@/lib/i18n/strings";
@@ -53,6 +54,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const [progress, setProgress] = useState<Record<number, PageProgress>>({});
   const [form, setForm] = useState<FormDoc | null>(null);
   const [missed, setMissed] = useState<FormField[]>([]);
+  /** Before the person decided anything, so that every decision can be taken back. */
+  const [firstReading, setFirstReading] = useState<Reading | null>(null);
   const [decoys, setDecoys] = useState({ planted: 0, caught: 0 });
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
   /** The fine print of each page, once it has been read. */
@@ -182,6 +185,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
       setPages(result.pages);
       setForm(result.form);
       setMissed(result.missed);
+      setFirstReading({ form: result.form, missed: result.missed });
       setDecoys(result.decoys);
       addUsage(result.usage);
       swapTo("review");
@@ -205,6 +209,15 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setAnswers({});
     setUsage([]);
     startAgain();
+  };
+
+  /** Takes a decision back. What came onto the form because of it goes as well. */
+  const reopenDecision = (ids: readonly string[]) => {
+    if (!form || !firstReading) return;
+    const now = reopen(firstReading, { form, missed }, ids);
+    setForm(now.form);
+    setMissed([...now.missed]);
+    setAnswers((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id))));
   };
 
   const startQuestions = () => {
@@ -307,9 +320,10 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           }}
         />
       )}
-      {step === "review" && form && (
+      {step === "review" && form && firstReading && (
         <Review
           {...common}
+          read={firstReading}
           form={form}
           pages={pages}
           missed={missed}
@@ -318,6 +332,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           {...small}
           onForm={setForm}
           onMissed={setMissed}
+          onReopen={reopenDecision}
           onNext={startQuestions}
         />
       )}

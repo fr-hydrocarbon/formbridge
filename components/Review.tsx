@@ -3,11 +3,23 @@
 import { useState, type ReactNode } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { displayPair, displayValue } from "@/lib/form/mask";
-import { addMissed, hasSecondReading, issueOf, keepFirst, openDecisions, removeField, takeSecond } from "@/lib/form/review";
+import {
+  addMissed,
+  hasSecondReading,
+  issueOf,
+  keepFirst,
+  openDecisions,
+  removeField,
+  settledDecisions,
+  takeSecond,
+  type Issue,
+  type Reading,
+  type Settled,
+} from "@/lib/form/review";
 import { officeCanHelp, sortFlags } from "@/lib/form/fine-print";
-import type { Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
+import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
-import { gently, useKeepPlace, type ScreenProps } from "./common";
+import { gently, goOnFrom, useKeepPlace, type ScreenProps } from "./common";
 import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
@@ -17,6 +29,7 @@ import { PagePaper, type Marker } from "./PagePaper";
 export function Review({
   t,
   language,
+  read,
   form,
   pages,
   missed,
@@ -26,8 +39,11 @@ export function Review({
   scan,
   onForm,
   onMissed,
+  onReopen,
   onNext,
 }: ScreenProps & {
+  /** What the readers found, before the person decided anything. */
+  read: Reading;
   form: FormDoc;
   pages: PageDraft[];
   missed: FormField[];
@@ -37,24 +53,38 @@ export function Review({
   scan: ScanState;
   onForm: (form: FormDoc) => void;
   onMissed: (missed: FormField[]) => void;
+  onReopen: (ids: readonly string[]) => void;
   onNext: () => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  /** Unreadable fields the person has looked at and wants to keep as they are. */
+  /** Doubts the person has looked at and leaves as they are, or wants to be asked about later. */
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
 
   const numbers = new Map(form.fields.map((f, i) => [f.id, i + 1]));
-  const decisions = openDecisions(form).filter(([f]) => !seen.has(f!.id));
+  const doubts = openDecisions(form);
+  const decisions = doubts.filter(([f]) => !seen.has(f!.id));
   const issueIds = new Set(decisions.flat().map((f) => f.id));
+  const settled: Settled[] = [
+    ...settledDecisions(read, { form, missed }),
+    ...doubts.filter(([f]) => seen.has(f!.id)).map((fields) => ({ before: fields as Settled["before"], now: fields[0]! })),
+  ];
+  const settledIds = new Set(settled.map((s) => s.before[0].id));
   const others = form.fields.filter((f) => handsOff(f) === "someone_else" && !issueIds.has(f.id));
   const yours = form.fields.filter((f) => !["someone_else", null].includes(handsOff(f)) && !issueIds.has(f.id));
   const rest = form.fields.filter((f) => handsOff(f) === null && !issueIds.has(f.id));
   const unchecked = rest.filter((f) => f.check?.verdict === "not_checked");
-  const agreed = rest.filter((f) => f.check?.verdict !== "not_checked");
+  const agreed = rest.filter((f) => f.check?.verdict === "agree");
+  /** One decision can be about a whole part of the form. These are its other questions. */
+  const alsoDecided = rest.filter((f) => !unchecked.includes(f) && !agreed.includes(f) && !settledIds.has(f.id));
   const toDecide = decisions.length + missed.length;
-  useKeepPlace(toDecide, ".group--look");
+  useKeepPlace(toDecide, ".group--look, .group--decided");
   const { byField, loose } = sortFlags(form, finePrint);
   const askTheOffice = officeCanHelp(form, finePrint);
+
+  /** "Both readers agree" is an all-clear. So nothing may be open, unchecked, or settled by the person. */
+  const pagesUnchecked = [...new Set(form.fields.filter((f) => f.check?.verdict === "not_checked").map((f) => f.page))];
+  const failed = () => (pages.length > 1 ? `${pagesUnchecked.map((n) => t("page", { n })).join(" · ")}: ${t("checkFailed")}` : t("checkFailed"));
+  const summary = toDecide ? t("reviewDecide") : pagesUnchecked.length ? failed() : settled.length ? null : t("reviewAllGood");
 
   const markers = (page: number): Marker[] =>
     form.fields
@@ -62,14 +92,35 @@ export function Review({
       .map((f) => ({
         id: f.id,
         number: numbers.get(f.id)!,
-        tone:
-          issueIds.has(f.id) || f.check?.verdict === "not_checked" ? "look" : handsOff(f) === "someone_else" ? "other" : handsOff(f) ? "you" : "agree",
+        tone: issueOf(f) || f.check?.verdict === "not_checked" ? "look" : handsOff(f) === "someone_else" ? "other" : handsOff(f) ? "you" : "agree",
       }));
 
   const pick = (id: string) => {
     setPicked(id);
-    document.getElementById(`field-${id}`)?.scrollIntoView({ block: "center", behavior: gently() });
+    const card = document.getElementById(`field-${id}`);
+    card?.closest("details")?.setAttribute("open", ""); // It may be in a list that is closed.
+    card?.scrollIntoView({ block: "center", behavior: gently() });
   };
+  const goToDecisions = () => {
+    const heading = document.querySelector<HTMLElement>(".group--look");
+    if (!heading) return;
+    goOnFrom(heading);
+    heading.scrollIntoView({ block: "start", behavior: gently() });
+  };
+  /** The place on the paper, large, so that nobody has to look for it to decide. */
+  const closeUp = (field: FormField) =>
+    field.box &&
+    pages[field.page - 1] && (
+      <PagePaper
+        page={pages[field.page - 1]!}
+        number={field.page}
+        form={{ ...form, fields: [field] }}
+        focusId={field.id}
+        follow
+        isCloseUp
+        label={t("onYourForm", { n: field.page })}
+      />
+    );
   const item = (field: FormField, children?: ReactNode) => (
     <FieldItem
       key={field.id}
@@ -87,6 +138,85 @@ export function Review({
     </FieldItem>
   );
 
+  const place = new Map([...read.form.fields, ...read.missed].map((f, i) => [f.id, i]));
+  /** Open or settled, every decision stays where it is on the form. */
+  const cards = [
+    ...decisions.map((fields) => {
+      const [field] = fields as [FormField];
+      const ids = fields.map((f) => f.id);
+      return {
+        id: field.id,
+        card: item(
+          field,
+          <Decision
+            t={t}
+            formLanguage={form.language}
+            field={field}
+            count={fields.length}
+            closeUp={closeUp(field)}
+            onFirst={() => onForm(keepFirst(form, ...ids))}
+            onSecond={() => onForm(takeSecond(form, ...ids))}
+            onRemove={() => onForm(removeField(form, field.id))}
+            onLeave={() => setSeen((s) => new Set(s).add(field.id))}
+          />,
+        ),
+      };
+    }),
+    ...missed.map((field) => {
+      const done = () => onMissed(missed.filter((m) => m.id !== field.id));
+      return {
+        id: field.id,
+        card: item(
+          field,
+          <div className="decision">
+            <p>
+              <strong>{t("onlySecond")}</strong>
+            </p>
+            {closeUp(field)}
+            <div className="row">
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => {
+                  onForm(addMissed(form, field));
+                  done();
+                }}
+              >
+                {t("addIt")}
+              </button>
+              <button type="button" className="button button--small" onClick={done}>
+                {t("leaveItOut")}
+              </button>
+            </div>
+          </div>,
+        ),
+      };
+    }),
+    ...settled.map((decision) => {
+      const { before, now } = decision;
+      const [{ id }] = before;
+      return {
+        id,
+        card: (
+          <SettledItem
+            key={id}
+            t={t}
+            language={language}
+            formLanguage={form.language}
+            settled={decision}
+            number={numbers.get(id)}
+            hasOwnCard={now !== null && handsOff(now) !== null}
+            isPicked={picked === id}
+            onChange={() => {
+              if (seen.has(id)) setSeen((s) => new Set([...s].filter((other) => other !== id)));
+              else onReopen(before.map((f) => f.id));
+            }}
+          />
+        ),
+      };
+    }),
+  ].sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+
   return (
     <main className="screen review">
       <ScamWarning t={t} finePrint={finePrint} />
@@ -97,7 +227,7 @@ export function Review({
             {form.title}
           </p>
         )}
-        <p className="lead">{toDecide ? t("reviewDecide") : t("reviewAllGood")}</p>
+        {summary && <p className="lead">{summary}</p>}
       </div>
       <div className="review-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
         {pages.map((page, i) => (
@@ -127,61 +257,34 @@ export function Review({
           </Notice>
         )}
 
-        {toDecide > 0 && (
+        {cards.length > 0 && (
           <section>
-            <h2 className="group group--look">
-              <LookIcon />
-              {t("lookAtThese")} ({toDecide})
-            </h2>
+            {toDecide > 0 ? (
+              <h2 className="group group--look">
+                <LookIcon />
+                {t("lookAtThese")} ({toDecide})
+              </h2>
+            ) : (
+              <h2 className="group group--decided">
+                <CheckIcon />
+                {t("decided")} ({settled.length})
+              </h2>
+            )}
             <ul className="fields">
-              {decisions.map((fields) => {
-                const [field] = fields as [FormField];
-                const ids = fields.map((f) => f.id);
-                return item(
-                  field,
-                  <Decision
-                    t={t}
-                    formLanguage={form.language}
-                    field={field}
-                    count={fields.length}
-                    onFirst={() => onForm(keepFirst(form, ...ids))}
-                    onSecond={() => onForm(takeSecond(form, ...ids))}
-                    onRemove={() => onForm(removeField(form, field.id))}
-                    onLeave={() => setSeen((s) => new Set(s).add(field.id))}
-                  />,
-                );
-              })}
-              {missed.map((field) =>
-                item(
-                  field,
-                  <div className="decision">
-                    <p>
-                      <strong>{t("onlySecond")}</strong>
-                    </p>
-                    <div className="row">
-                      <button
-                        type="button"
-                        className="button button--small"
-                        onClick={() => {
-                          onForm(addMissed(form, field));
-                          onMissed(missed.filter((m) => m.id !== field.id));
-                        }}
-                      >
-                        {t("addIt")}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--small"
-                        onClick={() => onMissed(missed.filter((m) => m.id !== field.id))}
-                      >
-                        {t("leaveItOut")}
-                      </button>
-                    </div>
-                  </div>,
-                ),
-              )}
+              {cards.map(({ card }) => card)}
+              {alsoDecided.map((field) => item(field))}
             </ul>
           </section>
+        )}
+
+        {unchecked.length > 0 && (
+          <details className="fields-more" open={agreed.length === 0}>
+            <summary className="group group--look">
+              <LookIcon />
+              {t("notChecked")} ({unchecked.length})
+            </summary>
+            <ul className="fields">{unchecked.map((field) => item(field))}</ul>
+          </details>
         )}
 
         {yours.length > 0 && (
@@ -207,18 +310,8 @@ export function Review({
           </details>
         )}
 
-        {unchecked.length > 0 && (
-          <details className="fields-more" open={agreed.length === 0}>
-            <summary className="group group--look">
-              <LookIcon />
-              {t("notChecked")} ({unchecked.length})
-            </summary>
-            <ul className="fields">{unchecked.map((field) => item(field))}</ul>
-          </details>
-        )}
-
         {agreed.length > 0 && (
-          <details className="fields-more" open={toDecide === 0}>
+          <details className="fields-more" open={cards.length === 0}>
             <summary className="group group--agree">
               <CheckIcon />
               {t("readersAgree")} ({agreed.length})
@@ -227,9 +320,15 @@ export function Review({
           </details>
         )}
 
-        <div className="next">
-          <button type="button" className="button button--main button--wide" onClick={onNext}>
+        {/* Nobody should go past a doubt without noticing. Who wants to go on anyway finds the way at the end. */}
+        {toDecide > 0 && (
+          <button type="button" className="link link--start" onClick={onNext}>
             {t("startQuestions")}
+          </button>
+        )}
+        <div className="next">
+          <button type="button" className="button button--main button--wide" onClick={toDecide > 0 ? goToDecisions : onNext}>
+            {toDecide > 0 ? `${t("lookAtThese")} (${toDecide})` : t("startQuestions")}
           </button>
         </div>
       </div>
@@ -265,6 +364,8 @@ function FieldItem({
   onPick: () => void;
   children?: ReactNode;
 }) {
+  const [isShown, setIsShown] = useState(false);
+  const written = field.existingValue && displayValue(field, field.existingValue);
   const confidence = { high: t("sure"), medium: t("someDoubt"), low: t("unsure") }[field.confidence];
   const help = explanation && (language === "en" ? explanation.english : explanation.translated);
   const reserved = handsOff(field);
@@ -304,18 +405,72 @@ function FieldItem({
             {field.options.map((o) => o.label).join(" · ")}
           </p>
         )}
-        {field.existingValue && !children && (
+        {written && !children && (
           <p className="field-written">
-            {t("alreadyWritten")}: <b dir="auto">{displayValue(field, field.existingValue)}</b>
+            {t("alreadyWritten")}: <b dir="auto">{isShown ? field.existingValue : written}</b>{" "}
+            {written !== field.existingValue && (
+              <button type="button" className="link" onClick={() => setIsShown((shown) => !shown)}>
+                {isShown ? t("hide") : t("show")}
+                <span className="visually-hidden">: {field.label}</span>
+              </button>
+            )}
           </p>
         )}
         {todo && <p className="field-todo">{todo}</p>}
         <p className="field-facts">
-          <span className={`confidence confidence--${field.confidence}`}>{confidence}</span>
+          {/* "Clear" would be wrong while the readers disagree. */}
+          {!(children && field.confidence === "high") && <span className={`confidence confidence--${field.confidence}`}>{confidence}</span>}
           {field.check?.verdict === "decided" && <span>{t("decided")}</span>}
           {!field.box && <span>{t("noPlace")}</span>}
         </p>
         {children}
+      </div>
+    </li>
+  );
+}
+
+/** A decision that was made. It stays in its place, folded, and it can be taken back. */
+function SettledItem({
+  t,
+  language,
+  formLanguage,
+  settled,
+  number,
+  hasOwnCard,
+  isPicked,
+  onChange,
+}: ScreenProps & {
+  formLanguage: string;
+  settled: Settled;
+  number: number | undefined;
+  /** The question is also in the list of what only the person can do, or somebody else. The paper leads there. */
+  hasOwnCard: boolean;
+  isPicked: boolean;
+  onChange: () => void;
+}) {
+  const field = settled.now ?? settled.before[0];
+  return (
+    <li id={hasOwnCard ? undefined : `field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`}>
+      <span className="field-number">{number ?? "–"}</span>
+      <div className="field-body">
+        <p className="field-label" lang={formLanguage} dir="auto">
+          {field.label}
+        </p>
+        <div className="settled">
+          <CheckIcon />
+          <p>
+            <span className="visually-hidden">{t("decided")}: </span>
+            {choiceMade(t, settled).map(({ words, isFromPaper }, i) => (
+              <b key={i} lang={isFromPaper ? formLanguage : language} dir="auto">
+                {words}
+              </b>
+            ))}
+          </p>
+          <button type="button" className="link" onClick={onChange}>
+            {t("change")}
+            <span className="visually-hidden">: {field.label}</span>
+          </button>
+        </div>
       </div>
     </li>
   );
@@ -346,12 +501,38 @@ function readingsOf(t: ScreenProps["t"], field: FormField): [first: string | nul
   }
 }
 
+/** Words from the paper stay in its language. "Required" and "You" are ours. */
+const isFromPaper = (issue: Issue) => issue !== "filled_by" && issue !== "required";
+
+/** Which part of a question each difference is about. */
+const ABOUT = { label: "label", existing_value: "existingValue", options: "options", filled_by: "filledBy", required: "required" } as const satisfies Partial<
+  Record<Difference, keyof FormField>
+>;
+
+/** What the person chose, in the words that stood there. A question can differ in more than one thing. */
+function choiceMade(t: ScreenProps["t"], { before: [was], now }: Settled): { words: string; isFromPaper: boolean }[] {
+  const button = (key: "addIt" | "leaveItOut" | "removeIt" | "keepIt" | "askMe") => [{ words: t(key), isFromPaper: false }];
+  if (was.source === "second_reader") return button(now ? "addIt" : "leaveItOut");
+  if (!now) return button("removeIt");
+  const issue = issueOf(now);
+  if (issue) return button(issue === "existing_value" ? "askMe" : "keepIt"); // Put off, so it is still open.
+  const { differences } = was.check!;
+  return differences.flatMap((difference, i) => {
+    const step = { ...was, check: { ...was.check!, differences: differences.slice(i) } };
+    if (!hasSecondReading(step)) return button("keepIt");
+    const about = ABOUT[difference as keyof typeof ABOUT];
+    const isFirst = JSON.stringify(now[about]) === JSON.stringify(was[about]);
+    return [{ words: readingsOf(t, step)[isFirst ? 0 : 1] ?? t("nothingWritten"), isFromPaper: isFromPaper(difference) }];
+  });
+}
+
 /** Both readings, side by side. The app never picks one. */
 function Decision({
   t,
   formLanguage,
   field,
   count,
+  closeUp,
   onFirst,
   onSecond,
   onRemove,
@@ -362,6 +543,8 @@ function Decision({
   field: FormField;
   /** How many questions this one decision is about. */
   count: number;
+  /** The place on the paper. */
+  closeUp: ReactNode;
   onFirst: () => void;
   onSecond: () => void;
   onRemove: () => void;
@@ -370,8 +553,6 @@ function Decision({
   const issue = issueOf(field)!;
   const why = issue in FOUND_BY_APP ? t(FOUND_BY_APP[issue as keyof typeof FOUND_BY_APP]) : null;
   const small = "button button--small";
-  /** Words from the paper stay in its language. "Required" and "You" are ours. */
-  const isFromPaper = issue !== "filled_by" && issue !== "required";
 
   return (
     <div className="decision">
@@ -386,13 +567,14 @@ function Decision({
           {count > 1 && <> {t("oneForAll", { n: count })}</>}
         </p>
       </div>
+      {closeUp}
       {hasSecondReading(field) ? (
         <div className="readings">
           {readingsOf(t, field).map((reading, i) => (
             <div key={i} className="reading-card">
               <small>{i === 0 ? t("firstReading") : t("secondReading")}</small>
               {reading ? (
-                <b lang={isFromPaper ? formLanguage : undefined} dir="auto">
+                <b lang={isFromPaper(issue) ? formLanguage : undefined} dir="auto">
                   {reading}
                 </b>
               ) : (

@@ -1266,7 +1266,7 @@ button:disabled {
 .group--you {
   color: var(--pink-ink);
 }
-.group--agree {
+:is(.group--agree, .group--decided) {
   color: var(--pen-dark);
 }
 .fields-more summary {
@@ -1388,6 +1388,36 @@ button.field-number {
   display: flex;
   flex-wrap: wrap;
   gap: 0.2rem 1rem;
+}
+.field-facts:empty {
+  display: none;
+}
+/* What the person chose, and the way back. */
+.settled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  color: var(--pen-dark);
+}
+.settled svg {
+  flex: none;
+}
+.settled p {
+  flex: 0 1 auto;
+}
+.settled b + b::before {
+  content: " · ";
+}
+.settled .link {
+  margin-inline-start: 0.6rem;
+}
+/* The place on the paper, large enough to read the writing. */
+.decision .paper-frame {
+  height: 7rem;
+  min-height: 0;
+  border: 1px solid var(--rule);
+  box-shadow: none;
 }
 .confidence::before {
   content: "";
