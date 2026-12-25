@@ -19,6 +19,7 @@ import path from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
 import { loadLanguage, translator } from "@/lib/i18n/strings";
 import { startFakeGemini } from "../tests/helpers/fake-gemini";
+import { stayAwake } from "./lib/awake";
 import { goodbye, numbers, paper, result } from "./lib/cards";
 import { editFilm, recorded } from "./lib/edit";
 import { CAMERA, Film } from "./lib/film";
@@ -54,6 +55,7 @@ await loadLanguage("es");
 const t = translator("es");
 
 const site = `http://127.0.0.1:${await freePort()}`;
+stayAwake();
 if (chosen.length) await filmScenes();
 
 const missing = order.filter((name) => !existsSync(path.join(folder, name, "scene.json")));
