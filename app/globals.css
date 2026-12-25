@@ -488,6 +488,12 @@ button:disabled {
   margin-top: clamp(1.1rem, 2.6svh, 1.6rem);
   font-size: 1.1rem;
 }
+/* Beside the picture, it is as wide as the list of languages below it. */
+@media (min-width: 1101px) {
+  .hero .welcome-go {
+    max-width: none;
+  }
+}
 .welcome-go + .free-answers {
   margin-top: 0.5rem;
 }
