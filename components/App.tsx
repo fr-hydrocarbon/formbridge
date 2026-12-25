@@ -104,7 +104,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   /** The part of the page to go on from after the next change, if it is not the heading of a new screen. */
   const landing = useRef<string | null>(null);
   const lastTapped = useRef<LanguageCode | null>(null);
-  const chooseLanguage = async (code: LanguageCode) => {
+  const chooseLanguage = async (code: LanguageCode, place: string | null = null) => {
     if (code === opening) return;
     hasChosen.current = true;
     lastTapped.current = code;
@@ -119,8 +119,9 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     setLanguage(code);
     // Under "Change language" only the language changes. Where people had to find theirs first, it leads on.
     // So does English, because its page has no main button.
-    if (language !== "en" && code !== "en" && code !== language) landing.current = "main h1";
-    else goTo("add");
+    const isOnlyChange = language !== "en" && code !== "en" && code !== language;
+    landing.current = isOnlyChange ? "main h1" : place;
+    if (!isOnlyChange) goTo("add");
   };
   // On a slow line, people tap a language before the app is there. The page has kept that tap
   // (app/page.tsx), so the button is tapped once more. From now on the app hears every tap itself.
@@ -276,6 +277,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           missing={missing}
           isFree={service.free}
           onChoose={(code) => void chooseLanguage(code)}
+          onSample={() => void chooseLanguage(language, ".samples h2")}
         />
       )}
       {step === "add" && (

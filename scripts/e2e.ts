@@ -202,7 +202,7 @@ class Visit {
     const normal = this.page.viewportSize()!;
     for (const [width, height] of [[360, 640], [320, 568], [640, 400]] as const) {
       await this.page.setViewportSize({ width, height });
-      const isInSight = await this.page.locator(".welcome-go").evaluate((button) => {
+      const isInSight = await this.page.locator(".hero .welcome-go").evaluate((button) => {
         const { left, top, width, height } = button.getBoundingClientRect();
         return top + height <= innerHeight && button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
       });
@@ -778,16 +778,17 @@ const returnRun: Run = {
     await page.reload();
     await isIn("fr");
 
-    // From the next screen back to the languages.
+    // To the samples, and from there back to the languages.
     const toLanguages = async () => {
       await page.getByRole("button", { name: `${visit.t("changeLanguage")}: ${LANGUAGES.fr.native}`, exact: true }).click();
       await page.locator("main.welcome").waitFor();
     };
-    await visit.button("addTitle").click();
-    await page.locator(".add h1").waitFor();
+    await visit.button("orSample").click();
+    await page.locator(".samples h2").waitFor();
+    visit.check(await goesOnFrom(".samples h2"), "the link to the samples does not lead to them");
     await toLanguages();
     visit.check(await goesOnFrom(".choose"), "the button for the language does not lead to the languages");
-    await visit.button("addTitle").click();
+    await page.locator(".hero .welcome-go").click();
     await page.locator(".add h1").waitFor();
     visit.check(await goesOnFrom(".add h1"), "a new screen does not begin with its heading");
 
@@ -965,7 +966,7 @@ const welcomeRun: Run = {
     visit.check((await page.locator("html").getAttribute("data-wrong")) !== "", "no finger came down on another button, so this proves nothing");
     await page.waitForTimeout(600);
     visit.check(await page.locator("main.welcome").isVisible(), "a tap in the moment of the change led to another language");
-    await visit.button("addTitle").click();
+    await page.locator(".hero .welcome-go").click();
     await page.locator(".add h1", { hasText: visit.t("addTitle") }).waitFor();
     await visit.close();
 

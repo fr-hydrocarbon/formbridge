@@ -6,6 +6,7 @@ import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
 import { gently, type ScreenProps } from "./common";
 import { CheckIcon, LookIcon, SendIcon, TurnIcon } from "./icons";
+import { Listen } from "./Listen";
 
 /** One question from a paper form, asked the way FormBridge asks it, and what somebody says to it. */
 const ASKED: Partial<Record<LanguageCode, { asks: string; said: string }>> = {
@@ -58,6 +59,7 @@ export function Welcome({
   missing,
   isFree,
   onChoose,
+  onSample,
 }: ScreenProps & {
   /** The language that was tapped, while its texts are on the way. */
   opening: LanguageCode | null;
@@ -66,6 +68,8 @@ export function Welcome({
   /** The free AI service must not get real personal details. People should know before they take a photo. */
   isFree: boolean;
   onChoose: (code: LanguageCode) => void;
+  /** Leads to the sample forms, for people who have no form with them. */
+  onSample: () => void;
 }) {
   const onlySteadyTaps = useSteadyTaps(language);
   const again = useRef<HTMLButtonElement>(null);
@@ -81,7 +85,21 @@ export function Welcome({
     <>
       {isFree && <p className="free-answers">{t("freeAnswers")}</p>}
       <p className="lead">{t("intro")}</p>
+      <div className="hero-more">
+        <Listen t={t} language={language} text={[isFree && t("freeAnswers"), t("intro")].filter(Boolean).join(" ")} withLabel />
+        {isTheirs && (
+          <button type="button" className="link" onClick={onSample}>
+            {t("orSample")}
+          </button>
+        )}
+      </div>
     </>
+  );
+  const start = (
+    <button type="button" className="button button--main button--wide welcome-go" onClick={() => onChoose(language)}>
+      {t("addTitle")}
+      <SendIcon />
+    </button>
   );
 
   return (
@@ -98,12 +116,7 @@ export function Welcome({
                 </span>
               ))}
           </h1>
-          {isTheirs && (
-            <button type="button" className="button button--main button--wide welcome-go" onClick={() => onChoose(language)}>
-              {t("addTitle")}
-              <SendIcon />
-            </button>
-          )}
+          {isTheirs && start}
           {isTheirs && beforeTheStart}
           <h2 className="choose">{t(isTheirs ? "changeLanguage" : "chooseLanguage")}</h2>
           <div className={isTheirs ? "languages" : "languages languages--first"}>
@@ -166,6 +179,8 @@ export function Welcome({
           <p>{t("pinkText")}</p>
         </article>
       </section>
+      {/* On a phone, the way on is far above by now. */}
+      {isTheirs && <div className="welcome-end">{start}</div>}
     </main>
   );
 }

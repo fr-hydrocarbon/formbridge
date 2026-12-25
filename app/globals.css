@@ -510,6 +510,24 @@ button:disabled {
 .hero .lead {
   margin-top: 0.8rem;
 }
+.hero-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1.1rem;
+  margin-top: 0.7rem;
+}
+/* No voice for this language, and nothing else to offer. */
+.hero-more:empty {
+  display: none;
+}
+.hero-more .link {
+  text-align: start;
+}
+/* With its label it is large enough to tap. */
+.hero-more .listen::after {
+  content: none;
+}
 .languages .error-note {
   grid-column: 1 / -1;
   margin-top: 0;
@@ -819,6 +837,9 @@ button:disabled {
   gap: 0.5rem;
   margin-bottom: 0.5rem;
   font-size: 1.3rem;
+}
+.welcome-end {
+  display: none;
 }
 .copy--white {
   background: var(--sheet);
@@ -1799,6 +1820,14 @@ button.field-number {
   }
   .triplicate {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* The first button is far above by now. */
+  .triplicate:has(+ .welcome-end) {
+    padding-bottom: 0.4rem;
+  }
+  .welcome-end {
+    display: block;
+    padding: 0 clamp(1rem, 4vw, 2.5rem) 4rem;
   }
   .review {
     grid-template: none / minmax(0, 1fr);
