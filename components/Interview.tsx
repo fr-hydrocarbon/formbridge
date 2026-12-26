@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PageDraft } from "@/lib/client/pages";
+import { isSuspicious } from "@/lib/form/fine-print";
 import { displayValue, maskNumbersInText } from "@/lib/form/mask";
 import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
 import { namesOf, partsToName } from "@/lib/form/names";
@@ -49,7 +50,8 @@ export function Interview({
   const { done, total } = progress(form, answers);
   const finished = reply?.stage === "done" && !busy;
   // What comes after the last question is the same for everybody, so the app says it. The agent once told somebody to sign on the screen.
-  const says = finished ? t("finishHelp") : reply?.message;
+  // And nobody should print and sign a form that may be a scam.
+  const says = finished ? t(isSuspicious(form, finePrint) ? "finishTitleOpen" : "finishHelp") : reply?.message;
 
   // Put the cursor in the box. On a phone that would open the keyboard over the question, so
   // there the page goes back to the top instead, where the paper and the new question are.

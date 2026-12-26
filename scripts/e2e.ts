@@ -618,10 +618,14 @@ const quickRun = (id: string, language: LanguageCode, extra: (visit: Visit, labe
     await extra(visit, label);
     await visit.decide(label);
     await visit.button("startQuestions").click();
-    await visit.answer(label, null, 4);
+    await visit.answer(label, null, label.kind === "scam" ? 90 : 4);
     await visit.scamWarning(label);
     await visit.shot(`${id}-interview`);
-    await visit.button("stopHere").click();
+    if (label.kind === "scam") {
+      const last = await visit.page.locator(".question").innerText();
+      visit.check(last === visit.t("finishTitleOpen"), `on a scam form, the interview ends with "${last}"`);
+      await visit.button("checkMyAnswers").click();
+    } else await visit.button("stopHere").click();
     await visit.shot(`${id}-finish`, true);
     await visit.finePrint(label, ".copy--pink");
     if (label.kind === "scam") {
