@@ -149,6 +149,7 @@ export async function interviewTurn(
   let discarded = 0;
   let nudged = 0;
   let corrections = 0;
+  let hasWritten = false;
   let next = toolsAfterMessage(session);
   const said: Said = { language: input.language, used: [], answeredOtherwise: [] };
 
@@ -180,10 +181,13 @@ export async function interviewTurn(
     if (calls.length) {
       const results = calls.map((call) => runTool(session, said, call, onEvent));
       session.transcript.push(...results.map((r) => r.step));
+      hasWritten ||= calls.some((c) => c.name === "setField");
       const isComplete = openFields(session.form, session.answers).length === 0;
       const has = (followUp: FollowUp) => results.some((r) => r.followUp === followUp);
       if ((has("again") || has("correct")) && corrections++ < MAX_CORRECTIONS) next = only(has("again") ? "any" : "validated", "setField");
       else if (isComplete && !calls.some((c) => c.name === "validateForm")) next = only("any", "validateForm");
+      // It only looked something up. What the person said still has to be written down.
+      else if (input.says !== null && !hasWritten) next = only("validated", "setField");
       else next = "none";
       continue;
     }

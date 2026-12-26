@@ -154,6 +154,15 @@ describe("interview agent", () => {
     expect(session.answers.full_name).toMatchObject({ status: "skipped" });
   });
 
+  it("can still write down the answer after looking something up", async () => {
+    // From a real trial: the agent looked up another field, and then it was only allowed to reply. The name was lost.
+    script(callTools(["getField", { field_id: "dob" }]), callTools(answer("full_name", "María López", "María López")), ask("¿Cuándo nació?", "dob"));
+    const { session } = await turn(startSession(clinicForm()), "María López");
+    expect(session.answers.full_name).toMatchObject({ value: "María López" });
+    expect(choiceIn(1)).toEqual({ allowed_tools: { mode: "validated", tools: ["setField"] } });
+    expect(choiceIn(2)).toBe("none");
+  });
+
   it("cannot put an invented answer on the form", async () => {
     script(callTools(answer("phone", "555-010-9999", "555-010-9999")), ask("¿Cuál es su teléfono?", "phone"));
     const { session, events } = await turn(startSession(clinicForm()), "Me llamo María");
