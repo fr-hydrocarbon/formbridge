@@ -91,15 +91,23 @@ describe("dateAsSaid", () => {
     // The number of the month does not stand for another day.
     for (const wrong of ["2005-05-07", "2005-05-01"]) expect(dateAsSaid(wrong, "5 mayo 2005", "es"), wrong).toBeNull();
     expect(dateAsSaid("1989-05-01", "May 88", "en")).toBeNull();
+    // Where the month is counted, it is not the day, and neither may change places with the other.
+    for (const quote of ["1988年3月1日", "1988년 3월 1일", "1 tháng 3, 1988", "ngay 1 thang 3 nam 1988"]) {
+      expect(dateAsSaid("1988-03-01", quote, "zh"), quote).toBe("1988-03-01");
+      for (const wrong of ["1988-03-03", "1988-01-03", "1988-03-02"]) expect(dateAsSaid(wrong, quote, "zh"), `${quote} ${wrong}`).toBeNull();
+    }
     expect(dateAsSaid("2001-01-01", "01/01/01", "es")).toBe("2001-01-01");
     expect(dateAsSaid("2026-03-26", "3/26", "en")).toBe("2026-03-26");
+    // Without a year, the day is no short year either.
+    for (const quote of ["12月12日", "12월 12일", "ngày 12 tháng 12"]) expect(dateAsSaid("2012-12-12", quote, "zh"), quote).toBe("2012-12-12");
+    for (const quote of ["1月1日", "1월 1일", "1/1"]) expect(dateAsSaid("2001-01-01", quote, "zh"), quote).toBe("2001-01-01");
   });
 
   it("cuts off a day or a month that nobody has said", () => {
     for (const quote of ["mayo de 1988", "in May 1988", "May 88", "5/1988", "1988年5月", "1988년 5월"]) expect(dateAsSaid("1988-05-01", quote, "es"), quote).toBe("1988-05");
     for (const quote of ["1988", "en 1988", "desde 1988", "since 1988"]) expect(dateAsSaid("1988-01-01", quote, "es"), quote).toBe("1988");
     const january = [
-      ["enero de 1988", "es"], ["ene. 1988", "es"], ["janvier 1988", "fr"], ["janvye 1988", "ht"], ["January 1988", "es"], ["1/1988", "es"], ["1/88", "es"], ["в январе 1988", "ru"],
+      ["enero de 1988", "es"], ["ene. 1988", "es"], ["janvier 1988", "fr"], ["janvye 1988", "ht"], ["January 1988", "es"], ["1/1988", "es"], ["1/88", "es"], ["в январе 1988", "ru"], ["янв. 1988 г.", "ru"], ["thg 1 1988", "vi"], ["1월", "ko"],
       ["يناير 1988", "ar"], ["كانون الثاني 1988", "ar"], ["1988年1月", "zh"], ["1988年一月", "zh"], ["เดือนมกราคม 2531", "th"], ["tháng 1 năm 1988", "vi"], ["জানুয়ারি ১৯৮৮", "bn"], ["जनवरी 1988", "hi"],
     ] as const;
     for (const [quote, language] of january) expect(dateAsSaid("1988-01-01", quote, language), quote).toBe("1988-01");

@@ -109,6 +109,8 @@ describe("setField", () => {
     expect(put("ssn", "XK 4471 9920", "es XK 4471 9920")).toMatchObject({ ok: true });
     // A date is not copied like that, and neither is an address.
     expect(put("last_visit", "04/03/1988", "3 April 1988")).toMatchObject({ ok: true });
+    expect(put("last_visit", "05/2019 - 06/2023", "de mayo de 2019 a junio de 2023")).toMatchObject({ ok: true });
+    expect(put("last_visit", "8:00-17:00", "de 8 a 5 de la tarde")).toMatchObject({ ok: true });
     expect(put("address", "742 Alder Road", "Alder Road 742")).toMatchObject({ ok: true });
   });
 

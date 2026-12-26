@@ -90,11 +90,11 @@ export function digitsComeFrom(value: string, quote: string): boolean {
   });
 }
 
-const A_DATE = /^(\d{1,2}[/.-]\d{1,2}[/.-](\d{2}|\d{4})|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})$/;
+const A_DATE = /^(\d{1,2}[.-]\d{1,2}[.-](\d{2}|\d{4})|\d{4}[.-]\d{1,2}[.-]\d{1,2})$/;
 
-/** Nothing but a number, such as 900-55-0123 or XK 4471 9920. Not a date, because people say those in many ways. */
+/** Nothing but a number, such as 900-55-0123 or XK 4471 9920. Not a date or a time, because people say those in many ways. */
 export const isBareNumber = (value: string): boolean =>
-  digitsOf(value).length >= 5 && value.replace(/[\d\s\-./]/g, "").length <= 3 && !A_DATE.test(value.trim());
+  digitsOf(value).length >= 5 && !/[/:]/.test(value) && value.replace(/[\d\s\-.]/g, "").length <= 3 && !A_DATE.test(value.trim());
 
 /** 03/04/1988 and 3-4-88, then 03041988 and 030488, then 3/4 without a year. Not the end of 1988/03/04. */
 const NUMERIC_DATES = [
@@ -122,8 +122,8 @@ function saysJanuary(quote: string, language: string): boolean {
   const text = normalizeForMatch(quote);
   return [language, "en", "ar-SY"].some((code) => {
     const name = normalizeForMatch(new Intl.DateTimeFormat(code, { month: "long", timeZone: "UTC" }).format(0));
-    // "ene.", "janv." and "en janvier". Thai and Chinese leave no spaces, and Russian changes the end.
-    return /\p{Script=Latin}/u.test(name) ? text.split(" ").some((word) => word.startsWith(name.slice(0, 3))) : text.includes(name.length > 6 ? name : name.slice(0, 5));
+    // "ene.", "janv.", "en janvier" and "в январе". Thai and Chinese leave no spaces.
+    return /[\p{Script=Latin}\p{Script=Cyrillic}]/u.test(name) ? text.split(" ").some((word) => word.startsWith(name.slice(0, 3))) : text.includes(name.length > 6 ? name : name.slice(0, 5));
   });
 }
 
@@ -142,16 +142,21 @@ export function dateAsSaid(date: string, quote: string, language: string): strin
   if (years.length > 0 && !years.includes(year)) return null;
   if (!day) return date;
 
-  const small = groups.filter((group) => group.length < 3).map(Number);
+  // Three languages count their months: 5月, 5월, tháng 5. That number says nothing about the day.
+  const counted = /(\d{1,2})\s*[月월]|th(?:[aá]ng|g)\.?\s*(\d{1,2})/iu.exec(asciiDigits(quote));
+  const said = counted && Number(counted[1] ?? counted[2]);
+  if (said && said !== Number(month)) return null;
+  const small = groups.filter((group) => group.length < 3);
+  if (said) small.splice(small.findIndex((group) => Number(group) === said), 1);
   // In "May 88", the 88 is the year.
-  const others = years.length > 0 ? small : small.filter((_, i) => i !== small.lastIndexOf(Number(year.slice(2))));
-  // "1/1988" and "1988年1月" have a month and no day. A "1" by itself answers the question for the day.
-  const isOnlyMonth = groups.length > 1 && others.length === 1 && others[0] === Number(month) && !/\p{L}/u.test(quote.replace(/[年月년월]|tháng|năm/gi, ""));
-  if (small.includes(Number(day)) && !(isOnlyMonth && day === month)) return date;
-  if (isOnlyMonth) return `${year}-${month}`;
+  const others = years.length > 0 ? small : small.filter((_, i) => i !== small.lastIndexOf(year.slice(2)));
+  // "1/1988" has a month and no day. A "1" by itself answers the question for the day.
+  const isOnlyMonth = groups.length > 1 && (said ? others.length === 0 : others.length === 1 && Number(others[0]) === Number(month) && !/\p{L}/u.test(quote));
+  if (small.some((group) => Number(group) === Number(day)) && (said || !(isOnlyMonth && day === month))) return date;
+  if (isOnlyMonth && !THE_FIRST.test(quote)) return `${year}-${month}`;
   if (others.length > 0) return null;
   if (day !== "01" || THE_FIRST.test(quote)) return date;
-  return month === "01" && !saysJanuary(quote, language) ? year : `${year}-${month}`;
+  return month === "01" && !said && !saysJanuary(quote, language) ? year : `${year}-${month}`;
 }
 
 /** Small words inside a name, such as María de la Cruz. */
