@@ -90,16 +90,37 @@ export function digitsComeFrom(value: string, quote: string): boolean {
   });
 }
 
+/** 03/04/1988 and 3-4-88, then 03041988 and 030488, then 3/4 without a year. Not the end of 1988/03/04. */
+const NUMERIC_DATES = [
+  /(?<!\d)(\d{1,2})\s*[/.\-\s]\s*(\d{1,2})\s*[/.\-\s]\s*(?:\d{4}|\d{2})(?!\d)/g,
+  /(?<!\d)(\d{2})(\d{2})(?:\d{4}|\d{2})(?!\d)/g,
+  /(?<![\d/]\s*)(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[\d/])/g,
+];
+
 /**
  * 03/04/1988 is 3 April to most of the world and March 4 in the United States.
- * True when a numeric date could be read both ways.
+ * Returns the numeric dates that could be read both ways.
  */
-export function isAmbiguousDate(text: string): boolean {
-  const match = asciiDigits(text).match(/(?<!\d)(\d{1,2})\s*[/.\-\s]\s*(\d{1,2})\s*[/.\-\s]\s*(\d{4}|\d{2})(?!\d)/);
-  if (!match) return false;
-  const first = Number(match[1]);
-  const second = Number(match[2]);
-  return first >= 1 && second >= 1 && first <= 12 && second <= 12 && first !== second;
+export function ambiguousDates(text: string): string[] {
+  const plain = asciiDigits(text);
+  return NUMERIC_DATES.flatMap((pattern) => [...plain.matchAll(pattern)])
+    .filter(([, a, b]) => [a, b].every((n) => Number(n) >= 1 && Number(n) <= 12) && Number(a) !== Number(b))
+    .map(([date]) => date);
+}
+
+/**
+ * The day and the year of a date have to be the ones that the person wrote. The month can be a word, and so
+ * can everything, as in a "yes". A year of another calendar, such as 2531 in Thailand, is taken as it comes.
+ */
+export function dateComesFrom(date: string, quote: string): boolean {
+  const groups = asciiDigits(quote).match(/\d+/g) ?? [];
+  if (groups.length === 0 || groups.some((g) => g.length > 4)) return true;
+  const [year, , day] = date.split("-");
+  const years = groups.filter((g) => /^(19|20)\d\d$/.test(g));
+  const days = groups.filter((g) => g.length < 3).map(Number);
+  if (years.length > 0 && !years.includes(year!)) return false;
+  // Who only hears "May 1988" likes to write down the first of May.
+  return day === undefined || (days.length > 0 ? days.includes(Number(day)) : day !== "01");
 }
 
 const OTHER_THAN_LATIN = /[^\P{L}\p{Script=Latin}]/u;

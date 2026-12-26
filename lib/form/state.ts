@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { digitsComeFrom, digitsOf, findQuote, isAmbiguousDate, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
+import { ambiguousDates, dateComesFrom, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -167,7 +167,8 @@ export function setField(
     return { ok: false, code: "hands_off", problem: why };
   }
 
-  if (findQuote(input.user_quote, personMessages) === -1) {
+  const message = personMessages[findQuote(input.user_quote, personMessages)];
+  if (message === undefined) {
     return {
       ok: false,
       code: "no_evidence",
@@ -176,8 +177,10 @@ export function setField(
     };
   }
 
-  // Before anything else, because "3/4/1988" is not a way of saying "I don't know" either.
-  if (field.type === "date" && isAmbiguousDate(input.user_quote)) {
+  // Before anything else, because "3/4/1988" is not a way of saying "I don't know" either. And it does not
+  // become any clearer when the agent only quotes the "1988". Only the year itself is clear.
+  const wantsYear = /^\d{4}$/.test(input.value.trim());
+  if (field.type === "date" && !wantsYear && ambiguousDates(message).some((date) => overlap(date, input.user_quote))) {
     return {
       ok: false,
       code: "ambiguous_date",
@@ -262,6 +265,15 @@ export function setField(
       code: "no_evidence",
       problem:
         "The digits in value do not match the digits in user_quote. Copy the number exactly as the person wrote it. If they said it is the same as another number, use not_applicable when the form only asks for a different one. Otherwise quote the message in which they wrote it.",
+    };
+  }
+
+  if (field.type === "date" && !dateComesFrom(result.value, input.user_quote)) {
+    return {
+      ok: false,
+      code: "no_evidence",
+      problem:
+        "The day or the year in value is not in user_quote. Copy both exactly. If the person did not say the day, write only what they said, such as 1988-05 or 1988, or ask for the rest. If you worked the date out, ask them whether it is right, and quote their reply.",
     };
   }
 

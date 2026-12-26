@@ -83,6 +83,22 @@ describe("setField", () => {
     expect(set({ field_id: "dob", value: "1988-04-03", user_quote: "3 de abril de 1988" }).ok).toBe(true);
   });
 
+  it("will not guess either when the agent leaves out the part that can be read two ways", () => {
+    const say = (value: string, user_quote: string, ...personMessages: string[]) =>
+      setField(clinicForm(), {}, { personMessages, language: "es", asked: ["dob"], used: [] }, { field_id: "dob", action: "answer", value, user_quote });
+    for (const part of ["1988", "4/1988", "3/4"]) expect(say("1988-04-03", part, "nací el 3/4/1988"), part).toMatchObject({ ok: false, code: "ambiguous_date" });
+    expect(say("1988", "1988", "nací el 3/4/1988").ok).toBe(true);
+    expect(say("1988-04-03", "abril", "nací el 3/4/1988", "abril").ok).toBe(true);
+    // Another date in the same message is none of its business.
+    expect(say("2020-05-15", "15 de mayo de 2020", "nací el 3/4/1988 y empecé el 15 de mayo de 2020").ok).toBe(true);
+  });
+
+  it("rejects a date that differs from the one the person wrote", () => {
+    for (const value of ["1989-04-03", "1988-04-13"]) {
+      expect(set({ field_id: "dob", value, user_quote: "3 de abril de 1988" }), value).toMatchObject({ ok: false, code: "no_evidence", problem: expect.stringContaining("day or the year") });
+    }
+  });
+
   it("never signs, agrees, or collects a secret, whatever the quote", () => {
     for (const id of ["sign", "agree", "pin"]) {
       for (const action of ["answer", "skip", "not_applicable"] as const) {
