@@ -69,6 +69,10 @@ export function wrapText(text: string, maxWidth: number, size: number, measure: 
       }
       if (line) lines.push(line);
       line = "";
+      if (measure(word, size) <= maxWidth) {
+        line = word;
+        continue;
+      }
       for (const char of word) {
         if (line && measure(line + char, size) > maxWidth) {
           lines.push(line);

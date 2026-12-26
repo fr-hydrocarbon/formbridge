@@ -27,6 +27,21 @@ export function toColor(hex: string): Color {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
+/** How wide each word is at size 1. Asking the font takes long on a cheap phone, and the same words come again and again. */
+const widths = new WeakMap<PDFFont, Map<string, number>>();
+
+function widthOf(font: PDFFont, text: string): number {
+  const known = widths.get(font) ?? new Map<string, number>();
+  widths.set(font, known);
+  const of = (word: string): number => {
+    const width = known.get(word) ?? font.widthOfTextAtSize(word, 1);
+    known.set(word, width);
+    return width;
+  };
+  const words = text.split(" ");
+  return words.reduce((sum, word) => sum + of(word), (words.length - 1) * of(" "));
+}
+
 /** Draws on one page, in points from the top left of the page as a person sees it. */
 export class Pen {
   readonly width: number;
@@ -78,7 +93,7 @@ export class Pen {
 
   measure(bold = false): Measure {
     const font = bold ? this.fonts.bold : this.fonts.regular;
-    return (text, size) => font.widthOfTextAtSize(text, size);
+    return (text, size) => widthOf(font, text) * size;
   }
 
   /** One line of text with its baseline at `top`. */

@@ -45,8 +45,9 @@ export async function buildFilledPdf(options: {
   };
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  // "ccmp" takes a Vietnamese ị apart into an i and a loose dot. The dot then ends up beside the letter.
-  const how = { subset: true, features: { ccmp: false } };
+  // "ccmp" takes a Vietnamese ị apart into an i and a loose dot. The dot then ends up beside the letter. The others work
+  // out finer places for letters, which takes most of the time, and the PDF library does not use them.
+  const how = { subset: true, features: { ccmp: false, kern: false, mark: false, mkmk: false } };
   const fonts = {
     regular: await doc.embedFont(options.fonts.regular, how),
     bold: await doc.embedFont(options.fonts.bold, how),
