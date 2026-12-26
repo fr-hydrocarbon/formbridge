@@ -1515,6 +1515,39 @@ const failRun = (code: ErrorCode, prepare: (visit: Visit) => Promise<void>, coun
     await visit.close();
   },
 });
+/** A minute of reading and a few of the scarce free requests: what is done need not be done again. */
+const halfReadRun: Run = {
+  name: "error: one page of two, and only that one is read again",
+  async go(browser) {
+    // The first reading of page 2 fails. In the page itself, because Safari does not let a test look into an upload.
+    const prepare = async (page: Page) =>
+      void (await page.addInitScript(`(() => {
+        const send = window.fetch;
+        window.asked = [];
+        window.fetch = (address, how) => {
+          if (address !== "/api/extract") return send(address, how);
+          window.asked.push(how.body.get("page"));
+          const fails = window.asked.filter((n) => n === "2").length === 1 && how.body.get("page") === "2";
+          return fails ? Promise.resolve(new Response('{"type":"error","code":"busy"}\\n')) : send(address, how);
+        };
+      })();`));
+    const visit = await Visit.start(browser, this.name, "es", { prepare });
+    const { page } = visit;
+    await visit.chooseLanguage();
+    await visit.upload(...["clinic-intake.jpg", "address-change.jpg"].map((file) => path.join(SAMPLES_DIR, "forms", file)));
+    await visit.send();
+    await page.locator(".error-note", { hasText: errorText("es", "busy").title }).waitFor();
+    await visit.button("tryAgain").click();
+    await page.locator("main.review").waitFor();
+    const asked = (await page.evaluate("window.asked.join()")) as string;
+    visit.check(asked === "1,2,2", `the pages that were read: ${asked}`);
+    for (const number of [1, 2]) {
+      const marks = await page.locator(".paper-page").nth(number - 1).locator(".paper-marker").count();
+      visit.check(marks > 5, `page ${number} has only ${marks} questions`);
+    }
+    await visit.close();
+  },
+};
 const uploadAndRead = (file: string) => async (visit: Visit) => {
   await visit.upload(path.join(SAMPLES_DIR, file));
   await visit.send();
@@ -1559,6 +1592,7 @@ const inParallel: Run[] = [
   backRun,
   keptRun,
   correctionRun,
+  halfReadRun,
   keyboardRun,
   welcomeRun,
   returnRun,

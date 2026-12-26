@@ -25,6 +25,11 @@ export type Reading = {
   usage: UsageRecord[];
 };
 
+/** One page that both readers have finished. */
+type Finished = { place: string; page: PageDraft; read: PageRead; check: PageCheck; usage: UsageRecord[] };
+/** Trying again only costs the pages that failed. This forgets a page as soon as the app does. */
+const finished = new WeakMap<PageDraft, Finished>();
+
 /**
  * Reads all pages side by side. Each page gets a first reader and then an independent
  * second reader. If the second reader fails, the page is still usable, but every field on
@@ -43,6 +48,16 @@ export async function readForm(
     drafts.map(async (draft, i): Promise<PageRead> => {
       const number = i + 1;
       const report = (change: Partial<PageProgress>) => onProgress(number, change);
+      const place = `${number} of ${drafts.length}`; // The readers were told, and every id begins with it.
+      const known = finished.get(draft);
+      if (known?.place === place) {
+        pages[i] = known.page;
+        checks.set(number, known.check);
+        usage.push(...known.usage);
+        report({ stage: "done", found: known.read.fields.length });
+        return known.read;
+      }
+      const own: UsageRecord[] = [];
       try {
         report({ stage: "finding", found: 0 });
         const found = (count: number) => report({ found: count, busy: false });
@@ -51,7 +66,7 @@ export async function readForm(
           draft,
           async (one) => {
             const answer = await extract(one, number, drafts.length, signal, found, busy);
-            usage.push(...answer.usage);
+            own.push(...answer.usage);
             return answer;
           },
           async (original, clockwise) => {
@@ -71,7 +86,7 @@ export async function readForm(
           let end: Partial<PageProgress> = { stage: "done" };
           try {
             const second = await verify(page, read, drafts.length, signal, busy);
-            usage.push(...second.usage);
+            own.push(...second.usage);
             check = second.check;
           } catch (error) {
             if (signal.aborted) throw error;
@@ -79,7 +94,10 @@ export async function readForm(
           }
           const placed = await paper.place({ read, check });
           report(end);
-          if (placed.check) checks.set(number, placed.check);
+          if (placed.check) {
+            checks.set(number, placed.check);
+            finished.set(draft, { place, page, read: placed.read, check: placed.check, usage: own });
+          }
           return placed.read;
         } finally {
           paper.close();
@@ -87,6 +105,8 @@ export async function readForm(
       } catch (error) {
         if (!signal.aborted) report({ stage: "failed", error: asAppError(error) });
         throw error;
+      } finally {
+        usage.push(...own);
       }
     }),
   );
