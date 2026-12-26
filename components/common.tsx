@@ -86,8 +86,10 @@ export function Header({
   onStartOver,
 }: ScreenProps & { step: Step; onBack: (() => void) | null; onLanguage: (() => void) | null; onStartOver: (() => void) | null }) {
   const now = STOPS.findIndex((stop) => stop.steps.includes(step));
+  // The screen before has a "Go back" at the same place. The second tap of a double tap would go back once more.
+  const onlySteadyTaps = useSteadyTaps(step);
   return (
-    <header className="header">
+    <header className="header" onClickCapture={onlySteadyTaps}>
       <span className="header-start">
         <span className="brand">
           <BrandMark />

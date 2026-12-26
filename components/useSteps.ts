@@ -21,6 +21,7 @@ export function useSteps(onBack: (from: Step, to: Step) => void) {
   const [step, setStep] = useState<Step>(START.step);
   const now = useRef<Stop>(START);
   const hasBegun = useRef(false);
+  const wentBackAt = useRef(-Infinity);
   const beforeBack = useRef(onBack);
   useEffect(() => {
     beforeBack.current = onBack;
@@ -61,7 +62,12 @@ export function useSteps(onBack: (from: Step, to: Step) => void) {
   const goTo = useCallback((next: Step) => enter(next, "pushState"), [enter]);
   /** For a screen that nobody should come back to, such as the one that shows the reading. */
   const swapTo = useCallback((next: Step) => enter(next, "replaceState"), [enter]);
-  const goBack = useCallback(() => window.history.back(), []);
+  /** The browser takes a moment to go back. A second tap in that moment would lead right out of the app. */
+  const goBack = useCallback(() => {
+    if (performance.now() - wentBackAt.current < 500) return;
+    wentBackAt.current = performance.now();
+    window.history.back();
+  }, []);
   const startAgain = useCallback(() => {
     const { depth } = now.current;
     show(START);

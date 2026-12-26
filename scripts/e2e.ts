@@ -841,12 +841,30 @@ const backRun: Run = {
     await page.locator("main.welcome").waitFor();
     await isAt("welcome", "the app does not start again after loading");
 
-    // "Start over" leaves nothing behind that "back" could bring up again.
+    // Many people tap twice. That is still one step back, and never the way out of the app.
     await isSpanishAgain();
     await visit.chooseLanguage();
     await visit.openSample(label);
     await visit.button("readMyForm").click();
     await page.locator("main.review").waitFor();
+    await page.waitForTimeout(600);
+    const { x, y } = (await visit.button("goBack").boundingBox())!;
+    await page.mouse.click(x + 9, y + 9);
+    await page.waitForTimeout(150);
+    await page.mouse.click(x + 9, y + 9);
+    await isAt("add", "two taps on \"Go back\" went back two steps");
+    await page.waitForTimeout(300);
+    await visit.button("goBack").dblclick();
+    await isAt("welcome", "two quick taps on \"Go back\" led out of the app");
+
+    // "Start over" leaves nothing behind that "back" could bring up again.
+    await page.reload();
+    await isSpanishAgain();
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await visit.button("readMyForm").click();
+    await page.locator("main.review").waitFor();
+    await page.waitForTimeout(600);
     await visit.button("startOver").click();
     await page.locator("main.welcome").waitFor();
     await page.waitForTimeout(400);
@@ -1142,6 +1160,7 @@ const returnRun: Run = {
 
     // To the samples, and from there back to the languages.
     const toLanguages = async () => {
+      await page.waitForTimeout(600); // Right after a new screen, no tap in the header counts.
       await page.getByRole("button", { name: `${visit.t("changeLanguage")}: ${LANGUAGES.fr.native}`, exact: true }).click();
       await page.locator("main.welcome").waitFor();
     };
