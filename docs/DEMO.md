@@ -30,6 +30,8 @@ Film on a day with enough free requests left. They come back at midnight in Cali
 
 **The disagreement is real, and it is picked.** On the photo, somebody has already written the member number and corrected one digit by writing over it. In three trial readings, the two readers disagreed about it once. The script never fakes that. If they agree in a take, it throws the take away and films it again, up to six times. So the film shows what happens when they disagree, not how often.
 
+**The film of 26 December.** They disagreed in the first take, and neither of them was right: one left the corrected digit out, the other one read the digit below it. In the second take they agreed. In the third, María López Rivera was only "López" on the form, so there is a rule against that now. The film is the first take, with one second cut out by hand. There the agent ended with "sign the necessary parts on the screen". The app does not leave that sentence to the agent any more.
+
 ## 2. Speak over it
 
 Play the film and read the sentences from the text file aloud while you record. Any app for voice recordings will do. Speak slowly. The caption changes when the next sentence is due.

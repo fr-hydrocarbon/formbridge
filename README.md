@@ -100,7 +100,7 @@ Some details that matter:
 ## Results
 
 <!-- eval:start -->
-Run on 2026-12-25. [Full report](docs/eval.md), with every mistake.
+Run on 2026-12-26. [Full report](docs/eval.md), with every mistake.
 
 | Measure | Result |
 | --- | ---: |
@@ -135,7 +135,7 @@ The line finder was built with these forms, so the two numbers about crosses and
 
 **One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form. Models and prompts were the same.
 
-**The interviews ran three times.** First a correction to the line finder moved some frames a little, then the rules for the agent became stricter, so all five conversations started again. Every time 69 of 70 facts were right, with a different mistake each time. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code. In the third run it was refused, and then the agent left the name out altogether. Since then, that is refused as well.
+**The interviews ran four times.** First a correction to the line finder moved some frames a little, then the rules for the agent became stricter, twice. Each time all five conversations started again, the last time on 26 December. Every time 69 of 70 facts were right. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then, and all 34 in every run since. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code. In the third run it was refused, and then the agent left the name out altogether. We forbade that, and in the fourth run it did the same thing one question later. Now the conversation remembers such a name. In three trials since then it was on the form every time, but we have not measured all five interviews again.
 
 **The risk scan found all 23 clauses, each for the right reason, and raised no false alarm.** Ten of them are on the seven forms it had never been tuned on. That is a small number, so expect it to miss some in real life. It did miss one of seven reminders: the Spanish Medicare form says in two places that another form has to go with it, and the scan reported only one of them.
 
@@ -178,7 +178,7 @@ We built the app against a script that plays the AI. Real models then made mista
 | It skipped a question it had never asked | "I don't know" only counts for a question that was asked |
 | It wrote whole sentences on the form, or left them in the person's language | The app notices and makes it record that answer once more |
 | It tried to write down an employer and an address that nobody had mentioned | Nothing. The rule about quotes had already refused both |
-| It read the Arabic number ٩٠٠ ٥٥ ٠١٢٣ from the wrong end | Nothing. The digits did not match the quote, so the app had already refused |
+| It read the Arabic number ٩٠٠ ٥٥ ٠١٢٣ from the wrong end | The digits did not match the quote, so the app had already refused. A trial on 26 December still found a gap: if a reader had called the space "text", nobody compared the digits. Now the code does |
 | It made up to ten calls for a single answer | The app decides which tools may be used at each step. Most turns are now two calls |
 | In a run on a phone, a stand-by model had read the page. Its places were up to 8 mm off, so answers were printed over the labels and crosses next to their boxes | The browser now finds the line or box itself. With that model's own readings of three pages, crosses inside their box went from 26 to 34 of 34, and answers on their line from 37 to 52 of 52 |
 | It left "una vez al día" in Spanish on an English form, because it had changed the sentence a little and the check looked for the exact words | The check now compares single words |
@@ -187,7 +187,7 @@ We built the app against a script that plays the AI. Real models then made mista
 | In the next take, a stand-by model had placed a few answers almost a whole row too low. "Spanish" was printed over the heading of the next section | The finder first works out how far off the model is in each part of the page, from all lines and boxes there together ([numbers above](#where-the-ink-lands)) |
 | In the first take, a stand-by model also reported the footer of our own sample form as an order to the AI | The app only says so when the text names a machine or tells it to ignore something. In an alphabet other than Latin it cannot check that, and believes the reader |
 | On the next day it wrote "losartán de 50 mg, once a day" on the English form. Only half of that is translated | In front of a number, one such word is enough for a refusal |
-| A name in Arabic letters was refused, as it should be. Then the agent marked the question as skipped, and the name was missing | What the person has answered cannot be left out. The agent has to spell the name in Latin letters, or ask how it is written |
+| A name in Arabic letters was refused, as it should be. Then the agent marked the question as skipped, and the name was missing | What the person has answered cannot be left out, and also not one question later. The agent has to spell the name in Latin letters, or ask how it is written |
 | For "May 2020" it wrote down the first of May. The app refused a day that nobody had said, and then the agent left the question blank | The code keeps the part that was said, 05/2020. And a date that the person has given cannot be left out any more |
 | Our list of secrets had the word PIN in it. Form 1040 asks for one, so the app would have treated the tax office like a scammer. The risk scan read that page twice and gave no warning, so only our own rule was wrong | A PIN alone is no reason for a warning. A code from a phone, a gift card or the password of a bank account is, and then the warning no longer waits for the small print |
 | We read 216 groups of explanations and warnings before we stored them for the samples. One of them, for a French speaker, was in Spanish | The code now recognises the language of every explanation by its letters and small words ([`language.ts`](lib/text/language.ts)). A wrong one goes back to the model once, and after that the person gets it in English |

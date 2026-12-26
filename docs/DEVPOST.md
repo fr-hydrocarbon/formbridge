@@ -61,11 +61,11 @@ Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs w
 - Questions found: **249 of 251**. The other two were found as well, but worded differently from our labels, and we count that as a miss.
 - Signatures, consent boxes and secrets that the app left to the person: **35 of 35**
 - Handwriting read exactly: **14 of 14** entries
-- Facts that ended up right on the form after five full interviews: **69 of 70**, in each of three runs. With the two people the agent had never been tuned on: **33 of 34**, then 34 of 34 twice
+- Facts that ended up right on the form after five full interviews: **69 of 70**, in each of four runs. With the two people the agent had never been tuned on: **33 of 34**, then 34 of 34 three times
 - Clauses to stop at before signing that the risk scan found: **23 of 23**, without a false alarm. On the seven forms it had never been tuned on: **10 of 10**. The scam warning came up on the scam form and on none of the nine honest ones
 - Mistakes we planted that the second reader caught: **56 of 60**, and all 22 questions that do not exist
 - The first reader's own nine small mistakes, such as listing a space that is for the office: the second reader caught **none** of them
-- Half of the forms were read within **49 seconds**, the slowest took 187, on the free plan while Google's service was busy. On the paid plan, reading, explaining and scanning a typical form would cost about **3.7 cents**
+- Half of the forms were read within **49 seconds**, the slowest took 187, on the free plan while Google's service was busy. On the paid plan, reading, explaining and scanning a typical form would cost about **3.9 cents**
 
 The first full run refused one of the ten forms, a photo that lies on its side. We found the reason, corrected it and read that form again. The reports of both runs are in the repository, with everything that went wrong. The phone photos and the handwriting in the test set are simulated, so expect real life to be harder.
 
@@ -86,7 +86,7 @@ Everything in the repository, from an empty folder: the five AI components and t
 - **Ink has to land on the line.** In our first run on a phone, a stand-by model had read the page, and answers were printed over the labels. A better prompt does not fix that. Looking for the printed line in the picture does.
 - **A checker that agrees with everything looks the same as a perfect one.** That is why we plant decoys and mistakes, and why the second reader never sees the first one's answers.
 - **Tests pass, and then you watch the film.** Every test was green when we filmed the demo with the real AI. The film still showed four mistakes: an answer printed over handwriting, another one over the next heading, a sentence left in Spanish on an English form, and a harmless footer reported as an order to the AI. Each of them now has its own rule in the code, and we filmed again.
-- **Two readers can still be wrong together.** Where somebody had corrected a digit by writing over it, both readers read three of six wrong, without any doubt. We asked them to report such places, and they did not notice them. So the app shows everything it took from the paper, and asks you to compare.
+- **Two readers can still be wrong together.** Where somebody had corrected a digit by writing over it, both readers read three of six wrong, without any doubt. We asked them to report such places, and they did not notice them. So the app shows everything it took from the paper, and asks you to compare. The film shows the better case: one reader leaves the corrected digit out, and the other one reads the digit below it. Both are wrong, but not in the same way, so the app asks.
 - **We do not speak 15 languages.** Before we stored the explanations for our samples, we read them. The warnings for one French speaker had come back in Spanish. In Urdu or Thai we might never have noticed. So the code now recognises the language of every explanation by its letters and small words, and sends it back if it is the wrong one.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
 - **Not everything with digits is a number.** Sometimes a reader calls a ZIP code field a number, and then the app tidied 02139 up to 2139. For anybody in Massachusetts or New Jersey, that would have been a wrong address. No test had seen it. We found it the day before the deadline, when we tried odd answers on our own rules.

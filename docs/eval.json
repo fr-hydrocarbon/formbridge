@@ -1,5 +1,5 @@
 {
- "date": "2026-12-25",
+ "date": "2026-12-26",
  "rehearsal": false,
  "complete": true,
  "forms": [
@@ -102,7 +102,7 @@
    "explanations": {
     "count": 31,
     "failed": 0,
-    "grade": 2.8191422851731422,
+    "grade": 2.2815185392575876,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -124,8 +124,8 @@
     "seconds": 5.084
    },
    "secondsToRead": 93.559,
-   "secondsToExplain": 5.431,
-   "paidPriceUsd": 0.03594945,
+   "secondsToExplain": 5.339,
+   "paidPriceUsd": 0.03733805,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -134,7 +134,7 @@
      "gemini-3.6-flash": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 3
+     "gemini-3.5-flash-lite": 3
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -239,8 +239,8 @@
    "explanations": {
     "count": 25,
     "failed": 0,
-    "grade": 3.345608912525384,
-    "aboveGrade8": 0
+    "grade": 4.607571225678347,
+    "aboveGrade8": 1
    },
    "finePrint": {
     "clauses": 0,
@@ -261,8 +261,8 @@
     "seconds": 6.051
    },
    "secondsToRead": 48.423,
-   "secondsToExplain": 11.226,
-   "paidPriceUsd": 0.022449,
+   "secondsToExplain": 3.371,
+   "paidPriceUsd": 0.02332635,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -271,8 +271,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2,
-     "gemini-3.5-flash-lite": 1
+     "gemini-3.5-flash-lite": 3
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -379,8 +378,8 @@
    "explanations": {
     "count": 19,
     "failed": 0,
-    "grade": 3.178248086772115,
-    "aboveGrade8": 0
+    "grade": 3.826652588186165,
+    "aboveGrade8": 1
    },
    "finePrint": {
     "clauses": 3,
@@ -401,8 +400,8 @@
     "seconds": 9.955
    },
    "secondsToRead": 49.42,
-   "secondsToExplain": 2.762,
-   "paidPriceUsd": 0.05416410000000001,
+   "secondsToExplain": 2.558,
+   "paidPriceUsd": 0.055408000000000006,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -411,7 +410,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -507,7 +506,7 @@
    "explanations": {
     "count": 26,
     "failed": 0,
-    "grade": 3.3469364678810387,
+    "grade": 3.473095942519017,
     "aboveGrade8": 2
    },
    "finePrint": {
@@ -531,8 +530,8 @@
     "seconds": 843.319
    },
    "secondsToRead": 66.191,
-   "secondsToExplain": 3.689,
-   "paidPriceUsd": 0.037356099999999996,
+   "secondsToExplain": 4.506,
+   "paidPriceUsd": 0.03925504999999999,
    "answers": {
     "extract": {
      "gemini-helium": 1,
@@ -542,7 +541,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 3
+     "gemini-3.5-flash-lite": 4
     },
     "scan": {
      "gemini-3.1-flash-lite": 3
@@ -638,7 +637,7 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 4.010480416048599,
+    "grade": 3.9432904923359478,
     "aboveGrade8": 2
    },
    "finePrint": {
@@ -660,8 +659,8 @@
     "seconds": 5.083
    },
    "secondsToRead": 186.265,
-   "secondsToExplain": 3.317,
-   "paidPriceUsd": 0.10088250000000001,
+   "secondsToExplain": 3.048,
+   "paidPriceUsd": 0.1021906,
    "answers": {
     "extract": {
      "gemini-helium": 2
@@ -670,7 +669,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -782,7 +781,7 @@
    "explanations": {
     "count": 21,
     "failed": 0,
-    "grade": 3.602220398648971,
+    "grade": 3.513009603398077,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -804,8 +803,8 @@
     "seconds": 4.603
    },
    "secondsToRead": 34.963,
-   "secondsToExplain": 7.34,
-   "paidPriceUsd": 0.019561099999999998,
+   "secondsToExplain": 3.332,
+   "paidPriceUsd": 0.0203126,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -814,8 +813,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.5-flash-lite": 1,
-     "gemini-3.1-flash-lite": 1
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -918,7 +916,7 @@
    "explanations": {
     "count": 20,
     "failed": 0,
-    "grade": 2.3804793539793545,
+    "grade": 3.197175657675659,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -940,8 +938,8 @@
     "seconds": 4.481
    },
    "secondsToRead": 75.168,
-   "secondsToExplain": 6.892,
-   "paidPriceUsd": 0.0191854,
+   "secondsToExplain": 2.663,
+   "paidPriceUsd": 0.0199734,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 3
@@ -950,7 +948,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1086,8 +1084,8 @@
    "explanations": {
     "count": 57,
     "failed": 0,
-    "grade": 3.4194185631235516,
-    "aboveGrade8": 0
+    "grade": 3.5506016158402764,
+    "aboveGrade8": 1
    },
    "finePrint": {
     "clauses": 3,
@@ -1108,8 +1106,8 @@
     "seconds": 4.17
    },
    "secondsToRead": 48.027,
-   "secondsToExplain": 11.646,
-   "paidPriceUsd": 0.045584150000000004,
+   "secondsToExplain": 48.213,
+   "paidPriceUsd": 0.046811399999999996,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 2
@@ -1118,8 +1116,8 @@
      "gemini-3.5-flash-lite": 2
     },
     "explain": {
-     "gemini-3.5-flash-lite": 3,
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 4,
+     "gemini-3.1-flash-lite": 1
     },
     "scan": {
      "gemini-3.5-flash-lite": 2
@@ -1225,8 +1223,8 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 2.3657909262454733,
-    "aboveGrade8": 0
+    "grade": 2.106077029031576,
+    "aboveGrade8": 1
    },
    "finePrint": {
     "clauses": 1,
@@ -1247,8 +1245,8 @@
     "seconds": 3.724
    },
    "secondsToRead": 23.338,
-   "secondsToExplain": 3.192,
-   "paidPriceUsd": 0.0178729,
+   "secondsToExplain": 3.061,
+   "paidPriceUsd": 0.019308350000000002,
    "answers": {
     "extract": {
      "gemini-3.1-flash-lite": 1
@@ -1257,7 +1255,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1353,7 +1351,7 @@
    "explanations": {
     "count": 13,
     "failed": 0,
-    "grade": 1.6902459230061049,
+    "grade": 2.1957420740179368,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1375,8 +1373,8 @@
     "seconds": 3.645
    },
    "secondsToRead": 21.761,
-   "secondsToExplain": 3.186,
-   "paidPriceUsd": 0.03944135000000001,
+   "secondsToExplain": 4.854,
+   "paidPriceUsd": 0.0394791,
    "answers": {
     "extract": {
      "gemini-helium": 1
@@ -1385,7 +1383,7 @@
      "gemini-3.5-flash-lite": 1
     },
     "explain": {
-     "gemini-3.1-flash-lite": 2
+     "gemini-3.5-flash-lite": 2
     },
     "scan": {
      "gemini-3.5-flash-lite": 1
@@ -1400,7 +1398,7 @@
    "about": "Spanish speaker, English clinic form",
    "heldOut": false,
    "language": "es",
-   "turns": 20,
+   "turns": 19,
    "finished": true,
    "rejected": {
     "ambiguous_date": 1,
@@ -1409,8 +1407,8 @@
    "facts": 24,
    "right": 24,
    "wrong": [],
-   "secondsPerTurn": 8.93905,
-   "paidPriceUsd": 0.05959511,
+   "secondsPerTurn": 8.581736842105263,
+   "paidPriceUsd": 0.061408135,
    "fromCache": false
   },
   {
@@ -1418,11 +1416,10 @@
    "about": "Arabic speaker, real Medicare form in English",
    "heldOut": false,
    "language": "ar",
-   "turns": 6,
+   "turns": 7,
    "finished": true,
    "rejected": {
-    "wrong_alphabet": 1,
-    "bad_value": 1
+    "wrong_alphabet": 1
    },
    "facts": 9,
    "right": 8,
@@ -1441,8 +1438,8 @@
      "got": null
     }
    ],
-   "secondsPerTurn": 10.336833333333333,
-   "paidPriceUsd": 0.02285362,
+   "secondsPerTurn": 6.066857142857144,
+   "paidPriceUsd": 0.020523875,
    "fromCache": false
   },
   {
@@ -1456,8 +1453,8 @@
    "facts": 3,
    "right": 3,
    "wrong": [],
-   "secondsPerTurn": 21.3835,
-   "paidPriceUsd": 0.006695099999999999,
+   "secondsPerTurn": 9.37275,
+   "paidPriceUsd": 0.0093692,
    "fromCache": false
   },
   {
@@ -1465,14 +1462,14 @@
    "about": "French speaker, English school bus form",
    "heldOut": true,
    "language": "fr",
-   "turns": 17,
+   "turns": 18,
    "finished": true,
    "rejected": {},
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 11.988999999999999,
-   "paidPriceUsd": 0.046756769999999996,
+   "secondsPerTurn": 7.830222222222222,
+   "paidPriceUsd": 0.047357649999999994,
    "fromCache": false
   },
   {
@@ -1488,8 +1485,8 @@
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 9.5325,
-   "paidPriceUsd": 0.05289537,
+   "secondsPerTurn": 11.673166666666667,
+   "paidPriceUsd": 0.04586675,
    "fromCache": false
   }
  ],
