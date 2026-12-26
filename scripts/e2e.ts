@@ -1732,7 +1732,7 @@ const inParallel: Run[] = [
     "region",
     async (visit) => {
       const film = visit.page.locator(".error-note a");
-      visit.check((await film.getAttribute("href"))!.startsWith("https://github.com/fr-hydrocarbon/formbridge"), "the notice does not lead to the film");
+      visit.check((await film.getAttribute("href")) === "https://youtu.be/GG5Z8AYDZyY", "the notice does not lead to the film");
       await visit.shot("error-region");
       await visit.accessible("add, in a country without the free AI");
     },

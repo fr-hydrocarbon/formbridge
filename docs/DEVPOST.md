@@ -1,11 +1,11 @@
 # Text for Devpost
 
-Copy the parts below into the submission form. Everything marked **TODO** has to be filled in or taken out first.
+The parts below are for the submission form.
 
 **Name:** FormBridge
 **Tagline:** Paper forms, in your language. Photo in, filled form out, and nothing on it that you did not say.
 **Track:** AI for Social Good
-**Links:** repository https://github.com/fr-hydrocarbon/formbridge · live demo https://formbridge-tawny.vercel.app · video TODO
+**Links:** repository https://github.com/fr-hydrocarbon/formbridge · live demo https://formbridge-tawny.vercel.app · video https://youtu.be/GG5Z8AYDZyY
 
 ---
 

@@ -159,8 +159,7 @@ export function Banner({ language }: { language: LanguageCode }) {
   );
 }
 
-/** The way to the film. It stands on the first page of the repository. */
-const FILM = "https://github.com/fr-hydrocarbon/formbridge#readme";
+const FILM = "https://youtu.be/GG5Z8AYDZyY";
 /** Trying again does not help here. But the samples have been read before, and the film shows the rest. */
 const NO_AI: readonly ErrorCode[] = ["region", "daily_limit"];
 
