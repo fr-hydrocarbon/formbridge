@@ -63,6 +63,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   const isRead = form !== null && source !== null && pages.length === source.pages.length && pages.every((page, i) => page === source.pages[i]);
   const [decoys, setDecoys] = useState({ planted: 0, caught: 0 });
   const [explanations, setExplanations] = useState<Record<string, Explanation>>({});
+  /** The request for them is over. What is missing now does not come any more. */
+  const [isExplained, setIsExplained] = useState(false);
   /** The fine print of each page, once it has been read. */
   const [scans, setScans] = useState<Record<number, FinePrint | "failed">>({});
   const [answers, setAnswers] = useState<Answers>({});
@@ -175,7 +177,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
   /** Everything that is said about the form, in the person's language. The form itself stays as it was read. */
   const tellAbout = ({ form: about, missed: also }: Reading, all: readonly PageDraft[], signal: AbortSignal) => {
     setExplanations({});
-    void explainAll(about, [...about.fields, ...also], signal);
+    setIsExplained(false);
+    void explainAll(about, [...about.fields, ...also], signal).then(() => signal.aborted || setIsExplained(true));
     scanPages(all, all.map((_, i) => i + 1), about.fields, signal);
   };
 
@@ -364,6 +367,7 @@ export function App({ samples }: { samples: readonly Sample[] }) {
           missed={missed}
           decoys={decoys}
           explanations={explanations}
+          isExplained={isExplained}
           {...small}
           onForm={setForm}
           onMissed={setMissed}

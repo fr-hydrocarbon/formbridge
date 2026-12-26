@@ -26,7 +26,7 @@ export const Reasons = ({ t, language, flags, withEnglish = false }: ScreenProps
     </Fragment>
   ));
 
-/** Sentences on the page that belong to no question of their own. */
+/** Sentences on the page that belong to no question of their own. If they could not be read, the top of the screen says so. */
 export function LooseFlags({
   t,
   language,
@@ -35,14 +35,14 @@ export function LooseFlags({
   scan,
   isSuspect,
 }: ScreenProps & { formLanguage: string; flags: readonly Flag[]; scan: ScanState; isSuspect: boolean }) {
-  if (flags.length === 0 && !scan.waiting && scan.failed.length === 0) return null;
+  if (flags.length === 0 && !scan.waiting) return null;
   return (
     <section>
       <h2 className="group group--you">
         <HandIcon />
         {t("finePrint")} {flags.length > 0 && `(${flags.length})`}
       </h2>
-      <ScanNote t={t} scan={scan} isSuspect={isSuspect} />
+      {scan.waiting && <ScanNote t={t} scan={scan} isSuspect={isSuspect} />}
       <ul className="fields">
         {flags.map((flag) => (
           <li key={`${flag.page} ${flag.kind} ${flag.quote}`} className="field field--quote">

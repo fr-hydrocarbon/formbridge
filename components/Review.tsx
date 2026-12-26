@@ -23,7 +23,7 @@ import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } fro
 import { handsOff } from "@/lib/form/state";
 import { translator, type StringKey } from "@/lib/i18n/strings";
 import { gently, goOnFrom, InEnglish, useKeepPlace, type ScreenProps } from "./common";
-import { LooseFlags, Reasons, ScamWarning, type ScanState } from "./FinePrint";
+import { LooseFlags, Reasons, ScamWarning, ScanNote, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
 import { PagePaper, type Marker } from "./PagePaper";
@@ -40,6 +40,7 @@ export function Review({
   missed,
   decoys,
   explanations,
+  isExplained,
   finePrint,
   scan,
   onForm,
@@ -55,6 +56,8 @@ export function Review({
   missed: FormField[];
   decoys: { planted: number; caught: number };
   explanations: Record<string, Explanation>;
+  /** Whatever explanation is missing now does not come any more. */
+  isExplained: boolean;
   finePrint: FinePrint;
   scan: ScanState;
   onForm: (form: FormDoc) => void;
@@ -156,7 +159,7 @@ export function Review({
       name={nameOf(field)}
       number={numbers.get(field.id)}
       tone={toneOf(field)}
-      explanation={isSuspect && handsOff(field) !== "secret" ? undefined : explanations[field.id]}
+      explanation={isSuspect && handsOff(field) !== "secret" ? undefined : (explanations[field.id] ?? (isExplained ? "missing" : undefined))}
       flags={byField.get(field.id)}
       isSuspect={isSuspect}
       isPicked={picked === field.id}
@@ -265,6 +268,8 @@ export function Review({
             {summary} <Listen t={t} language={language} text={summary} />
           </p>
         )}
+        {/* Silence would look like "nothing to worry about", and so would a note far below the good news about the questions. */}
+        {!scan.waiting && <ScanNote t={t} scan={scan} isSuspect={isSuspect} />}
       </div>
       <div className="review-papers" role="region" aria-label={form.title ?? t("whiteTitle")} tabIndex={0}>
         {pages.map((page, i) => (
@@ -413,7 +418,8 @@ function FieldItem({
   number: number | undefined;
   /** The colour of its mark on the paper. */
   tone: Marker["tone"];
-  explanation: Explanation | undefined;
+  /** Undefined while it is on the way, and where there should be none. */
+  explanation: Explanation | "missing" | undefined;
   flags: readonly Flag[] | undefined;
   /** Nobody should be told to sign a form that may be a scam. */
   isSuspect: boolean;
@@ -425,7 +431,8 @@ function FieldItem({
   const [isShown, setIsShown] = useState(false);
   const written = field.existingValue && displayValue(field, field.existingValue);
   const confidence = { high: t("sure"), medium: t("someDoubt"), low: t("unsure") }[field.confidence];
-  const help = explanation && (language === "en" ? explanation.english : explanation.translated);
+  const told = explanation === "missing" ? undefined : explanation;
+  const help = told && (language === "en" ? told.english : told.translated);
   const reserved = handsOff(field);
   /** What only the person can do, and what there is to decide: a helper has to understand that as well. */
   const isReserved = reserved !== null && reserved !== "someone_else";
@@ -470,10 +477,11 @@ function FieldItem({
                 {help} <Listen t={t} language={language} text={help} />
               </p>
               {/* In a decision, below a question that is in English itself, it would only say the same again. */}
-              {(isReserved || (children && !isInEnglish)) && <InEnglish text={explanation.english} shown={help} />}
+              {(isReserved || (children && !isInEnglish)) && <InEnglish text={told.english} shown={help} />}
             </>
           )
         )}
+        {explanation === "missing" && !flags && (isReserved || children) && <p className="field-help">{t("noExplanation")}</p>}
         {field.options.length > 0 && (
           <p className="field-options" lang={formLanguage} dir="auto">
             {field.options.map((o) => o.label).join(" · ")}
