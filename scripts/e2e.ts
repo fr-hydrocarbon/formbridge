@@ -390,6 +390,8 @@ class Visit {
   async openSample(label: Label) {
     await this.page.locator(".samples button", { has: this.page.locator(`img[src*="${label.id}-thumb"]`) }).click();
     await this.page.locator(".drafts li").first().waitFor();
+    // The page moves to the new picture. Only a robot is quick enough to press a button and let go beside it.
+    await this.page.waitForTimeout(500);
   }
 
   /** For a file of their own, people have to say that it holds nothing private. */
