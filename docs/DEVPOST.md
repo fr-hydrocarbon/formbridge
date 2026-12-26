@@ -61,7 +61,7 @@ Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs w
 - Questions found: **249 of 251**. The other two were found as well, but worded differently from our labels, and we count that as a miss.
 - Signatures, consent boxes and secrets that the app left to the person: **35 of 35**
 - Handwriting read exactly: **14 of 14** entries
-- Facts that ended up right on the form after five full interviews: **70 of 70** with the final rules, and **69 of 70** in each of the four runs before. With the two people the agent had never been tuned on: **33 of 34** in the first run, then 34 of 34 four times
+- Facts that ended up right on the form after five full interviews: **70 of 70** in the last run, and **69 of 70** in each of the four runs before. With the two people the agent had never been tuned on: **33 of 34** in the first run, then 34 of 34 four times
 - Clauses to stop at before signing that the risk scan found: **23 of 23**, without a false alarm. On the seven forms it had never been tuned on: **10 of 10**. The scam warning came up on the scam form and on none of the nine honest ones
 - Mistakes we planted that the second reader caught: **56 of 60**, and all 22 questions that do not exist
 - The first reader's own nine small mistakes, such as listing a space that is for the office: the second reader caught **none** of them
