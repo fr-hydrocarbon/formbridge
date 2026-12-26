@@ -64,7 +64,7 @@ Everything is there in 15 languages: the questions, the explanations, the button
 
 These are not requests to a model. They are checks in [`lib/form`](lib/form), and they are tested.
 
-**No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. The digits of ID numbers, phone numbers and amounts have to match the quote one by one, and a number that the agent worked out itself needs your yes. The final screen shows every answer next to the words it came from.
+**No answer without your words.** The interview agent can only write on the form through a tool, and the tool wants a quote. If the quote is not in something you typed, the answer is rejected. The digits of ID numbers, phone numbers and amounts have to match the quote one by one, and so do the day and the year of a date. A number that the agent worked out itself needs your yes. The final screen shows every answer next to the words it came from.
 
 **No guessing between 3 April and March 4.** "3/4/1988" means different days in different countries. The tool refuses such a date until you have said which month you mean.
 
@@ -191,6 +191,8 @@ We built the app against a script that plays the AI. Real models then made mista
 | Our list of secrets had the word PIN in it. Form 1040 asks for one, so the app would have treated the tax office like a scammer. The risk scan read that page twice and gave no warning, so only our own rule was wrong | A PIN alone is no reason for a warning. A code from a phone, a gift card or the password of a bank account is, and then the warning no longer waits for the small print |
 | We read 216 groups of explanations and warnings before we stored them for the samples. One of them, for a French speaker, was in Spanish | The code now recognises the language of every explanation by its letters and small words ([`language.ts`](lib/text/language.ts)). A wrong one goes back to the model once, and after that the person gets it in English |
 | On a school form that a parent fills in for a child, the explanation said "the day you were born" | The explainer has to say whose answer it is. It also speaks to people formally now, in every language that knows the difference |
+
+Some mistakes were our own. On 26 December we went through our rules once more and tried odd answers on them. "10-15" hours became 1015. A ZIP code such as 02139 lost its zero, because a reader had called that question a number. An amount from an Arabic keyboard lost its decimal point. And a name that was corrected on the last screen could jump back to the old one, if somebody went back and forth before the AI had answered. Each of these has a test now.
 
 ## Run it
 
