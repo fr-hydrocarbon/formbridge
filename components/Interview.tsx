@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { PageDraft } from "@/lib/client/pages";
 import { isSuspicious } from "@/lib/form/fine-print";
 import { displayValue, maskNumbersInText } from "@/lib/form/mask";
@@ -55,7 +55,8 @@ export function Interview({
 
   // Put the cursor in the box. On a phone that would open the keyboard over the question, so
   // there the page goes back to the top instead, where the paper and the new question are.
-  useEffect(() => {
+  // In the same moment as the question, because a little later somebody could be typing already.
+  useLayoutEffect(() => {
     if (busy) return;
     if (window.matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
     else {

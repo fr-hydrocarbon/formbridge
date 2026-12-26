@@ -848,13 +848,23 @@ const backRun: Run = {
     await visit.button("readMyForm").click();
     await page.locator("main.review").waitFor();
     await page.waitForTimeout(600);
-    const { x, y } = (await visit.button("goBack").boundingBox())!;
-    await page.mouse.click(x + 9, y + 9);
-    await page.waitForTimeout(150);
-    await page.mouse.click(x + 9, y + 9);
+    /** The page does it by itself. On a busy computer, the second tap of a robot can come much later. */
+    const tapTwice = async (pause: number) => {
+      const { x, y } = (await visit.button("goBack").boundingBox())!;
+      await page.evaluate(
+        async ([left, top, ms]) => {
+          for (let i = 0; i < 2; i++) {
+            document.elementFromPoint(left! + 9, top! + 9)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+            if (ms) await new Promise((done) => setTimeout(done, ms));
+          }
+        },
+        [x, y, pause],
+      );
+    };
+    await tapTwice(150);
     await isAt("add", "two taps on \"Go back\" went back two steps");
     await page.waitForTimeout(300);
-    await visit.button("goBack").dblclick();
+    await tapTwice(0);
     await isAt("welcome", "two quick taps on \"Go back\" led out of the app");
 
     // "Start over" leaves nothing behind that "back" could bring up again.
@@ -870,6 +880,38 @@ const backRun: Run = {
     await page.waitForTimeout(400);
     await page.goBack();
     visit.check(page.url() === elsewhere, "back after starting over does not leave the app");
+    await visit.close();
+  },
+};
+
+/** "April 1988" is saved as far as it was said. On the last screen, the calendar asks for the day. */
+const partialDateRun: Run = {
+  name: "finish: a date without its day",
+  async go(browser) {
+    const label = labels.get("clinic-intake")!;
+    const visit = await Visit.start(browser, this.name, "es", { phone: true });
+    const { page } = visit;
+    await page.route("**/api/interview", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll('"value":"1988-04-03"', '"value":"1988-04"');
+      await route.fulfill({ response, body });
+    });
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await visit.button("readMyForm").click();
+    await page.locator("main.review").waitFor();
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, MARIA, 6);
+    await visit.button("stopHere").click();
+
+    const born = page.locator(".answers li", { has: page.locator(".answer-label", { hasText: "Date of birth" }) });
+    const written = () => born.locator(".answer-value").innerText();
+    visit.check((await written()) === "Apr 1988", `a month without a day is shown as "${await written()}"`);
+    await born.locator(".link", { hasText: visit.t("change") }).click();
+    await born.locator('input[type="date"]').fill("1988-04-03");
+    await born.getByRole("button", { name: visit.t("save"), exact: true }).click();
+    visit.check((await written()) === "04/03/1988", `the day from the calendar became "${await written()}"`);
     await visit.close();
   },
 };
@@ -1733,6 +1775,7 @@ const inParallel: Run[] = [
   backRun,
   keptRun,
   correctionRun,
+  partialDateRun,
   listRun,
   halfReadRun,
   keyboardRun,
