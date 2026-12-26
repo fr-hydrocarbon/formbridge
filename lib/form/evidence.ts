@@ -108,19 +108,44 @@ export function ambiguousDates(text: string): string[] {
     .map(([date]) => date);
 }
 
+/** The first day of a month, for which many languages have a word of its own. In Syria, "the first Kanun" is a month. */
+const THE_FIRST =
+  /(?<!\p{L})(first|primer[oa]?|premier|primeiro|premye|unang araw|m[ùồ]ng một|ngày một|перв\p{L}*|(?<!(كانون|تشرين) )ال[أا]ول|اول|पहली|পহেলা|یکم)(?!\p{L})|月一[日号號]/iu;
+
+function saysJanuary(quote: string, language: string): boolean {
+  const text = normalizeForMatch(quote);
+  return [language, "en", "ar-SY"].some((code) => {
+    const name = normalizeForMatch(new Intl.DateTimeFormat(code, { month: "long", timeZone: "UTC" }).format(0));
+    // "ene.", "janv." and "en janvier". Thai and Chinese leave no spaces, and Russian changes the end.
+    return /\p{Script=Latin}/u.test(name) ? text.split(" ").some((word) => word.startsWith(name.slice(0, 3))) : text.includes(name.length > 6 ? name : name.slice(0, 5));
+  });
+}
+
 /**
- * The day and the year of a date have to be the ones that the person wrote. The month can be a word, and so
- * can everything, as in a "yes". A year of another calendar, such as 2531 in Thailand, is taken as it comes.
+ * A date as far as the person has said it, or null if its day or its year is not theirs.
+ *
+ * Whoever only hears "May 1988" likes to write down the first of May, and for "1988" the first of January. Nobody has
+ * said that, so it is cut off. Any part can be a word, as in "the third of May" or a simple "yes", and a year of another
+ * calendar, such as 2531 in Thailand, has to be converted. Those are taken as they come.
  */
-export function dateComesFrom(date: string, quote: string): boolean {
+export function dateAsSaid(date: string, quote: string, language: string): string | null {
   const groups = asciiDigits(quote).match(/\d+/g) ?? [];
-  if (groups.length === 0 || groups.some((g) => g.length > 4)) return true;
-  const [year, , day] = date.split("-");
-  const years = groups.filter((g) => /^(19|20)\d\d$/.test(g));
-  const days = groups.filter((g) => g.length < 3).map(Number);
-  if (years.length > 0 && !years.includes(year!)) return false;
-  // Who only hears "May 1988" likes to write down the first of May.
-  return day === undefined || (days.length > 0 ? days.includes(Number(day)) : day !== "01");
+  if (groups.length === 0 || groups.some((group) => group.length > 4)) return date;
+  const [year, month, day] = date.split("-") as [string, string?, string?];
+  const years = groups.filter((group) => /^(19|20)\d\d$/.test(group));
+  if (years.length > 0 && !years.includes(year)) return null;
+  if (!day) return date;
+
+  const small = groups.filter((group) => group.length < 3).map(Number);
+  // In "May 88", the 88 is the year.
+  const others = years.length > 0 ? small : small.filter((_, i) => i !== small.lastIndexOf(Number(year.slice(2))));
+  // "1/1988" and "1988年1月" have a month and no day. A "1" by itself answers the question for the day.
+  const isOnlyMonth = groups.length > 1 && others.length === 1 && others[0] === Number(month) && !/\p{L}/u.test(quote.replace(/[年月년월]|tháng|năm/gi, ""));
+  if (small.includes(Number(day)) && !(isOnlyMonth && day === month)) return date;
+  if (isOnlyMonth) return `${year}-${month}`;
+  if (others.length > 0) return null;
+  if (day !== "01" || THE_FIRST.test(quote)) return date;
+  return month === "01" && !saysJanuary(quote, language) ? year : `${year}-${month}`;
 }
 
 const OTHER_THAN_LATIN = /[^\P{L}\p{Script=Latin}]/u;

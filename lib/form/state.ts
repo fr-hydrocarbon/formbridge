@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { ambiguousDates, dateComesFrom, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
+import { ambiguousDates, dateAsSaid, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -100,7 +100,7 @@ export type Conversation = {
   asked: readonly string[];
   /** Words from the last message that were already recorded as an answer. */
   used: readonly string[];
-  /** Fields the last message did answer, only not in the letters or the language of the form. */
+  /** Fields the last message did answer, only the agent did not write it down the way the form or the person's words want it. */
   answeredOtherwise?: readonly string[];
 };
 
@@ -108,7 +108,7 @@ export type SetFieldResult =
   | { ok: true; answers: Answers; answer: Answer; note: string | null; /** The agent has to record this field once more. */ lookAgain: boolean }
   | {
       ok: false;
-      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "bad_value" | "wrong_alphabet" | "wrong_language";
+      code: "unknown_field" | "hands_off" | "no_evidence" | "not_asked" | "ambiguous_date" | "wrong_date" | "bad_value" | "wrong_alphabet" | "wrong_language";
       problem: string;
     };
 
@@ -191,7 +191,10 @@ export function setField(
 
   const wasAsked = asked.includes(field.id);
   if (input.action !== "answer") {
-    // A name in Arabic letters is still the answer. In a test the agent gave up and left the name out.
+    // A name in Arabic letters is still the answer. In a test the agent gave up and left the name out, and later a date.
+    if (answeredOtherwise.includes(field.id) && field.type === "date") {
+      return { ok: false, code: "wrong_date", problem: "The person did answer this, so it may not be left out. Write down the date they said, or ask them about it now." };
+    }
     if (answeredOtherwise.includes(field.id)) {
       return {
         ok: false,
@@ -268,19 +271,20 @@ export function setField(
     };
   }
 
-  if (field.type === "date" && !dateComesFrom(result.value, input.user_quote)) {
+  const value = field.type === "date" ? dateAsSaid(result.value, input.user_quote, language) : result.value;
+  if (value === null) {
     return {
       ok: false,
-      code: "no_evidence",
+      code: "wrong_date",
       problem:
-        "The day or the year in value is not in user_quote. Copy both exactly. If the person did not say the day, write only what they said, such as 1988-05 or 1988, or ask for the rest. If you worked the date out, ask them whether it is right, and quote their reply.",
+        "The day or the year in value is not the one in user_quote. Copy both exactly. If you worked the date out, or it comes from another calendar, ask the person whether it is right, and quote their reply.",
     };
   }
 
   const respelled = isWords && wasRespelled(result.value, input.user_quote);
   const answer: Answer = {
     status: "answered",
-    value: result.value,
+    value,
     quote: input.user_quote.trim(),
     via: "chat",
     respelled,
@@ -288,6 +292,9 @@ export function setField(
   const saved = { ok: true, answers: { ...answers, [field.id]: answer }, answer } as const;
   if (respelled) {
     return { ...saved, note: "You changed the alphabet. Show the person the new spelling and ask them to compare it with their ID.", lookAgain: false };
+  }
+  if (value !== result.value) {
+    return { ...saved, note: `The person did not say the whole date, so only ${value} was saved. If the form needs the rest, ask for it.`, lookAgain: false };
   }
   // Sent a second time without a change: the agent has thought about it and means it.
   const before = answers[field.id];

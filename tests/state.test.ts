@@ -95,8 +95,20 @@ describe("setField", () => {
 
   it("rejects a date that differs from the one the person wrote", () => {
     for (const value of ["1989-04-03", "1988-04-13"]) {
-      expect(set({ field_id: "dob", value, user_quote: "3 de abril de 1988" }), value).toMatchObject({ ok: false, code: "no_evidence", problem: expect.stringContaining("day or the year") });
+      expect(set({ field_id: "dob", value, user_quote: "3 de abril de 1988" }), value).toMatchObject({ ok: false, code: "wrong_date", problem: expect.stringContaining("day or the year") });
     }
+  });
+
+  it("does not let a date be left out that the person has said, only because the agent got it wrong", () => {
+    const talk = { personMessages: ["3 de mayo de 2020"], language: "es", asked: ["dob"], used: [], answeredOtherwise: ["dob"] };
+    const skip = { field_id: "dob", action: "skip", value: "", user_quote: "3 de mayo de 2020" } as const;
+    expect(setField(clinicForm(), {}, talk, skip)).toMatchObject({ ok: false, code: "wrong_date", problem: expect.stringContaining("may not be left out") });
+  });
+
+  it("writes down a date only as far as the person has said it", () => {
+    const talk = { personMessages: ["mayo de 2020"], language: "es", asked: ["dob"], used: [] };
+    const result = setField(clinicForm(), {}, talk, { field_id: "dob", action: "answer", value: "2020-05-01", user_quote: "mayo de 2020" });
+    expect(result).toMatchObject({ ok: true, answer: { value: "2020-05", quote: "mayo de 2020" }, note: expect.stringContaining("only 2020-05"), lookAgain: false });
   });
 
   it("never signs, agrees, or collects a secret, whatever the quote", () => {
