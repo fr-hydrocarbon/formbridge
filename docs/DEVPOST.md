@@ -16,7 +16,7 @@ FormBridge helps people who struggle with paper forms to understand them and fil
 - **Nothing gets on the form without the person's own words.** The AI can only write through a tool, and ordinary code rejects every answer that no quote from the person backs up.
 - **Two different AI models read every page.** The second one never sees what the first one answered. Where they disagree, the person decides.
 - **It reads what you agree to** and marks it before you sign. It also says when a form looks like a scam.
-- **Measured, with every mistake in the open:** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 69 of 70 facts right after five interviews.
+- **Measured, with every mistake in the open:** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 70 of 70 facts right after five interviews, and 69 in each of the four runs before that.
 
 **Try it in two minutes:** open the live demo, choose a language and take the sample *Credit union: corrected number*. Somebody wrote one digit over another, the two AI models did not read the same number, and you decide. Then start over with *Clinic: new patient*, tap *Read my form* and *Start the questions*. Answer "My name is Maria Lopez and I was born on 3/4/1988". The name lands on the paper. The date does not, because it can be two different days, so FormBridge asks which one you mean.
 
@@ -61,7 +61,7 @@ Measured on 10 forms with 251 labelled fields: clean scans, phone photos, PDFs w
 - Questions found: **249 of 251**. The other two were found as well, but worded differently from our labels, and we count that as a miss.
 - Signatures, consent boxes and secrets that the app left to the person: **35 of 35**
 - Handwriting read exactly: **14 of 14** entries
-- Facts that ended up right on the form after five full interviews: **69 of 70**, in each of four runs. With the two people the agent had never been tuned on: **33 of 34**, then 34 of 34 three times
+- Facts that ended up right on the form after five full interviews: **70 of 70** with the final rules, and **69 of 70** in each of the four runs before. With the two people the agent had never been tuned on: **33 of 34** in the first run, then 34 of 34 four times
 - Clauses to stop at before signing that the risk scan found: **23 of 23**, without a false alarm. On the seven forms it had never been tuned on: **10 of 10**. The scam warning came up on the scam form and on none of the nine honest ones
 - Mistakes we planted that the second reader caught: **56 of 60**, and all 22 questions that do not exist
 - The first reader's own nine small mistakes, such as listing a space that is for the office: the second reader caught **none** of them

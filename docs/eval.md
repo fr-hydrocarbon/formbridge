@@ -31,7 +31,7 @@ All forms were scored from model answers that an earlier run had stored. Times a
 | Knows who has to fill it in | 249/249 (100.0%) |
 | Printed choices complete | 31/31 (100.0%) |
 | One-letter boxes counted right | 27/28 (96.4%) |
-| Interview: facts that ended up right on the form | 69/70 (98.5%) |
+| Interview: facts that ended up right on the form | 70/70 (100.0%) |
 | Of these, with people the agent was never tuned on | 34/34 (100.0%) |
 
 The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.
@@ -114,11 +114,11 @@ The agent was improved by watching some of them. The people marked “new” wer
 
 | Person | Facts right | Turns | Finished | Answers the app refused | Time per turn | Paid price |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Spanish speaker, English clinic form | 24/24 (100.0%) | 19 | yes | ambiguous_date ×1, wrong_language ×1 | 9 s | $0.062 |
-| Arabic speaker, real Medicare form in English | 8/9 (88.8%) | 7 | yes | wrong_alphabet ×1 | 7 s | $0.021 |
-| English speaker, form already half filled in by hand | 3/3 (100.0%) | 4 | yes | none | 10 s | $0.010 |
-| French speaker, English school bus form (new) | 17/17 (100.0%) | 18 | yes | none | 8 s | $0.048 |
-| Chinese speaker, English rent help form (new) | 17/17 (100.0%) | 18 | yes | wrong_alphabet ×1 | 12 s | $0.046 |
+| Spanish speaker, English clinic form | 24/24 (100.0%) | 18 | yes | not_asked ×2, ambiguous_date ×3, wrong_language ×1 | 7 s | $0.061 |
+| Arabic speaker, real Medicare form in English | 9/9 (100.0%) | 6 | yes | wrong_alphabet ×2 | 6 s | $0.022 |
+| English speaker, form already half filled in by hand | 3/3 (100.0%) | 4 | yes | none | 3 s | $0.008 |
+| French speaker, English school bus form (new) | 17/17 (100.0%) | 18 | yes | none | 8 s | $0.052 |
+| Chinese speaker, English rent help form (new) | 17/17 (100.0%) | 18 | yes | wrong_alphabet ×1 | 11 s | $0.047 |
 
 ## Pictures that are not usable
 
@@ -144,4 +144,3 @@ The agent was improved by watching some of them. The people marked “new” wer
 - food-benefits: “Best way to reach you” was found, but its type is choice_one, not choice_many
 - address-change: listed “ID checked:”, which matches no labelled field
 - address-change: listed “Changed by:”, which matches no labelled field
-- interview, medicare-l564: “Applicant's name” should be “Youssef Haddad”, was blank

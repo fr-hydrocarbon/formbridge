@@ -19,7 +19,7 @@ Built for ForgeHacks December 2026, track *AI for Social Good*.
 - **Nothing gets on the form without your own words.** The AI can only write through a tool, and ordinary code rejects every answer that no quote from you backs up.
 - **Two different AI models read every page.** The second one never sees what the first one answered. Where they disagree, you see both readings and decide.
 - **It reads what you agree to.** Having to pay, giving a permission and giving up a right are marked before you sign. If a form asks for passwords or gift cards, the app warns you.
-- **Measured, with every mistake in the open.** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 69 of 70 facts right after five interviews. [All results](#results).
+- **Measured, with every mistake in the open.** 249 of 251 questions found, 35 of 35 signatures, consent boxes and secrets left to the person, 70 of 70 facts right after five interviews, and 69 in each of the four runs before that. [All results](#results).
 
 ## Try it in two minutes
 
@@ -127,7 +127,7 @@ Run on 2026-12-26. [Full report](docs/eval.md), with every mistake.
 | Knows who has to fill it in | 249/249 (100.0%) |
 | Printed choices complete | 31/31 (100.0%) |
 | One-letter boxes counted right | 27/28 (96.4%) |
-| Interview: facts that ended up right on the form | 69/70 (98.5%) |
+| Interview: facts that ended up right on the form | 70/70 (100.0%) |
 | Of these, with people the agent was never tuned on | 34/34 (100.0%) |
 
 The line finder was built with these forms, so the two numbers about crosses and lines say little about other forms. `npm run check:places` tests it on forms that it had never seen.
@@ -135,7 +135,7 @@ The line finder was built with these forms, so the two numbers about crosses and
 
 **One form had to be read a second time.** The first full run that day found 229 of 251 questions, because it refused the photo of the school bus form ([its report](docs/eval-first-run.md)). That photo lies on its side. The AI took left for right, so the app turned the page the wrong way, and it only tried once. Now it tries every way up before it gives up ([`upright.ts`](lib/image/upright.ts)). The table shows the answers of the first run, with a new reading of that one form. Models and prompts were the same.
 
-**The interviews ran four times.** First a correction to the line finder moved some frames a little, then the rules for the agent became stricter, twice. Each time all five conversations started again, the last time on 26 December. Every time 69 of 70 facts were right. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then, and all 34 in every run since. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code. In the third run it was refused, and then the agent left the name out altogether. We forbade that, and in the fourth run it did the same thing one question later. Now the conversation remembers such a name. In three trials since then it was on the form every time, but we have not measured all five interviews again.
+**The interviews ran five times.** First a correction to the line finder moved some frames a little, then the rules for the agent became stricter, three times. Each time all five conversations started again, the last two times on 26 December. In each of the first four runs 69 of 70 facts were right, and in the fifth all 70. In the first run the agent wrote "2 months" where the form only wants the number. That was one of the two people it had never been tuned on, so 33 of their 34 facts were right then, and all 34 in every run since. In the second run it left a name in Arabic letters on an English form. The app now refuses that in code. In the third run it was refused, and then the agent left the name out altogether. We forbade that, and in the fourth run it did the same thing one question later. Now the conversation remembers such a name. The table shows the fifth run, with the rules as they are now. The agent answers a little differently every time, so expect a fact to go wrong now and then.
 
 **The risk scan found all 23 clauses, each for the right reason, and raised no false alarm.** Ten of them are on the seven forms it had never been tuned on. That is a small number, so expect it to miss some in real life. It did miss one of seven reminders: the Spanish Medicare form says in two places that another form has to go with it, and the scan reported only one of them.
 

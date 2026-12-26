@@ -102,7 +102,7 @@
    "explanations": {
     "count": 31,
     "failed": 0,
-    "grade": 2.2815185392575876,
+    "grade": 2.2815185392575885,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -239,7 +239,7 @@
    "explanations": {
     "count": 25,
     "failed": 0,
-    "grade": 4.607571225678347,
+    "grade": 4.607571225678348,
     "aboveGrade8": 1
    },
    "finePrint": {
@@ -378,7 +378,7 @@
    "explanations": {
     "count": 19,
     "failed": 0,
-    "grade": 3.826652588186165,
+    "grade": 3.8266525881861653,
     "aboveGrade8": 1
    },
    "finePrint": {
@@ -506,7 +506,7 @@
    "explanations": {
     "count": 26,
     "failed": 0,
-    "grade": 3.473095942519017,
+    "grade": 3.4730959425190204,
     "aboveGrade8": 2
    },
    "finePrint": {
@@ -637,7 +637,7 @@
    "explanations": {
     "count": 22,
     "failed": 0,
-    "grade": 3.9432904923359478,
+    "grade": 3.9432904923359473,
     "aboveGrade8": 2
    },
    "finePrint": {
@@ -781,7 +781,7 @@
    "explanations": {
     "count": 21,
     "failed": 0,
-    "grade": 3.513009603398077,
+    "grade": 3.513009603398076,
     "aboveGrade8": 0
    },
    "finePrint": {
@@ -1398,17 +1398,18 @@
    "about": "Spanish speaker, English clinic form",
    "heldOut": false,
    "language": "es",
-   "turns": 19,
+   "turns": 18,
    "finished": true,
    "rejected": {
-    "ambiguous_date": 1,
+    "not_asked": 2,
+    "ambiguous_date": 3,
     "wrong_language": 1
    },
    "facts": 24,
    "right": 24,
    "wrong": [],
-   "secondsPerTurn": 8.581736842105263,
-   "paidPriceUsd": 0.061408135,
+   "secondsPerTurn": 6.857777777777778,
+   "paidPriceUsd": 0.06023275000000001,
    "fromCache": false
   },
   {
@@ -1416,30 +1417,16 @@
    "about": "Arabic speaker, real Medicare form in English",
    "heldOut": false,
    "language": "ar",
-   "turns": 7,
+   "turns": 6,
    "finished": true,
    "rejected": {
-    "wrong_alphabet": 1
+    "wrong_alphabet": 2
    },
    "facts": 9,
-   "right": 8,
-   "wrong": [
-    {
-     "label": "Applicant's name",
-     "expected": [
-      "Youssef Haddad",
-      "Yousef Haddad",
-      "Yusuf Haddad",
-      "Yousif Haddad",
-      "Youssef Hadad",
-      "Yousef Hadad",
-      "Yusuf Hadad"
-     ],
-     "got": null
-    }
-   ],
-   "secondsPerTurn": 6.066857142857144,
-   "paidPriceUsd": 0.020523875,
+   "right": 9,
+   "wrong": [],
+   "secondsPerTurn": 5.0955,
+   "paidPriceUsd": 0.021080089999999996,
    "fromCache": false
   },
   {
@@ -1453,8 +1440,8 @@
    "facts": 3,
    "right": 3,
    "wrong": [],
-   "secondsPerTurn": 9.37275,
-   "paidPriceUsd": 0.0093692,
+   "secondsPerTurn": 2.6085,
+   "paidPriceUsd": 0.007053749999999999,
    "fromCache": false
   },
   {
@@ -1468,8 +1455,8 @@
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 7.830222222222222,
-   "paidPriceUsd": 0.047357649999999994,
+   "secondsPerTurn": 7.546666666666667,
+   "paidPriceUsd": 0.05118984000000001,
    "fromCache": false
   },
   {
@@ -1485,8 +1472,8 @@
    "facts": 17,
    "right": 17,
    "wrong": [],
-   "secondsPerTurn": 11.673166666666667,
-   "paidPriceUsd": 0.04586675,
+   "secondsPerTurn": 10.292555555555555,
+   "paidPriceUsd": 0.04645625,
    "fromCache": false
   }
  ],
