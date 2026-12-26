@@ -29,6 +29,7 @@ export function useSteps(onBack: (from: Step, to: Step) => void) {
 
   const show = useCallback((stop: Stop) => {
     now.current = stop;
+    wentBackAt.current = -Infinity; // It has arrived.
     setStep(stop.step);
     window.scrollTo({ top: 0 });
   }, []);
@@ -62,7 +63,7 @@ export function useSteps(onBack: (from: Step, to: Step) => void) {
   const goTo = useCallback((next: Step) => enter(next, "pushState"), [enter]);
   /** For a screen that nobody should come back to, such as the one that shows the reading. */
   const swapTo = useCallback((next: Step) => enter(next, "replaceState"), [enter]);
-  /** The browser takes a moment to go back. A second tap in that moment would lead right out of the app. */
+  /** The browser takes a moment to go back. A second tap in that moment could lead right out of the app. */
   const goBack = useCallback(() => {
     if (performance.now() - wentBackAt.current < 500) return;
     wentBackAt.current = performance.now();
