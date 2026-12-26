@@ -63,8 +63,8 @@ describe("setField", () => {
 
   it("takes a ZIP code that begins with zero, also where a reader called it a number", () => {
     const paper = form([field({ id: "zip", type: "number", cells: 5 })]);
-    const talk = { personMessages: ["vivo en Boston, 02139"], language: "es", asked: ["zip"], used: [] };
-    const say = (value: string) => setField(paper, {}, talk, { field_id: "zip", action: "answer", value, user_quote: "Boston, 02139" });
+    const talk = { personMessages: ["vivo en Cambridge, 02139"], language: "es", asked: ["zip"], used: [] };
+    const say = (value: string) => setField(paper, {}, talk, { field_id: "zip", action: "answer", value, user_quote: "Cambridge, 02139" });
     expect(say("02139")).toMatchObject({ ok: true, answer: { value: "02139" } });
     expect(say("2139")).toMatchObject({ ok: false, code: "no_evidence" });
   });

@@ -89,6 +89,7 @@ Everything in the repository, from an empty folder: the five AI components and t
 - **Two readers can still be wrong together.** Where somebody had corrected a digit by writing over it, both readers read three of six wrong, without any doubt. We asked them to report such places, and they did not notice them. So the app shows everything it took from the paper, and asks you to compare.
 - **We do not speak 15 languages.** Before we stored the explanations for our samples, we read them. The warnings for one French speaker had come back in Spanish. In Urdu or Thai we might never have noticed. So the code now recognises the language of every explanation by its letters and small words, and sends it back if it is the wrong one.
 - **Dates.** The same digits are two different birthdays, depending on where you grew up.
+- **Not everything with digits is a number.** Sometimes a reader calls a ZIP code field a number, and then the app tidied 02139 up to 2139. For anybody in Massachusetts or New Jersey, that would have been a wrong address. No test had seen it. We found it the day before the deadline, when we tried odd answers on our own rules.
 
 ## What is next
 
