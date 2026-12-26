@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { ambiguousDates, dateAsSaid, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, restOfName, untranslated, wasRespelled } from "./evidence";
+import { ambiguousDates, dateAsSaid, digitsComeFrom, digitsOf, findQuote, isBareNumber, needsLatinLetters, normalizeForMatch, restOfName, untranslated, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -273,7 +273,9 @@ export function setField(
         "This number is not in user_quote. Copy it exactly as the person wrote it. If you worked it out from their words, ask them whether it is right, and quote their reply.",
     };
   }
-  if (["id_number", "phone"].includes(field.type) && !digitsComeFrom(result.value, input.user_quote)) {
+  // Sometimes a reader calls the space for a number "text". Then a number is still copied digit by digit.
+  const isNumber = ["id_number", "phone"].includes(field.type) || (field.type === "text" && isBareNumber(result.value) && digitsOf(input.user_quote) !== "");
+  if (isNumber && !digitsComeFrom(result.value, input.user_quote)) {
     return {
       ok: false,
       code: "no_evidence",

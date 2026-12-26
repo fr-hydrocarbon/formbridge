@@ -99,6 +99,19 @@ describe("setField", () => {
     }
   });
 
+  it("copies a number digit by digit, even if a reader called its space text", () => {
+    const words = form([field({ id: "ssn", label: "Applicant's Social Security Number" }), field({ id: "last_visit", label: "Last visit" }), field({ id: "address", label: "Street" })]);
+    const put = (field_id: string, value: string, said: string) =>
+      setField(words, {}, { personMessages: [said], language: "ar", asked: [field_id], used: [] }, { field_id, action: "answer", value, user_quote: said });
+    // From a real trial: the agent had read the Arabic number from the wrong end.
+    expect(put("ssn", "012-35-5900", "٩٠٠ ٥٥ ٠١٢٣")).toMatchObject({ ok: false, code: "no_evidence" });
+    expect(put("ssn", "900-55-0123", "٩٠٠ ٥٥ ٠١٢٣")).toMatchObject({ ok: true });
+    expect(put("ssn", "XK 4471 9920", "es XK 4471 9920")).toMatchObject({ ok: true });
+    // A date is not copied like that, and neither is an address.
+    expect(put("last_visit", "04/03/1988", "3 April 1988")).toMatchObject({ ok: true });
+    expect(put("address", "742 Alder Road", "Alder Road 742")).toMatchObject({ ok: true });
+  });
+
   it("does not let a date be left out that the person has said, only because the agent got it wrong", () => {
     const talk = { personMessages: ["3 de mayo de 2020"], language: "es", asked: ["dob"], used: [], answeredOtherwise: ["dob"] };
     const skip = { field_id: "dob", action: "skip", value: "", user_quote: "3 de mayo de 2020" } as const;

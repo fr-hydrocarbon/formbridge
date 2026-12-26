@@ -90,6 +90,12 @@ export function digitsComeFrom(value: string, quote: string): boolean {
   });
 }
 
+const A_DATE = /^(\d{1,2}[/.-]\d{1,2}[/.-](\d{2}|\d{4})|\d{4}[/.-]\d{1,2}[/.-]\d{1,2})$/;
+
+/** Nothing but a number, such as 900-55-0123 or XK 4471 9920. Not a date, because people say those in many ways. */
+export const isBareNumber = (value: string): boolean =>
+  digitsOf(value).length >= 5 && value.replace(/[\d\s\-./]/g, "").length <= 3 && !A_DATE.test(value.trim());
+
 /** 03/04/1988 and 3-4-88, then 03041988 and 030488, then 3/4 without a year. Not the end of 1988/03/04. */
 const NUMERIC_DATES = [
   /(?<!\d)(\d{1,2})\s*[/.\-\s]\s*(\d{1,2})\s*[/.\-\s]\s*(?:\d{4}|\d{2})(?!\d)/g,
