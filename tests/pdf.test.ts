@@ -305,6 +305,12 @@ describe("filled PDF", () => {
     expect((await read(bytes)).map((t) => t.text)).toContain("Ana");
   });
 
+  it("leaves the dot under Vietnamese letters, and every other i without one", async () => {
+    const space = (id: string, y: number) => field({ id, box: { x1: 0.1, y1: y, x2: 0.9, y2: y + 0.03 } });
+    const { bytes } = await build([space("a", 0.1), space("b", 0.2)], { a: answered("Nguyễn Thị Ánh Tuyết, họ và tên"), b: answered("María Rivera") });
+    expect((await read(bytes)).map(({ text }) => text)).toEqual(["Nguyễn Thị Ánh Tuyết, họ và tên", "María Rivera"]);
+  });
+
   it("draws scripts the font cannot shape as pictures", async () => {
     const name = field({ id: "n", box: { x1: 0.1, y1: 0.1, x2: 0.6, y2: 0.13 } });
     await build([name], { n: answered("রহিমা বেগম") });
