@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { inOrder, LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { LOST_CONNECTION } from "@/lib/i18n/offline";
 import type { Translate } from "@/lib/i18n/strings";
 import { useVoice } from "@/lib/client/speech";
-import { gently, type ScreenProps } from "./common";
+import { gently, useSteadyTaps, type ScreenProps } from "./common";
 import { CheckIcon, LookIcon, QuestionIcon, SendIcon, TurnIcon } from "./icons";
 import { Listen } from "./Listen";
 
@@ -47,30 +47,6 @@ function slipFor(language: LanguageCode, t: Translate) {
     DATE_BY_HAND[code] ??
     new Intl.DateTimeFormat(code, { dateStyle: "long", calendar: "gregory", timeZone: "UTC" }).format(Date.UTC(1988, 4, 3));
   return { code, patient: PATIENTS[code], ...(ASKED[code] ?? { asks: t("canaryTitle"), said: date() }) };
-}
-
-/** How long taps do not count after the page has moved by itself. */
-const SETTLING_MS = 500;
-
-/**
- * The page changes to the language of the browser by itself, the other languages that the browser names
- * move up, and the button that reads aloud comes when the device has found its voice. All of this moves
- * the list. A finger that was on its way would land on another language. So a tap right after such a
- * change does not count.
- */
-function useSteadyTaps(layout: string) {
-  const last = useRef(layout);
-  const changedAt = useRef(-Infinity);
-  // Before anybody can see the change, so that no tap comes in between.
-  useLayoutEffect(() => {
-    if (last.current === layout) return;
-    last.current = layout;
-    changedAt.current = performance.now();
-  }, [layout]);
-  return (event: MouseEvent) => {
-    // When the finger came down, not when a busy phone got round to it. The keyboard does not lose its place.
-    if (event.detail > 0 && event.timeStamp - changedAt.current < SETTLING_MS) event.stopPropagation();
-  };
 }
 
 /**
@@ -125,6 +101,8 @@ export function Welcome({
   const isTheirs = language !== "en";
   const hasVoice = useVoice(language) !== null;
   const languages = inOrder(language, named);
+  // The page changes to the language of the browser by itself, the other languages that the browser names move up, and
+  // the button that reads aloud comes when the device has found its voice. All of this moves the list of languages.
   const onlySteadyTaps = useSteadyTaps(`${languages.join()} ${isTheirs && hasVoice}`); // In English, that button is below the list.
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => {

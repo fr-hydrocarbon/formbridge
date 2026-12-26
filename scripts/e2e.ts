@@ -164,27 +164,44 @@ class Visit {
     await this.page.screenshot({ path: path.join(out, `${name}.png`), fullPage });
   }
 
-  /** In the moment when the page moves by itself, a finger comes down on every place where a language was. */
-  async tapsWhile(selector: string, moves: () => unknown) {
+  /**
+   * In the moment when the page moves by itself, a finger comes down on every place where one of these buttons was.
+   * `selector` is what is there from that moment on. Returns how many fingers came down on another button.
+   */
+  async tapsInTheMoment(buttons: string, selector: string, moves: () => unknown): Promise<number> {
     const { page } = this;
-    await page.evaluate((selector) => {
-      const aims = [...document.querySelectorAll<HTMLElement>(".language")].map((e) => ({ lang: e.lang, ...e.getBoundingClientRect().toJSON() }) as DOMRect & { lang: string });
-      new MutationObserver((_, observer) => {
-        if (!document.querySelector(selector)) return;
-        observer.disconnect();
-        const wrong = aims.flatMap(({ lang, x, y, width, height }) => {
-          const now = document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button");
-          now?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
-          return now && now.lang !== lang ? [lang] : [];
+    await page.evaluate(
+      ([buttons, selector]) => {
+        delete document.documentElement.dataset.wrong;
+        // Nobody always hits the middle.
+        const aims = [...document.querySelectorAll<HTMLElement>(buttons!)].flatMap((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return [0.15, 0.5, 0.85].map((part) => ({ button, x: x + width / 2, y: y + height * part }));
         });
-        document.documentElement.dataset.wrong = wrong.join(" ");
-      }).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
-    }, selector);
-    const before = await page.locator("html").getAttribute("lang");
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector(selector!)) return;
+          observer.disconnect();
+          const wrong = aims.filter(({ button, x, y }) => {
+            const now = document.elementFromPoint(x, y)?.closest("button");
+            now?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+            return now && now !== button && now.matches(buttons!);
+          });
+          document.documentElement.dataset.wrong = String(wrong.length);
+        }).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
+      },
+      [buttons, selector],
+    );
     await moves();
     await page.locator("html[data-wrong]").waitFor({ state: "attached" });
-    this.check((await page.locator("html").getAttribute("data-wrong")) !== "", "no finger came down on another button, so this proves nothing");
     await page.waitForTimeout(600);
+    return Number(await page.locator("html").getAttribute("data-wrong"));
+  }
+
+  /** The list of languages moves by itself in three different moments. No tap may lead anybody into another language. */
+  async tapsWhile(selector: string, moves: () => unknown) {
+    const { page } = this;
+    const before = await page.locator("html").getAttribute("lang");
+    this.check((await this.tapsInTheMoment(".language", selector, moves)) > 0, `no finger came down on another language (${selector}), so this proves nothing`);
     this.check(await page.locator("main.welcome").isVisible(), `a tap in the moment of the change (${selector}) led on`);
     const after = await page.locator("html").getAttribute("lang");
     this.check(after === this.language, `a tap in the moment of the change (${selector}) led from ${before} to ${after}`);
@@ -414,7 +431,10 @@ class Visit {
   /** Looks at each open decision and picks the reading that matches the paper, as a person would. */
   async decide(label: Label) {
     const open = this.page.locator(".decision");
-    for (let guard = 0; guard < 60 && (await open.count()) > 0; guard++) await (await rightButton(open.first(), label)).click();
+    for (let guard = 0; guard < 60 && (await open.count()) > 0; guard++) {
+      await (await rightButton(open.first(), label)).click();
+      await this.page.waitForTimeout(550); // Right after a decision, no other tap counts.
+    }
     this.check((await open.count()) === 0, "decisions left open");
   }
 
@@ -957,6 +977,82 @@ const keptRun: Run = {
   },
 };
 
+/** The list and the paper belong together, and no decision is made by accident or without its explanation. */
+const listRun: Run = {
+  name: "review: from the list to the paper, and no tap by accident",
+  async go(browser) {
+    // Two pages: the last question is far down in the list, and its place far down on the paper.
+    for (const phone of [false, true]) {
+      const visit = await Visit.start(browser, this.name, "es", { phone });
+      const { page } = visit;
+      await visit.chooseLanguage();
+      await visit.openSample(labels.get("food-benefits")!);
+      await visit.button("readMyForm").click();
+      await page.locator("main.review").waitFor();
+      await page.locator(".review .working").waitFor({ state: "detached" });
+      for (const more of await page.locator(".fields-more:not([open]) summary").all()) await more.click();
+      const number = page.locator("button.field-number").last();
+      await number.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(700);
+      const before = await number.boundingBox();
+      await number.click();
+      await page.waitForTimeout(1200);
+      const mark = page.locator(".paper-marker.is-focus");
+      const isInSight = await mark.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      });
+      visit.check(isInSight, `${phone ? "phone" : "laptop"}: the number in the list does not lead to its place on the paper`);
+      const after = await number.boundingBox();
+      if (!phone) visit.check(before!.y === after!.y, "laptop: the list moved, although only the paper should");
+      const tone = (part: string) => page.locator(part).last().getAttribute("class");
+      visit.check((await tone("button.field-number"))!.includes(/paper-marker--(agree|look|you|other)/.exec((await mark.getAttribute("class"))!)![1]!), "the number in the list has another colour than its mark");
+      if (phone) {
+        await mark.click();
+        await page.waitForTimeout(1200);
+        const { y } = (await number.boundingBox())!;
+        visit.check(y > 0 && y < 844, "phone: a tap on the paper does not lead back to the list");
+      }
+      await visit.close();
+    }
+
+    // Two forms with a decision each. The explanations arrive late, as they do with a real AI. On a phone, the buttons stand below each other.
+    const visit = await Visit.start(browser, this.name, "es", { phone: true });
+    const { page } = visit;
+    const open = page.locator(".decision");
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    await page.route("**/api/explain", (route) => held.then(() => route.continue()).catch(() => {}));
+    await visit.chooseLanguage();
+    await visit.upload(...["clinic-intake.jpg", "address-change.jpg"].map((file) => path.join(SAMPLES_DIR, "forms", file)));
+    await visit.read();
+    await page.locator(".review .working").waitFor({ state: "detached" });
+    visit.check((await open.count()) === 2, `${await open.count()} decisions instead of 2`);
+    const lookAt = async (part: string) => {
+      await page.evaluate((selector) => document.querySelector(selector)!.scrollIntoView({ block: "center" }), part);
+      await page.waitForTimeout(700);
+    };
+    await lookAt(".decision .readings, .decision .row");
+    await visit.tapsInTheMoment(".decision button", ".field:has(.decision) .field-help", letGo);
+    visit.check((await open.count()) === 2, "a tap in the moment when an explanation arrived made a decision");
+    await lookAt(".decision .readings, .decision .row");
+    await visit.tapsInTheMoment(".decision button", ".settled", () => open.first().locator(".reading-card button, .row button").first().click());
+    visit.check((await open.count()) === 1, `after one decision, ${await open.count()} are open instead of 1`);
+    await visit.close();
+
+    // The free requests of the day can run out in between. Then the screen says what is missing.
+    const without = await Visit.start(browser, this.name, "es");
+    await without.page.route("**/api/explain", (route) => route.fulfill({ contentType: "application/x-ndjson", body: '{"type":"error","code":"daily_limit"}\n' }));
+    await without.chooseLanguage();
+    await without.openSample(labels.get("address-change")!);
+    await without.button("readMyForm").click();
+    await without.page.locator("main.review").waitFor();
+    const missing = without.page.locator(".field:has(.decision)", { hasText: without.t("noExplanation") });
+    await missing.first().waitFor({ timeout: 5000 }).catch(() => without.check(false, "a decision has no explanation, and nothing says so"));
+    await without.close();
+  },
+};
+
 /** An answer only changes when the person changes it, however often they go back and forth. */
 const correctionRun: Run = {
   name: "back: no answer changes by itself",
@@ -1488,6 +1584,7 @@ const scanFailsRun: Run = {
     await visit.button("readMyForm").click();
     await page.locator(".review").waitFor();
     await warning.waitFor();
+    visit.check((await warning.boundingBox())!.y < 900, "nothing on the first screen says that the small print could not be checked");
     visit.check((await page.locator(".reason").count()) === 0, "reasons without a scan");
     await visit.shot("scan-failed", true);
     await visit.accessible("review, scan failed");
@@ -1609,6 +1706,7 @@ const inParallel: Run[] = [
   backRun,
   keptRun,
   correctionRun,
+  listRun,
   halfReadRun,
   keyboardRun,
   welcomeRun,

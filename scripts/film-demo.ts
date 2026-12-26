@@ -192,11 +192,17 @@ async function clinic(film: Film, page: Page): Promise<void> {
   await film.hold(2.9);
   await film.lookAt(doubt, 1.9);
   await film.hold(4.3);
-  await film.click(real ? await rightNumber(doubt) : await rightButton(doubt, clinicForm));
+  const choose = async () => film.click(real ? await rightNumber(doubt) : await rightButton(doubt, clinicForm));
+  await choose();
+  if (await doubt.isVisible()) {
+    await film.hold(0.6); // A tap right after an explanation has arrived does not count.
+    if (await doubt.isVisible()) await choose();
+  }
   film.lookAtAll();
   await film.finishSpeaking(0.8);
   await film.cut(async () => {
     while ((await open.count()) > 0) await (await rightButton(open.first(), clinicForm)).click();
+    await page.waitForTimeout(600); // Right after a decision, no other tap counts.
   });
   await film.click(button("startQuestions"));
 

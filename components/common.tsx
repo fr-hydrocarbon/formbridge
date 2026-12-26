@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import type { AppError, ErrorCode } from "@/lib/errors";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import { ENGLISH_DISCLAIMER, errorText, translator, type Translate } from "@/lib/i18n/strings";
@@ -48,6 +48,29 @@ export function useKeepPlace(count: number, heading: string) {
     }, 50);
     return () => clearTimeout(timer);
   }, [count, heading]);
+}
+
+/** How long taps do not count after the page has moved by itself. */
+const SETTLING_MS = 500;
+
+/**
+ * Some changes move what can be tapped: other words arrive, or a decision folds up and the next one takes its
+ * place. A finger that was on its way would land on something else. So a tap right after such a change does not
+ * count. `layout` says what the place of the buttons depends on.
+ */
+export function useSteadyTaps(layout: string) {
+  const last = useRef(layout);
+  const changedAt = useRef(-Infinity);
+  // Before anybody can see the change, so that no tap comes in between.
+  useLayoutEffect(() => {
+    if (last.current === layout) return;
+    last.current = layout;
+    changedAt.current = performance.now();
+  }, [layout]);
+  return (event: MouseEvent) => {
+    // When the finger came down, not when a busy phone got round to it. The keyboard does not lose its place.
+    if (event.detail > 0 && event.timeStamp - changedAt.current < SETTLING_MS) event.stopPropagation();
+  };
 }
 
 /** Scripts have to ask for themselves whether the person wants less movement. The stylesheet cannot do it for them. */

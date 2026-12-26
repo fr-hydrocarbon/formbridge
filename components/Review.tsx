@@ -22,7 +22,7 @@ import { namesOf } from "@/lib/form/names";
 import type { Difference, Explanation, FinePrint, Flag, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff } from "@/lib/form/state";
 import { translator, type StringKey } from "@/lib/i18n/strings";
-import { gently, goOnFrom, InEnglish, useKeepPlace, type ScreenProps } from "./common";
+import { gently, goOnFrom, InEnglish, useKeepPlace, useSteadyTaps, type ScreenProps } from "./common";
 import { LooseFlags, Reasons, ScamWarning, ScanNote, type ScanState } from "./FinePrint";
 import { Listen } from "./Listen";
 import { CheckIcon, HandIcon, LookIcon } from "./icons";
@@ -106,6 +106,10 @@ export function Review({
   };
   const markers = (page: number): Marker[] =>
     form.fields.filter((f) => f.page === page).map((f) => ({ id: f.id, number: numbers.get(f.id)!, tone: toneOf(f) }));
+
+  // A decision folds up and the next one takes its place, or an explanation arrives. All of this moves the buttons of a decision.
+  const undecided = [...decisions.map(([f]) => f!), ...missed].map((f) => [f.id, issueOf(f), f.id in explanations, byField.has(f.id)]);
+  const onlySteadyTaps = useSteadyTaps(JSON.stringify([isSuspect, scan.failed, undecided]));
 
   /**
    * From the list to the place on the paper. Side by side, only the paper moves. On a phone it is far above the
@@ -309,7 +313,7 @@ export function Review({
         )}
 
         {cards.length > 0 && (
-          <section>
+          <section onClickCapture={onlySteadyTaps}>
             {toDecide > 0 ? (
               <h2 className="group group--look">
                 <LookIcon />
