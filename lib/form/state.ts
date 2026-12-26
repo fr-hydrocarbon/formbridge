@@ -71,7 +71,7 @@ export function seedAnswers(form: FormDoc): Answers {
   for (const field of askable(form)) {
     if (field.existingValue === null || !isWritingTrusted(field)) continue;
     const result = normalizeValue(field, field.existingValue);
-    const value = result.ok ? result.value : field.type === "date" ? field.existingValue.trim() : null;
+    const value = result.ok ? result.value : ["date", "number", "money"].includes(field.type) ? field.existingValue.trim() : null;
     if (!value) continue;
     answers[field.id] = { status: "answered", value, quote: null, via: "on_form", respelled: false };
   }

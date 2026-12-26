@@ -346,7 +346,7 @@ function Editor({
         <input
           aria-label={name}
           type={field.type === "date" && /^(\d{4}-\d{2}-\d{2})?$/.test(draft) ? "date" : "text"}
-          inputMode={field.type === "number" || field.type === "money" ? "decimal" : undefined}
+          inputMode={field.type === "money" ? "decimal" : undefined} // A "number" can be a code with letters in it.
           value={draft}
           dir="auto"
           {...AS_TYPED}

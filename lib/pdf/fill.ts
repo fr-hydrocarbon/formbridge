@@ -1,6 +1,6 @@
 import type { Answer, Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, isOnPaper, isTaken } from "@/lib/form/state";
-import { chosenOptions, textForPaper } from "@/lib/form/values";
+import { charactersForBoxes, chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, LINE_HEIGHT, MIN_SIZE } from "./layout";
 import type { Pen } from "./pen";
@@ -61,7 +61,8 @@ async function placeAnswer(pen: Pen, form: FormDoc, field: FormField, answer: An
   const area = toArea(field.box, pen);
   const text = textForPaper(field, answer.value, form.language).normalize("NFC");
   const write = async () => {
-    if (field.cells && placeInCells(pen, area, text, field.cells)) return null;
+    const characters = charactersForBoxes(field, text);
+    if (characters && placeInBoxes(pen, area, characters, field.cells!)) return null;
     return placeText(pen, area, text, directionOf(form.language) === "rtl");
   };
   if (!field.tilt) return write();
@@ -81,11 +82,9 @@ function cross(pen: Pen, area: Area): void {
   pen.line(left, top + reach, left + reach, top, thickness);
 }
 
-/** One character in each printed box, as on "SSN |_|_|_|_|_|_|_|_|_|". */
-function placeInCells(pen: Pen, area: Area, text: string, cells: number): boolean {
-  const characters = [...text.replace(/[\s\-/.()]/g, "")];
-  if (characters.length > cells || !pen.canType(text)) return false;
-  const cell = area.width / cells;
+function placeInBoxes(pen: Pen, area: Area, characters: readonly string[], count: number): boolean {
+  if (!pen.canType(characters.join(""))) return false;
+  const cell = area.width / count;
   const size = Math.min(12, area.height * 0.8, cell * 1.3);
   if (size < MIN_SIZE) return false;
   const measure = pen.measure();

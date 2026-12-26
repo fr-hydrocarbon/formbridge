@@ -5,7 +5,7 @@ import type { PageDraft } from "@/lib/client/pages";
 import { displayValue } from "@/lib/form/mask";
 import type { Answers, Box, FormDoc, FormField } from "@/lib/form/schema";
 import { handsOff, isTaken } from "@/lib/form/state";
-import { chosenOptions, textForPaper } from "@/lib/form/values";
+import { charactersForBoxes, chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, MAX_SIZE, MIN_SIZE, paperFor, type Measure } from "@/lib/pdf/layout";
 
@@ -206,14 +206,14 @@ function Ink({
   const { frame } = paperFor(page);
   const space = { width: (field.box.x2 - field.box.x1) * frame.width, height: (field.box.y2 - field.box.y1) * frame.height };
   const onScreen = (points: number) => (points * width) / frame.width;
-  const characters = [...text.replace(/[\s\-/.()]/g, "")];
-  if (field.cells && characters.length <= field.cells) {
+  const characters = charactersForBoxes(field, text);
+  if (characters) {
     return (
       <span
         className="ink ink--cells"
-        style={{ ...place(field.box, sinks), fontSize: onScreen(Math.min(MAX_SIZE, space.height * 0.8, (space.width / field.cells) * 1.3)) }}
+        style={{ ...place(field.box, sinks), fontSize: onScreen(Math.min(MAX_SIZE, space.height * 0.8, (space.width / field.cells!) * 1.3)) }}
       >
-        {Array.from({ length: field.cells }, (_, i) => (
+        {Array.from({ length: field.cells! }, (_, i) => (
           <span key={i}>{characters[i] ?? ""}</span>
         ))}
       </span>

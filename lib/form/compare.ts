@@ -2,7 +2,7 @@ import { normalizeForMatch } from "./evidence";
 import { CHOICE_TYPES } from "./field-types";
 import type { Difference, FieldCheck, FormField } from "./schema";
 import { handsOff } from "./state";
-import { normalizeValue } from "./values";
+import { amountIn } from "./values";
 
 /**
  * Compares the two readings of a field. This is code and not a question to the second
@@ -26,7 +26,7 @@ const plain = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^
 function sameWriting(field: FormField, first: string | null, second: string | null): boolean {
   const [a, b] = [first ?? "", second ?? ""];
   if (field.type === "checkbox") return !plainOrTick(a) === !plainOrTick(b); // One says "X", the other "ticked".
-  if (plain(a) === plain(b)) return !isNumber(field) || sameNumber(field, a, b);
+  if (plain(a) === plain(b)) return !isNumber(field) || sameNumber(a, b);
   // "Yes" and "[x] Yes [ ] No" can mean the same tick.
   const [ticked, alsoTicked] = [ticks(field, a), ticks(field, b)];
   return ticked.length > 0 && ticked.join() === alsoTicked.join();
@@ -35,9 +35,9 @@ function sameWriting(field: FormField, first: string | null, second: string | nu
 const plainOrTick = (text: string) => plain(text) || /[✓✔☑☒✗✘]/u.test(text);
 const isNumber = (field: FormField) => field.type === "number" || field.type === "money";
 /** 12.50 and 1250 have the same digits. */
-function sameNumber(field: FormField, a: string, b: string): boolean {
-  const [x, y] = [normalizeValue(field, a), normalizeValue(field, b)];
-  return !x.ok || !y.ok || x.value === y.value;
+function sameNumber(a: string, b: string): boolean {
+  const [x, y] = [amountIn(a), amountIn(b)];
+  return x === null || y === null || x === y;
 }
 const ticks = (field: FormField, text: string): number[] => {
   const said = ` ${normalizeForMatch(text)} `;

@@ -10,8 +10,8 @@ export function isIdLike(field: Pick<FormField, "type" | "label">, value: string
   if (["date", "phone", "checkbox", "choice_one", "choice_many", "money"].includes(field.type)) return false;
   if (field.type === "id_number") return true;
   if (ID_LABEL.test(field.label)) return /\d/.test(value);
-  // A bare run of seven or more digits in a text field is an identifier more often than not.
-  return field.type === "text" && digitsOf(value).length >= 7 && value.replace(/[\d\s\-./]/g, "").length <= 3;
+  // A bare run of seven or more digits in a text or number field is an identifier more often than not.
+  return ["text", "number"].includes(field.type) && digitsOf(value).length >= 7 && value.replace(/[\d\s\-./]/g, "").length <= 3;
 }
 
 /** 123-45-6789 -> •••-••-6789. Keeps the separators so the shape is still recognisable. */

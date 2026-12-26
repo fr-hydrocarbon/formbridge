@@ -207,6 +207,11 @@ describe("filled PDF", () => {
     expect(digits.at(-1)!.x).toBeGreaterThan(0.5);
   });
 
+  it("writes an amount with a point across the boxes, because 7.5 is not 75", async () => {
+    const months = field({ id: "months", type: "number", cells: 2, box: { x1: 0.1, y1: 0.4, x2: 0.2, y2: 0.42 } });
+    expect((await read((await build([months], { months: answered("7.5") })).bytes)).map((t) => t.text)).toEqual(["7.5"]);
+  });
+
   it("never prints on a signature or consent line, even if an answer got in", async () => {
     const answers = Object.fromEntries(clinicForm().fields.map((f) => [f.id, answered(f.type === "date" ? "1988-05-03" : "yes")]));
     const { bytes, formPages } = await build(clinicForm().fields, answers);

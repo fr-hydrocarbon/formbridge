@@ -40,7 +40,7 @@ export function normalizeValue(field: FormField, raw: string): ValueResult {
     }
     case "number":
     case "money":
-      return normalizeNumber(text);
+      return normalizeNumber(text, field.type === "money");
     case "date":
       return normalizeDate(text);
     case "checkbox":
@@ -74,23 +74,42 @@ function normalizeId(text: string): ValueResult {
   return ok(cleaned);
 }
 
-function normalizeNumber(text: string): ValueResult {
-  const cleaned = asciiDigits(text).replace(/[^\d.,\-]/g, "");
-  if (!/\d/.test(cleaned)) return bad("This needs a number written in digits, for example 3 or 1200.");
-  const negative = cleaned.startsWith("-");
-  const body = cleaned.replace(/-/g, "");
+/** One number as people write it: 1200, 1,200.50, 1.200,50, 1 200, 1'200 and, in India, 1,20,000. Not the point in "Rs.500" or "S/.500". */
+const NUMBER = /(?:(?<![\p{L}\p{N}/])[.,])?\d+(?:[.,'’]\d+)*(?:[ \u00a0\u202f]\d{3}(?!\d))*(?:[.,]\d{1,2}(?!\d))?/gu;
+const IN_GROUPS = /^\d{1,3}(?:\D\d{2,3})*\D\d{3}$/;
+
+/** The number in a text, in plain digits, or null if there is none or more than one. Zeros at the front count: 02139 is a ZIP code. */
+export function amountIn(text: string): string | null {
+  const plain = asciiDigits(text).replaceAll("٫", ".").replaceAll("٬", ","); // The two signs on an Arabic keyboard.
+  const [first, ...others] = plain.matchAll(NUMBER);
+  if (!first || others.length > 0) return null;
+  const [number] = first;
 
   // 1,200.50 and 1.200,50 mean the same thing. The last separator is the decimal point
-  // only when one or two digits follow it.
-  const lastSeparator = Math.max(body.lastIndexOf("."), body.lastIndexOf(","));
-  let whole = body;
-  let decimals = "";
-  if (lastSeparator >= 0 && /^\d{1,2}$/.test(body.slice(lastSeparator + 1))) {
-    whole = body.slice(0, lastSeparator);
-    decimals = body.slice(lastSeparator + 1);
+  // only when one or two digits follow it, or when nothing stands before it, as in 0.125.
+  const separator = Math.max(number.lastIndexOf("."), number.lastIndexOf(","));
+  const decimals = number.slice(separator + 1);
+  const hasDecimals = separator >= 0 && (/^\d{1,2}$/.test(decimals) || /^0?$/.test(number.slice(0, separator)));
+  const whole = hasDecimals ? number.slice(0, separator) : number;
+  if (/\D/.test(whole) && !IN_GROUPS.test(whole)) return null; // 1.5.2020
+  const isNegative = /[-−][^\p{L}\p{N}]*$/u.test(plain.slice(0, first.index));
+  return `${isNegative ? "-" : ""}${whole.replace(/\D/g, "") || "0"}${hasDecimals ? `.${decimals}` : ""}`;
+}
+
+/**
+ * One clear number becomes plain digits. Anything else goes on the paper as it was said, the way somebody with a pen
+ * would write it: 10-15, 1/2, or a code such as XK 4471 or 3B, because a reader can take a code for a number.
+ */
+function normalizeNumber(text: string, isMoney: boolean): ValueResult {
+  const line = asciiDigits(text).replace(/\s+/g, " ");
+  // A word may change the number: "5 mil" is 5000, and 3万 is 30000.
+  if (!/\d/.test(line) || /\p{L}{3}|(?!\p{Script=Latin})\p{L}/u.test(line)) {
+    return bad("Write only the number, in digits and without any words, such as 3, 1200.50, 10-15 or 02139.");
   }
-  whole = whole.replace(/[.,]/g, "").replace(/^0+(?=\d)/, "") || "0";
-  return ok(`${negative ? "-" : ""}${whole}${decimals ? `.${decimals}` : ""}`);
+  const amount = amountIn(line);
+  const isPlain = isMoney ? !/\p{L}\d|\d\p{L}/u.test(line) : !/\p{L}/u.test(line); // "Rs. 500" is money, "5k" is not 5.
+  if (amount !== null && isPlain) return ok(amount);
+  return line.length > 60 ? bad("Too long for this field. Write only the number.") : ok(line);
 }
 
 /** Stored as YYYY-MM-DD, or YYYY-MM / YYYY when the form only asks for that much. */
@@ -171,6 +190,17 @@ export function textForPaper(field: FormField, value: string, formLanguage: stri
     if (written) return written;
   }
   return formatDate(date, formLanguage, { year: "numeric", month: "short", ...(day ? { day: "numeric" } : {}) });
+}
+
+/**
+ * One character for each printed box, as on "SSN |_|_|_|_|_|_|_|_|_|", or null if the text has to be written
+ * across them. The strokes of a date or an ID are printed already. An amount needs its own: 7.5 is not 75.
+ */
+export function charactersForBoxes({ type, cells }: FormField, text: string): string[] | null {
+  const isAmount = type === "number" || type === "money";
+  if (!cells || (isAmount && /[.\-/]/.test(text))) return null;
+  const characters = [...text.replace(/[\s\-/.()]/g, "")];
+  return characters.length <= cells ? characters : null;
 }
 
 /** Gregorian calendar and 0-9 digits whatever the language, because that is what offices file by. */

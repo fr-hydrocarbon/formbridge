@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { displayPair, displayValue, isIdLike, maskNumbersInText, maskValue } from "@/lib/form/mask";
 import type { FieldType } from "@/lib/form/schema";
-import { chosenOptions, normalizeValue, textForPaper } from "@/lib/form/values";
+import { charactersForBoxes, chosenOptions, normalizeValue, textForPaper } from "@/lib/form/values";
 import { field } from "./helpers/forms";
 
 const value = (type: FieldType, raw: string, options: string[] = []) => {
@@ -28,8 +28,30 @@ describe("normalizeValue", () => {
     expect(value("money", "1.200,50 €")).toBe("1200.50");
     expect(value("money", "1,200")).toBe("1200");
     expect(value("number", "٣")).toBe("3");
-    expect(value("number", "007")).toBe("7");
     expect(value("number", "three")).toBeNull();
+    const ways: Record<string, string[]> = {
+      1200: ["1 200", "1'200", "$1,200", "Rs 1,200", "US$ 1200"],
+      "1200.50": ["1 200,50", "١٢٠٠٫٥٠", "١٬٢٠٠٫٥٠"], // The last two from an Arabic keyboard.
+      100000: ["1,00,000"], // As in India.
+      500: ["Rs.500", "S/.500"],
+      50: ["Rs.50", "S/.50"],
+      "-20": ["-20", "-$20", "−20"],
+      0.125: ["0.125", "0,125"],
+      0.5: [".5", "0,5"],
+    };
+    for (const [number, texts] of Object.entries(ways)) for (const text of texts) expect(value("money", text), text).toBe(number);
+  });
+
+  it("does not change what is not one clear number, such as a range or a code", () => {
+    for (const text of ["02139", "02139-4307", "10-15", "2 or 3", "1/2", "1,2,3", "1.5.2020", "XK 4471 9920", "A-4471", "3B", "5k"]) {
+      expect(value("number", text), text).toBe(text);
+    }
+    for (const text of ["850-900", "5k", "Rs500"]) expect(value("money", text), text).toBe(text);
+    // A word may change the number, or belong to another one.
+    for (const text of ["5 mil", "3万", "12 hours 30 min", "4: 2 adults and 2 children", "dice XK 4471"]) {
+      expect(value("number", text), text).toBeNull();
+      expect(value("money", text), text).toBeNull();
+    }
   });
 
   it("matches a choice to the printed option and refuses anything else", () => {
@@ -64,6 +86,22 @@ describe("normalizeValue", () => {
     for (const type of ["text", "date", "number", "choice_one", "address"] as const) {
       expect(value(type, "   ", ["A", "B"])).toBeNull();
     }
+  });
+});
+
+describe("charactersForBoxes", () => {
+  const boxes = (type: FieldType, cells: number, text: string) => charactersForBoxes(field({ id: "x", type, cells }), text)?.join("") ?? null;
+
+  it("leaves out the strokes that are printed already, but never the point of an amount", () => {
+    expect(boxes("id_number", 9, "123-45-6789")).toBe("123456789");
+    expect(boxes("date", 8, "05/03/1988")).toBe("05031988");
+    expect(boxes("number", 5, "1200")).toBe("1200");
+    expect(boxes("number", 2, "7.5")).toBeNull();
+    expect(boxes("money", 6, "1200.50")).toBeNull();
+    expect(boxes("money", 3, "-20")).toBeNull();
+    expect(boxes("number", 2, "1/2")).toBeNull();
+    expect(boxes("number", 8, "4007 1836")).toBe("40071836");
+    expect(boxes("id_number", 8, "123-45-6789")).toBeNull();
   });
 });
 
@@ -124,6 +162,10 @@ describe("masking", () => {
     expect(isIdLike({ type: "text", label: "Reference" }, "123456789")).toBe(true);
     expect(isIdLike({ type: "text", label: "Street" }, "1200 West Main Street")).toBe(false);
     expect(isIdLike({ type: "phone", label: "Phone" }, "5550104477")).toBe(false);
+    // A reader can call a member number a "number". How many people live in a home stays readable.
+    expect(isIdLike({ type: "number", label: "Member number" }, "40071836")).toBe(true);
+    expect(isIdLike({ type: "number", label: "How many people live in your home?" }, "4")).toBe(false);
+    expect(isIdLike({ type: "number", label: "ZIP code" }, "02139")).toBe(false);
     expect(displayValue({ type: "text", label: "Full name" }, "Maria Lopez")).toBe("Maria Lopez");
   });
 
