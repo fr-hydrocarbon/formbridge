@@ -214,6 +214,11 @@ export function setField(
           "The person has given this answer before, so it may not be left out. Write it down the way this form needs it. You may spell a name in Latin letters yourself, because the app asks the person to compare the spelling.",
       };
     }
+    // "May 2020", and nobody remembers the day. That is no reason to lose the month.
+    const known = answers[field.id];
+    if (input.action === "skip" && field.type === "date" && known?.status === "answered" && known.value.length < 10) {
+      return { ok: true, answers, answer: known, note: "The part of the date that the person knows stays on the form. Go on with the next question.", lookAgain: false };
+    }
     // "I have no insurance" also answers for the member number, but not for the emergency contact.
     const near = asked.some((id) => form.fields.some((f) => f.id === id && f.page === field.page && f.section === field.section));
     if (!wasAsked && !(input.action === "not_applicable" && near)) return notAsked;

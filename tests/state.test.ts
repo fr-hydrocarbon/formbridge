@@ -124,6 +124,10 @@ describe("setField", () => {
     const talk = { personMessages: ["mayo de 2020"], language: "es", asked: ["dob"], used: [] };
     const result = setField(clinicForm(), {}, talk, { field_id: "dob", action: "answer", value: "2020-05-01", user_quote: "mayo de 2020" });
     expect(result).toMatchObject({ ok: true, answer: { value: "2020-05", quote: "mayo de 2020" }, note: expect.stringContaining("only 2020-05"), lookAgain: false });
+    // Asked for the day, the person does not remember. The month stays.
+    const later = { ...talk, personMessages: [...talk.personMessages, "no me acuerdo del día"] };
+    const skipped = setField(clinicForm(), result.ok ? result.answers : {}, later, { field_id: "dob", action: "skip", value: "", user_quote: "no me acuerdo del día" });
+    expect(skipped).toMatchObject({ ok: true, answers: { dob: { status: "answered", value: "2020-05", quote: "mayo de 2020" } } });
   });
 
   it("never signs, agrees, or collects a secret, whatever the quote", () => {

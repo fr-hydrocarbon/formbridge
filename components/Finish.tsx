@@ -303,6 +303,9 @@ function Editor({
   };
   const id = `edit-${field.id}`;
   const ticked = chosenOptions(field, draft);
+  // After "May 2020", the day is still missing. If the form has room for one, the calendar asks for it.
+  const isWhole = /^(\d{4}-\d{2}-\d{2})?$/.test(draft);
+  const hasCalendar = field.type === "date" && (isWhole || textForPaper(field, "2001-11-23", "en").includes("23"));
 
   return (
     <form className="editor" onSubmit={submit}>
@@ -345,9 +348,9 @@ function Editor({
       ) : (
         <input
           aria-label={name}
-          type={field.type === "date" && /^(\d{4}-\d{2}-\d{2})?$/.test(draft) ? "date" : "text"}
+          type={hasCalendar ? "date" : "text"}
           inputMode={field.type === "money" ? "decimal" : undefined} // A "number" can be a code with letters in it.
-          value={draft}
+          value={hasCalendar && !isWhole ? "" : draft}
           dir="auto"
           {...AS_TYPED}
           onChange={(e) => setDraft(e.target.value)}
