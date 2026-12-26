@@ -1529,6 +1529,8 @@ const speechRun: Run = {
         visit.check(!(await isSpeaking()), `${has}: did not stop`);
         await reason.getByRole("button", { name: visit.t("listen") }).waitFor();
         // What there is to decide can be heard as well, and the line that says so at the top.
+        await page.locator(".field:has(.decision) .field-help").first().waitFor();
+        await page.waitForTimeout(600); // Right after an explanation has arrived, a tap beside it does not count.
         for (const [place, wanted] of [
           [".review-head .lead", visit.t("reviewDecide")],
           [".decision", visit.t("onlySecond")],
