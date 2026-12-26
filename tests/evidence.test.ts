@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ambiguousDates, asciiDigits, dateAsSaid, digitsComeFrom, findQuote, normalizeForMatch, wasRespelled } from "@/lib/form/evidence";
+import { ambiguousDates, asciiDigits, dateAsSaid, digitsComeFrom, findQuote, normalizeForMatch, restOfName, wasRespelled } from "@/lib/form/evidence";
 
 describe("findQuote", () => {
   const said = ["Hola, me llamo María López", "nací el 3 de mayo de 1988", "১২৩৪৫৬", "我住在北京市海淀区", "sí"];
@@ -119,6 +119,31 @@ describe("dateAsSaid", () => {
     for (const quote of ["sí", "tres de mayo", "el tres de mayo de 1988", "3 พฤษภาคม 2531", "23051988"]) expect(dateAsSaid("1988-05-03", quote, "es"), quote).toBe("1988-05-03");
     // 13 Ordibehesht 1367 is 3 May 1988. That is for the person to confirm.
     expect(dateAsSaid("1988-05-03", "1367/2/13", "fa")).toBeNull();
+  });
+});
+
+describe("restOfName", () => {
+  it("finds the part of a name that is nowhere on the form", () => {
+    expect(restOfName("López", "Me llamo María López Rivera", ["María", "López"])).toBe("Rivera");
+    expect(restOfName("Lopez", "maria lopez rivera", ["Maria", "Lopez"])).toBe("rivera");
+    expect(restOfName("María", "María José López, y nací en 1988", ["María", "López"])).toBe("José");
+    expect(restOfName("López", "María López de la Cruz", ["María", "López"])).toBe("de la Cruz");
+    expect(restOfName("García", "Ana García-López", ["Ana", "García"])).toBe("López");
+    expect(restOfName("Blue River", "Trabajo en Blue River Cafe.", ["Blue River"])).toBe("Cafe");
+  });
+
+  it("is content when every part has its place", () => {
+    const name = "María López Rivera";
+    expect(restOfName("López Rivera", name, ["López Rivera", "María"])).toBeNull();
+    expect(restOfName("María", name, ["López Rivera", "María"])).toBeNull();
+    expect(restOfName("María", "María José López", ["María", "J", "López"])).toBeNull();
+    expect(restOfName("Youssef Haddad", "اسمي يوسف حداد", ["Youssef Haddad"])).toBeNull();
+  });
+
+  it("does not take the next sentence for a name", () => {
+    for (const said of ["María López", "María López. Vivo en Salem", "María López, Ana es mi hermana", "María López y nací el 3 de abril", "My name is María López and I was born on 3/4/1988", "maria lopez y naci el 3 de abril", "maria lopez vivo en salem"]) {
+      expect(restOfName("López", said, ["María", "López"]), said).toBeNull();
+    }
   });
 });
 

@@ -148,6 +148,35 @@ export function dateAsSaid(date: string, quote: string, language: string): strin
   return month === "01" && !saysJanuary(quote, language) ? year : `${year}-${month}`;
 }
 
+/** Small words inside a name, such as María de la Cruz. */
+const INSIDE_A_NAME = /^(de|del|la|las|los|da|das|do|dos|di|du|van|von|der|den|bin|ibn|al|el|y|e)$/i;
+
+/**
+ * What was left out of a name: who says "María López Rivera" is called López Rivera, not López. It is the word right
+ * after the part that was written down, if nothing else on the form has taken it.
+ */
+export function restOfName(value: string, said: string, onForm: readonly string[]): string | null {
+  const words = [...said.matchAll(/[\p{L}\p{M}]+/gu)];
+  const wanted = normalizeForMatch(value).split(" ");
+  const first = words.findIndex((_, i) => wanted.every((word, n) => normalizeForMatch(words[i + n]?.[0] ?? "") === word));
+  const last = words[first + wanted.length - 1];
+  if (first < 0 || !last) return null;
+
+  const more: string[] = [];
+  let rest = said.slice(last.index + last[0].length);
+  for (let next; (next = /^[\s'’-]+([\p{L}\p{M}]+)/u.exec(rest)); rest = rest.slice(next[0].length)) more.push(next[1]!);
+  const at = more.findIndex((word) => !INSIDE_A_NAME.test(word));
+  if (at < 0) return null;
+
+  // "López y nací en Salem" goes on without a capital letter. Who types no capitals at all has to stop after the name.
+  const isCapital = (word: string) => /^\p{Lu}/u.test(word);
+  const goesOn = isCapital(last[0]) ? isCapital(more[at]!) : at === more.length - 1 && /^[\s.!]*$/.test(rest);
+  const taken = new Set(onForm.flatMap((text) => normalizeForMatch(text).split(" ")));
+  const word = normalizeForMatch(more[at]!);
+  // A middle name can be on the form as a single letter.
+  return goesOn && !taken.has(word) && !taken.has(word[0]!) ? more.slice(0, at + 1).join(" ") : null;
+}
+
 const OTHER_THAN_LATIN = /[^\P{L}\p{Script=Latin}]/u;
 /** Languages whose forms are filled in with Latin letters. */
 const LATIN_FORM = /^(en|es|fr|pt|ht|de|it|vi|tl|fil|pl|ro|nl|tr|sw|so)\b/i;

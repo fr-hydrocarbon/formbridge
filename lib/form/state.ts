@@ -1,5 +1,5 @@
 import type { Answer, Answers, FormDoc, FormField } from "./schema";
-import { ambiguousDates, dateAsSaid, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, untranslated, wasRespelled } from "./evidence";
+import { ambiguousDates, dateAsSaid, digitsComeFrom, digitsOf, findQuote, needsLatinLetters, normalizeForMatch, restOfName, untranslated, wasRespelled } from "./evidence";
 import { normalizeValue } from "./values";
 
 /**
@@ -301,6 +301,27 @@ export function setField(
   const isMeant = before?.value === answer.value && before.quote === answer.quote;
   const doubt = isMeant ? null : doubtAbout(field, result.value, form.language, language, personMessages);
   return { ...saved, note: doubt, lookAgain: doubt !== null };
+}
+
+/** Labels of questions for a name, in the languages of most forms. */
+const ASKS_FOR_A_NAME = /name|nombre|apellido|\bnom\b|pr[ée]nom|\bnome\b|sobrenome|siyati|pangalan|apelyido|имя|фамили|اسم|لقب|姓|名|이름|성명|नाम|নাম|\btên\b|ชื่อ/iu;
+
+/**
+ * A word for the agent if a part of a name is missing. `before` are the answers before this call: sent a second time
+ * without a change, the short name is meant. `values` is everything that the agent wants to write down now.
+ */
+export function doubtAboutName(form: FormDoc, before: Answers, now: Answers, fieldId: string, personMessages: readonly string[], values: readonly string[]): string | null {
+  const field = form.fields.find((f) => f.id === fieldId);
+  const answer = now[fieldId];
+  if (field?.type !== "text" || answer?.status !== "answered" || !ASKS_FOR_A_NAME.test(field.label)) return null;
+  const was = before[fieldId];
+  if (was?.value === answer.value && was.quote === answer.quote) return null;
+  const said = personMessages[findQuote(answer.quote ?? "", personMessages)] ?? "";
+  const rest = restOfName(answer.value, said, [...Object.values(now).map((a) => a.value), ...values]);
+  return (
+    rest &&
+    `Right after this, the person said "${rest}", and that is nowhere on the form. If it belongs to the name, send the whole name again. Many people have two last names. If it does not, send it again unchanged.`
+  );
 }
 
 /** Values that small models write down too quickly. The agent has to look at them once more. */

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError } from "@/lib/errors";
 import { findOption } from "@/lib/form/compare";
 import { InterviewReplySchema, type Answer, type FormDoc, type InterviewReply } from "@/lib/form/schema";
-import { askable, describeField, editField, handsOff, openFields, seedAnswers, setField, validateForm } from "@/lib/form/state";
+import { askable, describeField, doubtAboutName, editField, handsOff, openFields, seedAnswers, setField, validateForm } from "@/lib/form/state";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18n/languages";
 import type { InterviewSession } from "@/lib/server/session";
 import type { UsageRecord } from "./models";
@@ -151,7 +151,7 @@ export async function interviewTurn(
   let corrections = 0;
   let hasWritten = false;
   let next = toolsAfterMessage(session);
-  const said: Said = { language: input.language, used: [], answeredOtherwise: [] };
+  const said: Said = { language: input.language, used: [], answeredOtherwise: [], values: [] };
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const answer = await ask({
@@ -179,6 +179,7 @@ export async function interviewTurn(
     session.transcript.push(...answer.steps);
     const calls = answer.steps.filter((s) => s.type === "function_call");
     if (calls.length) {
+      said.values = calls.flatMap((call) => SetFieldInputSchema.safeParse(call.arguments).data?.answers.map((a) => a.value) ?? []);
       const results = calls.map((call) => runTool(session, said, call, onEvent));
       session.transcript.push(...results.map((r) => r.step));
       hasWritten ||= calls.some((c) => c.name === "setField");
@@ -261,8 +262,13 @@ function tidyReply(session: InterviewSession, reply: InterviewReply): InterviewR
   };
 }
 
-/** The person's language, which of their words this turn has already used, and what they answered in a way the form cannot take. */
-type Said = { language: LanguageCode; used: string[]; answeredOtherwise: string[] };
+/**
+ * The person's language, which of their words this turn has already used, what they answered in a way the form cannot take,
+ * and what the agent wants to write down in this step.
+ */
+type Said = { language: LanguageCode; used: string[]; answeredOtherwise: string[]; values: string[] };
+
+type Outcome = { field_id: string; saved: boolean; value?: string; note?: string; reason?: string; problem?: string };
 
 /** After a tool call: record a doubtful value once more, or correct what was refused, or ask the person. */
 type FollowUp = "again" | "correct" | null;
@@ -308,7 +314,8 @@ function runTool(
       let followUp: FollowUp = null;
       // Answers first, so that what is left out can be compared with what was said.
       const entries = [...input.data.answers].sort((a, b) => Number(b.action === "answer") - Number(a.action === "answer"));
-      const results = entries.map((entry) => {
+      const before = session.answers;
+      const results = entries.map((entry): Outcome => {
         const result = setField(session.form, session.answers, { ...session, ...said }, entry);
         if (!result.ok) {
           followUp ??= "correct";
@@ -322,6 +329,13 @@ function runTool(
         onEvent({ type: "saved", fieldId: entry.field_id, answer: result.answer });
         return { field_id: entry.field_id, saved: true, value: result.answer.value, ...(result.note ? { note: result.note } : {}) };
       });
+      // Only now, because the rest of a name can stand in the next answer.
+      for (const outcome of results) {
+        const note = outcome.saved && doubtAboutName(session.form, before, session.answers, outcome.field_id, session.personMessages, said.values);
+        if (!note) continue;
+        outcome.note ??= note;
+        followUp = "again";
+      }
       const open = openFields(session.form, session.answers);
       return answer(
         { results, open_count: open.length, next_open: open.slice(0, NEXT_SHOWN).map((f) => describeField(f, session.answers)) },

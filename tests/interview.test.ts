@@ -163,6 +163,32 @@ describe("interview agent", () => {
     expect(choiceIn(2)).toBe("none");
   });
 
+  it("does not lose the second of two last names", async () => {
+    // From a take for our film: María López Rivera was only López on the form.
+    const patient = form([field({ id: "last_name", label: "Last name" }), field({ id: "first_name", label: "First name" }), field({ id: "city", label: "City" })]);
+    const name = "María López Rivera";
+    const short = record(said("last_name", "López", name), said("first_name", "María", name));
+    script(callTools(short), callTools(answer("last_name", "López Rivera", name)), ask("¿En qué ciudad vive?", "city"));
+    const { session } = await turn(startSession(patient), name);
+    const [outcome] = toolResults(fake.requests[1]!) as unknown as [{ results: { field_id: string; saved: boolean; note?: string }[] }];
+    expect(outcome.results).toMatchObject([{ field_id: "last_name", saved: true, note: expect.stringContaining('"Rivera"') }, { field_id: "first_name", saved: true }]);
+    expect(outcome.results[1]!.note).toBeUndefined();
+    expect(choiceIn(1)).toEqual({ allowed_tools: { mode: "any", tools: ["setField"] } });
+    expect(choiceIn(2)).toBe("none");
+    expect(session.answers.last_name).toMatchObject({ value: "López Rivera" });
+
+    // If the agent stays with it, that is how it is.
+    script(callTools(short), callTools(answer("last_name", "López", name)), ask("¿En qué ciudad vive?", "city"));
+    const again = await turn(startSession(patient), name);
+    expect(choiceIn(2)).toBe("none");
+    expect(again.session.answers.last_name).toMatchObject({ value: "López" });
+
+    // Two calls at the same time belong together.
+    script(callTools(answer("first_name", "María", name), answer("last_name", "López Rivera", name)), ask("¿En qué ciudad vive?", "city"));
+    await turn(startSession(patient), name);
+    expect(choiceIn(1)).toBe("none");
+  });
+
   it("cannot put an invented answer on the form", async () => {
     script(callTools(answer("phone", "555-010-9999", "555-010-9999")), ask("¿Cuál es su teléfono?", "phone"));
     const { session, events } = await turn(startSession(clinicForm()), "Me llamo María");
