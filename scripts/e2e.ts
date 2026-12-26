@@ -942,6 +942,56 @@ const keptRun: Run = {
   },
 };
 
+/** An answer only changes when the person changes it, however often they go back and forth. */
+const correctionRun: Run = {
+  name: "back: no answer changes by itself",
+  async go(browser) {
+    const label = labels.get("clinic-intake")!;
+    const visit = await Visit.start(browser, this.name, "es");
+    const { page } = visit;
+    const row = (name: string) => page.locator(".answers li", { has: page.locator(".answer-label", { hasText: name }) });
+    const valueOf = (name: string) => row(name).locator(".answer-value").innerText();
+
+    await visit.chooseLanguage();
+    await visit.openSample(label);
+    await visit.button("readMyForm").click();
+    await page.locator("main.review").waitFor();
+    await visit.decide(label);
+    await visit.button("startQuestions").click();
+    await visit.answer(label, MARIA, 2);
+
+    // After the review, the conversation starts again. She still has no second name.
+    await page.goBack();
+    await page.locator("main.review").waitFor();
+    await visit.button("startQuestions").click();
+    await page.locator(".question").waitFor();
+    await visit.button("stopHere").click();
+    await page.locator("main.finish").waitFor();
+    const initial = await valueOf("Middle initial");
+    visit.check(initial === visit.t("doesNotApply"), `what does not apply became "${initial}"`);
+
+    // She corrects her name, goes back to the questions, and does not wait for the AI.
+    await row("Last name").locator(".link", { hasText: visit.t("change") }).click();
+    await page.locator(".editor input").fill("López Ribera");
+    await page.locator(".editor").getByRole("button", { name: visit.t("save"), exact: true }).click();
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    await page.route("**/api/interview", (route) => held.then(() => route.continue()).catch(() => {}), { times: 1 });
+    await visit.button("backToQuestions").click();
+    await page.locator(".interview-talk .working").waitFor();
+    await visit.button("stopHere").click();
+    await page.locator("main.finish").waitFor();
+    await visit.button("backToQuestions").click();
+    await page.locator(".question").waitFor();
+    letGo();
+    await visit.button("stopHere").click();
+    await page.locator("main.finish").waitFor();
+    const name = await valueOf("Last name");
+    visit.check(name === "López Ribera", `the corrected name became "${name}" again`);
+    await visit.close();
+  },
+};
+
 /** Nobody should have to find their language twice, start over, or tap in vain. */
 const returnRun: Run = {
   name: "welcome: another language, a reload, the way back, and a tap before the app is there",
@@ -1508,6 +1558,7 @@ const inParallel: Run[] = [
   speechRun,
   backRun,
   keptRun,
+  correctionRun,
   keyboardRun,
   welcomeRun,
   returnRun,

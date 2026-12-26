@@ -32,6 +32,7 @@ export function useInterview(options: {
   const [error, setError] = useState<AppError | null>(null);
 
   const session = useRef<string | null>(null);
+  /** What the server has not heard of yet. An edit stays in here until an answer shows that it has arrived. */
   const waitingEdits = useRef<Edit[]>([]);
   const lastRequest = useRef<Request>({ says: null, restart: true });
   const work = useRef<AbortController | null>(null);
@@ -50,8 +51,8 @@ export function useInterview(options: {
       setSaid(request.says);
 
       const starting = request.restart || session.current === null;
-      const edits = starting ? editsFrom(answers) : waitingEdits.current;
-      waitingEdits.current = [];
+      const waiting = [...waitingEdits.current];
+      const edits = starting ? editsFrom(answers) : waiting;
       try {
         const result: InterviewAnswer = await interview(
           starting
@@ -65,6 +66,7 @@ export function useInterview(options: {
           },
           () => setSlow(true),
         );
+        waitingEdits.current = waitingEdits.current.slice(waiting.length);
         session.current = result.session;
         setReply(result.reply);
         onUsage(result.usage);
@@ -74,7 +76,6 @@ export function useInterview(options: {
         );
       } catch (e) {
         if (controller.signal.aborted) return;
-        waitingEdits.current = [...edits, ...waitingEdits.current];
         setError(asAppError(e));
       } finally {
         if (work.current === controller) setBusy(false);
@@ -130,13 +131,15 @@ function editsFrom(answers: Answers): Edit[] {
 
 /**
  * After a restart the server only knows the values, not the words they came from. Those
- * are still in this tab, so an answer that has not changed keeps its "You said".
+ * are still in this tab, so an answer that has not changed keeps its "You said". And what
+ * does not apply was sent as a blank, but it is nothing that is still to be filled in.
  */
 function keepQuotes(before: Answers, after: Answers): Answers {
   return Object.fromEntries(
     Object.entries(after).map(([id, answer]) => {
       const old = before[id];
-      const same = old?.via === "chat" && old.status === answer.status && old.value === answer.value;
+      const sameStatus = old?.status === answer.status || (old?.status === "not_applicable" && answer.status === "skipped");
+      const same = old?.via === "chat" && sameStatus && old.value === answer.value;
       return [id, same && answer.quote === null ? old : answer];
     }),
   );
