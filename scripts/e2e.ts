@@ -190,6 +190,21 @@ class Visit {
     this.check(after === this.language, `a tap in the moment of the change (${selector}) led from ${before} to ${after}`);
   }
 
+  /** In a window that is as wide as a small tablet, the steps in the middle of the header must not cover the words beside them. */
+  async headerIsFree(screen: string) {
+    const normal = this.page.viewportSize()!;
+    for (const width of [861, 900, 940, 981, 1040]) {
+      await this.page.setViewportSize({ ...normal, width });
+      const covered = await this.page.evaluate(() => {
+        const steps = document.querySelector(".steps")!.getBoundingClientRect();
+        const others = [...document.querySelectorAll(".header-start > *, .header-actions > *")].map((e) => e.getBoundingClientRect());
+        return Math.round(Math.max(...others.map((e) => Math.min(e.right, steps.right) - Math.max(e.left, steps.left))));
+      });
+      this.check(covered <= 0, `on ${screen} at ${width} px, the steps cover ${covered} px of the header`);
+    }
+    await this.page.setViewportSize(normal);
+  }
+
   /** Rules that decide whether people with poor sight or a screen reader can use this screen. */
   async accessible(screen: string) {
     const corrected = await this.page
@@ -1330,6 +1345,7 @@ const languageRun = (code: LanguageCode): Run => ({
     await visit.page.waitForTimeout(500); // A tap right after the change of the language does not count.
     await visit.chooseLanguage();
     await visit.fits("2-add");
+    await visit.headerIsFree("2-add");
     await visit.saysItBeforeThePhoto();
     await visit.openSample(labels.get("address-change")!);
     await visit.fits("3-ready");
@@ -1338,6 +1354,7 @@ const languageRun = (code: LanguageCode): Run => ({
     await visit.finePrint(labels.get("address-change")!, ".review-list");
     for (const more of await visit.page.locator(".fields-more:not([open]) summary").all()) await more.click();
     await visit.fits("4-review");
+    await visit.headerIsFree("4-review");
     await visit.decide(labels.get("address-change")!);
     await visit.button("startQuestions").click();
     await visit.page.locator(".question").waitFor();

@@ -1979,6 +1979,13 @@ button.field-number {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The steps would cover the way back. In Bengali and Hindi, there is room for the name again from 952 px on. Below
+   861 px there is as well, because the steps are a line under the header. */
+@media (min-width: 861px) and (max-width: 980px) {
+  .header:has(.header-button) .brand-name {
+    display: none;
+  }
+}
 @media (max-width: 860px) {
   .scam-warning {
     grid-template-columns: auto minmax(0, 1fr);
