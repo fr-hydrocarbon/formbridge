@@ -3,7 +3,7 @@ import { PDFDocument, type PDFPage } from "pdf-lib";
 import type { Answers, Explanation, FinePrint, FormDoc } from "@/lib/form/schema";
 import { fillPage, type NotPlaced } from "./fill";
 import { paperFor, toRotation, type Frame } from "./layout";
-import { Pen, type TextPainter } from "./pen";
+import { breathe, Pen, type TextPainter } from "./pen";
 import { writeSheet, type SheetWords } from "./sheet";
 
 export type PageImageData = { bytes: Uint8Array; type: "image/png" | "image/jpeg"; width: number; height: number };
@@ -48,11 +48,11 @@ export async function buildFilledPdf(options: {
   // "ccmp" takes a Vietnamese ị apart into an i and a loose dot. The dot then ends up beside the letter. The others work
   // out finer places for letters, which takes most of the time, and the PDF library does not use them.
   const how = { subset: true, features: { ccmp: false, kern: false, mark: false, mkmk: false } };
-  const fonts = {
-    regular: await doc.embedFont(options.fonts.regular, how),
-    bold: await doc.embedFont(options.fonts.bold, how),
-  };
-  const glyphs = new Set(fonts.regular.getCharacterSet());
+  const regular = await doc.embedFont(options.fonts.regular, how);
+  await breathe();
+  const fonts = { regular, bold: await doc.embedFont(options.fonts.bold, how) };
+  await breathe();
+  const glyphs = new Set(regular.getCharacterSet());
   const originals = new Map<Uint8Array, PDFDocument | null>();
 
   const notPlaced = new Map<string, NotPlaced>();
@@ -69,7 +69,7 @@ export async function buildFilledPdf(options: {
   const sheetPages = await writeSheet({
     newPage: () => {
       const page = doc.addPage([portrait.width, portrait.height]);
-      return new Pen(doc, page, { x: 0, y: 0, ...portrait, rotation: 0 }, fonts, paint, glyphs);
+      return new Pen(doc, page, { x: 0, y: 0, ...portrait, rotation: 0 }, fonts, (request) => paint({ ...request, onWhite: true }), glyphs);
     },
     form,
     answers,

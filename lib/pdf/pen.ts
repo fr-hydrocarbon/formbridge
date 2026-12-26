@@ -13,7 +13,9 @@ export type TextPainter = (request: {
   color: string;
   maxWidth: number;
   align: "left" | "right";
-}) => Promise<{ png: Uint8Array; width: number; height: number }>;
+  /** Nothing is printed behind this text. A JPEG will do then, and it goes into the PDF as it is. A PNG is unpacked and packed again. */
+  onWhite?: boolean;
+}) => Promise<({ png: Uint8Array } | { jpeg: Uint8Array }) & { width: number; height: number }>;
 
 export type Fonts = { regular: PDFFont; bold: PDFFont };
 export type ParagraphStyle = { width: number; size: number; bold?: boolean; color?: string; align?: "left" | "right" };
@@ -40,6 +42,24 @@ function widthOf(font: PDFFont, text: string): number {
   };
   const words = text.split(" ");
   return words.reduce((sum, word) => sum + of(word), (words.length - 1) * of(" "));
+}
+
+let lastBreath = 0;
+/**
+ * Lets the browser draw and react now and then. On a cheap phone, the PDF takes some seconds, and the page would be
+ * frozen all the time. A timer would do as well, but in a tab that is not in front, each one waits for a second.
+ */
+export async function breathe(): Promise<void> {
+  if (performance.now() - lastBreath < 50) return;
+  await new Promise<void>((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(null);
+  });
+  lastBreath = performance.now();
 }
 
 /** Draws on one page, in points from the top left of the page as a person sees it. */
@@ -110,8 +130,9 @@ export class Pen {
     });
   }
 
-  async picture(png: Uint8Array, left: number, top: number, width: number, height: number): Promise<void> {
-    const image = await this.doc.embedPng(png);
+  private async picture(painted: Awaited<ReturnType<TextPainter>>, left: number, top: number): Promise<void> {
+    const { width, height } = painted;
+    const image = await ("png" in painted ? this.doc.embedPng(painted.png) : this.doc.embedJpg(painted.jpeg));
     const { x, y } = this.at(left, top + height);
     this.page.drawImage(image, { x, y, width, height, rotate: this.turn });
   }
@@ -132,6 +153,7 @@ export class Pen {
     top: number,
     options: ParagraphStyle,
   ): Promise<number> {
+    await breathe();
     const { width, size, bold = false, color = BLACK, align = "left" } = options;
     const clean = text.normalize("NFC");
     if (this.canType(clean)) {
@@ -145,12 +167,13 @@ export class Pen {
     }
     const picture = await this.paint({ text: clean, size, bold, color, maxWidth: width, align });
     const indent = align === "right" ? width - picture.width : 0;
-    await this.picture(picture.png, left + indent, top, picture.width, picture.height);
+    await this.picture(picture, left + indent, top);
     return picture.height;
   }
 
   /** The height a paragraph would use, without drawing it. */
   async heightOf(text: string, options: ParagraphStyle): Promise<number> {
+    await breathe();
     const { width, size, bold = false, color = BLACK, align = "left" } = options;
     const clean = text.normalize("NFC");
     if (this.canType(clean)) return wrapText(clean, width, size, this.measure(bold)).length * size * LINE_HEIGHT;

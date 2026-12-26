@@ -20,10 +20,13 @@ const words = Object.fromEntries(
 ) as Record<Exclude<keyof SheetWords, "page" | "risk">, string>;
 
 const painted: string[] = [];
-const paint: TextPainter = async ({ text, size, maxWidth }) => {
+const paintedOnWhite: string[] = [];
+const paint: TextPainter = async ({ text, size, maxWidth, onWhite }) => {
   painted.push(text);
+  if (onWhite) paintedOnWhite.push(text);
   const canvas = createCanvas(40, 20);
-  return { png: new Uint8Array(canvas.toBuffer("image/png")), width: Math.min(maxWidth, text.length * size * 0.5), height: size * 1.3 };
+  const picture = onWhite ? { jpeg: new Uint8Array(canvas.toBuffer("image/jpeg")) } : { png: new Uint8Array(canvas.toBuffer("image/png")) };
+  return { ...picture, width: Math.min(maxWidth, text.length * size * 0.5), height: size * 1.3 };
 };
 
 const answered = (value: string, extra: Partial<Answer> = {}): Answer => ({
@@ -50,7 +53,7 @@ async function build(
   language = "en",
   small: { finePrint: FinePrint; scanFailed: boolean; explanations?: Record<string, Explanation> } = { finePrint: NOTHING, scanFailed: false },
 ) {
-  painted.length = 0;
+  painted.length = paintedOnWhite.length = 0;
   return buildFilledPdf({
     pages,
     form: form(fields, { language, pageCount: pages.length }),
@@ -314,7 +317,9 @@ describe("filled PDF", () => {
   it("draws scripts the font cannot shape as pictures", async () => {
     const name = field({ id: "n", box: { x1: 0.1, y1: 0.1, x2: 0.6, y2: 0.13 } });
     await build([name], { n: answered("রহিমা বেগম") });
-    expect(painted).toContain("রহিমা বেগম");
+    // Once on the form, where the printed line has to show through, and once on the white sheet.
+    expect(painted.filter((text) => text === "রহিমা বেগম")).toHaveLength(2);
+    expect(paintedOnWhite).toEqual(["রহিমা বেগম"]);
     await build([name], { n: answered("Nguyễn Thị Ánh, Łódź, Αθήνα") });
     expect(painted).toEqual([]);
   });

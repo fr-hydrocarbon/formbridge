@@ -3,7 +3,7 @@ import { handsOff, isOnPaper, isTaken } from "@/lib/form/state";
 import { charactersForBoxes, chosenOptions, textForPaper } from "@/lib/form/values";
 import { directionOf } from "@/lib/i18n/languages";
 import { fitText, LINE_HEIGHT, MIN_SIZE } from "./layout";
-import type { Pen } from "./pen";
+import { breathe, type Pen } from "./pen";
 
 /** Why an answer is not on the form itself and has to be written in by hand. */
 export type NotPlaced = "no_position" | "too_long" | "taken";
@@ -24,6 +24,7 @@ export async function fillPage(pen: Pen, form: FormDoc, answers: Answers, page: 
       if (!isOnPaper(field, answer)) notPlaced.set(field.id, "taken");
       continue;
     }
+    await breathe();
     const problem = await placeAnswer(pen, form, field, answer);
     if (problem) notPlaced.set(field.id, problem);
   }
