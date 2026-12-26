@@ -48,6 +48,8 @@ export function Interview({
   const page = pages[(shown?.page ?? 1) - 1] ?? pages[0]!;
   const { done, total } = progress(form, answers);
   const finished = reply?.stage === "done" && !busy;
+  // What comes after the last question is the same for everybody, so the app says it. The agent once told somebody to sign on the screen.
+  const says = finished ? t("finishHelp") : reply?.message;
 
   // Put the cursor in the box. On a phone that would open the keyboard over the question, so
   // there the page goes back to the top instead, where the paper and the new question are.
@@ -145,14 +147,14 @@ export function Interview({
           {busy ? (
             <p className="working">{t(slow ? "busyNow" : "nextQuestion")}</p>
           ) : (
-            reply && (
+            says && (
               <h1 className="question" lang={language} dir={LANGUAGES[language].dir} data-field={field?.id}>
-                {reply.message}
+                {says}
               </h1>
             )
           )}
         </div>
-        {!busy && reply && <Listen t={t} language={language} text={reply.message} withLabel />}
+        {!busy && says && <Listen t={t} language={language} text={says} withLabel />}
 
         {error && (
           <ErrorNote error={error} language={language}>

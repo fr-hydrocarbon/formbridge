@@ -536,6 +536,8 @@ const fullRun = (person: Person, pictures: string | null, phone = false): Run =>
     await visit.accessible("interview");
     const turns = 2 + (await visit.answer(label, person));
     await shot("5-interview-done");
+    const last = await visit.page.locator(".question").innerText();
+    visit.check(last === visit.t("finishHelp"), `the interview ends with "${last}", and that is not the app's own sentence`);
     await visit.button("checkMyAnswers").click();
     await shot("6-finish");
     if (pictures) keep(`${pictures}-6-finish`, "3-finish");
