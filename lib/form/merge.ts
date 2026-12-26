@@ -1,7 +1,7 @@
 import { differencesBetween } from "./compare";
 import type { Decoy } from "./decoys";
 import { CHOICE_TYPES } from "./field-types";
-import type { Box, FormDoc, FormField, MissedField, ModelBox, PageExtraction, PageVerification } from "./schema";
+import { MOST_OPTIONS, type Box, type FormDoc, type FormField, type MissedField, type ModelBox, type PageExtraction, type PageVerification } from "./schema";
 
 /** Turns what the models return for each page into the one form the app works with. */
 
@@ -76,7 +76,7 @@ function uniqueId(wanted: string, taken: Set<string>): string {
 export function toFormFields(page: PageExtraction, pageNumber: number): FormField[] {
   const taken = new Set<string>();
   return page.fields.map((field) => {
-    const options = CHOICE_TYPES.has(field.type) ? field.options.filter((o) => o.label.trim()) : [];
+    const options = CHOICE_TYPES.has(field.type) ? field.options.filter((o) => o.label.trim()).slice(0, MOST_OPTIONS) : [];
     // A choice with fewer than two readable options cannot be offered as a choice.
     const type = CHOICE_TYPES.has(field.type) && options.length < 2 ? "text" : field.type;
     const cells = field.cells !== null ? Math.round(field.cells) : null;
@@ -163,7 +163,7 @@ export function toPageCheck(
       differences,
       seenLabel: cutOrNull(check.seen_label, 1200),
       seenValue: cutOrNull(check.written, 2000),
-      seenOptions: check.options.map((o) => cut(o.trim(), 400)).filter(Boolean).slice(0, 60),
+      seenOptions: check.options.map((o) => cut(o.trim(), 400)).filter(Boolean).slice(0, MOST_OPTIONS),
       reason: cut(check.reason.trim(), 1200),
     };
   }

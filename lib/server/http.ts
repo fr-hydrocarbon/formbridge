@@ -75,6 +75,12 @@ function report(failure: AppError): void {
   );
 }
 
+/** The parts of a request that carries a picture. One that breaks off is the sender's mistake, not ours. */
+export const partsOf = (request: Request): Promise<FormData> =>
+  request.formData().catch(() => {
+    throw new AppError("bad_request");
+  });
+
 /** A part of the request that carries JSON next to a picture. What cannot be read is null, and the schema refuses it. */
 export function jsonPart(data: FormData, name: string): unknown {
   const value = data.get(name);

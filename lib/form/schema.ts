@@ -202,6 +202,11 @@ export type Flag = Reminder & { kind: RiskKind; fieldId: string | null };
 /** What stands between the questions: what to be careful with, what to bring, and until when. */
 export type FinePrint = { flags: Flag[]; toBring: Reminder[]; deadlines: Reminder[] };
 
+/** Far more than a model's answer has room for, so that no form is turned away for its size. */
+export const MOST_FIELDS = 400;
+/** A long list of illnesses to tick is a single question. */
+export const MOST_OPTIONS = 200;
+
 export const FormFieldSchema = z.object({
   id: z.string().min(1).max(120),
   page: z.number().int().min(1).max(3),
@@ -211,7 +216,7 @@ export const FormFieldSchema = z.object({
   required: z.boolean(),
   consent: z.boolean(),
   filledBy: z.enum(["person", "someone_else"]),
-  options: z.array(z.object({ label: z.string().max(400), box: BoxSchema.nullable() })).max(60),
+  options: z.array(z.object({ label: z.string().max(400), box: BoxSchema.nullable() })).max(MOST_OPTIONS),
   helpText: z.string().max(1200).nullable(),
   dateFormat: z.string().max(60).nullable(),
   cells: z.number().int().min(2).max(60).nullable(),
@@ -234,7 +239,7 @@ export const FormFieldSchema = z.object({
       /** The second reading. */
       seenLabel: z.string().max(1200).nullable(),
       seenValue: z.string().max(2000).nullable(),
-      seenOptions: z.array(z.string().max(400)).max(60),
+      seenOptions: z.array(z.string().max(400)).max(MOST_OPTIONS),
       reason: z.string().max(1200),
     })
     .nullable(),
@@ -246,7 +251,7 @@ export const FormDocSchema = z.object({
   issuer: z.string().max(600).nullable(),
   language: z.string().max(40),
   pageCount: z.number().int().min(1).max(3),
-  fields: z.array(FormFieldSchema).max(300),
+  fields: z.array(FormFieldSchema).max(3 * MOST_FIELDS),
   textAimedAtAi: z.array(z.string().max(2000)).max(20),
 });
 export type FormDoc = z.infer<typeof FormDocSchema>;

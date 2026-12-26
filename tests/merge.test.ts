@@ -73,6 +73,16 @@ describe("toFormFields", () => {
     expect(FormDocSchema.safeParse(doc).success).toBe(true);
   });
 
+  it("takes a medical history with 90 illnesses in one question, and three pages with 160 questions each", () => {
+    const illnesses = Array.from({ length: 90 }, (_, i) => ({ label: `Illness ${i + 1}`, box_2d: null }));
+    const many = Array.from({ length: 159 }, (_, i) => extracted({ id: `question_${i}` }));
+    const read = page([extracted({ id: "history", type: "choice_many", options: illnesses }), ...many]);
+    const about = { title: null, issuer: null, language: "en", textAimedAtAi: [] };
+    const long = assembleForm([1, 2, 3].map((n) => ({ ...about, page: n, fields: toFormFields(read, n) })), new Map());
+    expect(FormDocSchema.safeParse(long).error).toBeUndefined();
+    expect([long.fields.length, long.fields[0]!.options.length]).toEqual([480, 90]);
+  });
+
   it("reads positions as top, left, bottom, right in thousandths of the page", () => {
     expect(toBox([100, 200, 300, 500])).toEqual({ x1: 0.2, y1: 0.1, x2: 0.5, y2: 0.3 });
     expect(toBox([0, -5, 50, 1004])).toEqual({ x1: 0, y1: 0, x2: 1, y2: 0.05 });

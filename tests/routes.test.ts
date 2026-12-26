@@ -81,6 +81,13 @@ describe("POST /api/extract", () => {
     expect(fake.requests).toHaveLength(0);
   });
 
+  it("calls a request that breaks off a bad one, not a failure of ours", async () => {
+    const headers = { "content-type": "multipart/form-data; boundary=x" };
+    for (const [route, body] of [[extract, ""], [verify, "--x\r\nhalf"], [scan, "{}"]] as const) {
+      expect(await read(await route(new Request(site, { method: "POST", body, headers })))).toMatchObject({ status: 400, lines: [{ code: "bad_request" }] });
+    }
+  });
+
   it("reports a failure inside the stream with a code the screen knows", async () => {
     fake.respondWith(() => json(page([], { page_kind: "not_a_form", problem: "This is a receipt." })));
     const { lines } = await read(await extract(pageRequest()));

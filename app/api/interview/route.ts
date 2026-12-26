@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { applyEdits, interviewTurn, startSession } from "@/lib/ai/interview";
 import { AppError } from "@/lib/errors";
-import { FormDocSchema } from "@/lib/form/schema";
+import { FormDocSchema, MOST_FIELDS } from "@/lib/form/schema";
 import { LANGUAGE_CODES } from "@/lib/i18n/languages";
 import { ndjson, refuse } from "@/lib/server/http";
 import { limitVisitor } from "@/lib/server/limits";
@@ -9,7 +9,7 @@ import { openSession, sealSession } from "@/lib/server/session";
 
 export const maxDuration = 120;
 
-const Edits = z.array(z.object({ fieldId: z.string().max(120), value: z.string().max(4000).nullable() })).max(300);
+const Edits = z.array(z.object({ fieldId: z.string().max(120), value: z.string().max(4000).nullable() })).max(3 * MOST_FIELDS);
 const Body = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("start"), form: FormDocSchema, language: z.enum(LANGUAGE_CODES), edits: Edits }),
   z.object({

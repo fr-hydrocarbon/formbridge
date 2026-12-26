@@ -1,5 +1,5 @@
 import { extractPage } from "@/lib/ai/extract";
-import { ndjson, readPageImage, refuse } from "@/lib/server/http";
+import { ndjson, partsOf, readPageImage, refuse } from "@/lib/server/http";
 import { limitVisitor } from "@/lib/server/limits";
 
 export const maxDuration = 300;
@@ -8,7 +8,7 @@ export const maxDuration = 300;
 export async function POST(request: Request) {
   try {
     limitVisitor(request);
-    const image = await readPageImage(await request.formData());
+    const image = await readPageImage(await partsOf(request));
     return ndjson(request, 240_000, async (send, signal) => {
       const result = await extractPage(
         image,
