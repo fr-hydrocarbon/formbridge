@@ -119,6 +119,9 @@ const THE_FIRST =
   /(?<!\p{L})(first|primer[oa]?|premier|primeiro|premye|unang araw|m[ùồ]ng một|ngày một|перв\p{L}*|(?<!(كانون|تشرين) )ال[أا]ول|اول|पहली|পহেলা|یکم)(?!\p{L})|月一[日号號]/iu;
 
 function saysJanuary(quote: string, language: string): boolean {
+  // "ม.ค.", "जन॰" and "জানু" count only as they stand. Without its small signs, the last one could be "I don't know".
+  const short = new Intl.DateTimeFormat(language, { month: "short", timeZone: "UTC" }).format(0);
+  if (!/\p{Script=Latin}/u.test(short) && quote.includes(short)) return true;
   const text = normalizeForMatch(quote);
   return [language, "en", "ar-SY"].some((code) => {
     const name = normalizeForMatch(new Intl.DateTimeFormat(code, { month: "long", timeZone: "UTC" }).format(0));

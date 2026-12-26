@@ -108,6 +108,7 @@ describe("dateAsSaid", () => {
     for (const quote of ["1988", "en 1988", "desde 1988", "since 1988"]) expect(dateAsSaid("1988-01-01", quote, "es"), quote).toBe("1988");
     const january = [
       ["enero de 1988", "es"], ["ene. 1988", "es"], ["janvier 1988", "fr"], ["janvye 1988", "ht"], ["January 1988", "es"], ["1/1988", "es"], ["1/88", "es"], ["в январе 1988", "ru"], ["янв. 1988 г.", "ru"], ["thg 1 1988", "vi"], ["1월", "ko"],
+      ["ม.ค. 2531", "th"], ["जन॰ 1988", "hi"], ["জানু ১৯৮৮", "bn"],
       ["يناير 1988", "ar"], ["كانون الثاني 1988", "ar"], ["1988年1月", "zh"], ["1988年一月", "zh"], ["เดือนมกราคม 2531", "th"], ["tháng 1 năm 1988", "vi"], ["জানুয়ারি ১৯৮৮", "bn"], ["जनवरी 1988", "hi"],
     ] as const;
     for (const [quote, language] of january) expect(dateAsSaid("1988-01-01", quote, language), quote).toBe("1988-01");
