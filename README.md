@@ -168,7 +168,7 @@ It can also do harm: of 656 places that were exactly right, it moved 6 to a wron
 
 ## What the first real runs changed
 
-We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs between 23 and 25 December 2026, not from the final measurement above:
+We built the app against a script that plays the AI. Real models then made mistakes that the script never made. This is from development runs between 23 and 26 December 2026, not from the final measurement above:
 
 | What happened | What we did |
 | --- | --- |
@@ -191,6 +191,8 @@ We built the app against a script that plays the AI. Real models then made mista
 | For "May 2020" it wrote down the first of May. The app refused a day that nobody had said, and then the agent left the question blank | The code keeps the part that was said, 05/2020. And a date that the person has given cannot be left out any more |
 | Our list of secrets had the word PIN in it. Form 1040 asks for one, so the app would have treated the tax office like a scammer. The risk scan read that page twice and gave no warning, so only our own rule was wrong | A PIN alone is no reason for a warning. A code from a phone, a gift card or the password of a bank account is, and then the warning no longer waits for the small print |
 | We read 216 groups of explanations and warnings before we stored them for the samples. One of them, for a French speaker, was in Spanish | The code now recognises the language of every explanation by its letters and small words ([`language.ts`](lib/text/language.ts)). A wrong one goes back to the model once, and after that the person gets it in English |
+| Among the explanations for the samples, "employer" had become "master" in Urdu. In Tagalog, "widowed" had become "joke" | We threw these answers away and asked again. The code recognises a wrong language, but not a wrong word in the right one. Only native speakers can do that, and [none has read them yet](#limits) |
+| At the end of an interview it told the person to sign "on the screen" | What comes after the last question is the same for everybody. So the app says it now, not the agent: check, print, and sign by hand |
 | On a school form that a parent fills in for a child, the explanation said "the day you were born" | The explainer has to say whose answer it is. It also speaks to people formally now, in every language that knows the difference |
 
 Some mistakes were our own. On 26 December we went through our rules once more and tried odd answers on them. "10-15" hours became 1015. A ZIP code such as 02139 lost its zero, because a reader had called that question a number. An amount from an Arabic keyboard lost its decimal point. And a name that was corrected on the last screen could jump back to the old one, if somebody went back and forth before the AI had answered. Each of these has a test now.

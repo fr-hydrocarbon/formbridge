@@ -1,0 +1,1 @@
+{"value":{"flags":[],"to_bring":[],"deadlines":[]},"usage":[{"component":"scan","model":"gemini-3.1-flash-lite","inputTokens":4519,"cachedTokens":0,"outputTokens":1372,"paidPriceUsd":0.00318775,"milliseconds":6137,"fromCache":false}],"retriedBecause":null,"unresolved":[]}
