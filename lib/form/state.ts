@@ -102,6 +102,8 @@ export type Conversation = {
   used: readonly string[];
   /** Fields the last message did answer, only the agent did not write it down the way the form or the person's words want it. */
   answeredOtherwise?: readonly string[];
+  /** The same from the whole conversation, with the words of the person. */
+  refused?: readonly { fieldId: string; words: string }[];
 };
 
 export type SetFieldResult =
@@ -144,7 +146,7 @@ const overlap = (a: string, b: string) => {
 export function setField(
   form: FormDoc,
   answers: Answers,
-  { personMessages, language, asked, used, answeredOtherwise = [] }: Conversation,
+  { personMessages, language, asked, used, answeredOtherwise = [], refused = [] }: Conversation,
   input: SetFieldInput,
 ): SetFieldResult {
   const field = form.fields.find((f) => f.id === input.field_id);
@@ -201,6 +203,15 @@ export function setField(
         code: needsLatinLetters(input.user_quote, field.label, form.language) ? "wrong_alphabet" : "wrong_language",
         problem:
           "The person did answer this, so it may not be left out. Write their answer the way this form needs it, or ask them now how it is written in Latin letters.",
+      };
+    }
+    // Asked how the name is spelled, somebody who only writes Arabic says it once more. That is no "I don't know" either.
+    if (refused.some((answer) => answer.fieldId === field.id && overlap(answer.words, input.user_quote))) {
+      return {
+        ok: false,
+        code: field.type === "date" ? "wrong_date" : needsLatinLetters(input.user_quote, field.label, form.language) ? "wrong_alphabet" : "wrong_language",
+        problem:
+          "The person has given this answer before, so it may not be left out. Write it down the way this form needs it. You may spell a name in Latin letters yourself, because the app asks the person to compare the spelling.",
       };
     }
     // "I have no insurance" also answers for the member number, but not for the emergency contact.

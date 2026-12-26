@@ -319,7 +319,10 @@ function runTool(
         const result = setField(session.form, session.answers, { ...session, ...said }, entry);
         if (!result.ok) {
           followUp ??= "correct";
-          if (["wrong_alphabet", "wrong_language", "wrong_date"].includes(result.code)) said.answeredOtherwise.push(entry.field_id);
+          if (["wrong_alphabet", "wrong_language", "wrong_date"].includes(result.code)) {
+            said.answeredOtherwise.push(entry.field_id);
+            session.refused = [...(session.refused ?? []), { fieldId: entry.field_id, words: entry.user_quote }];
+          }
           onEvent({ type: "rejected", fieldId: entry.field_id, code: result.code });
           return { field_id: entry.field_id, saved: false, reason: result.code, problem: result.problem };
         }

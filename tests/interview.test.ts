@@ -154,6 +154,18 @@ describe("interview agent", () => {
     expect(session.answers.full_name).toMatchObject({ status: "skipped" });
   });
 
+  it("does not take the same name for an \"I don't know\", only because it comes in the same letters again", async () => {
+    // From two measured interviews: asked for the spelling, the person said the name once more, and the agent left it out.
+    const name = "يوسف حداد";
+    script(callTools(answer("full_name", name, name)), ask("¿Cómo se escribe su nombre con letras latinas?", "full_name"));
+    const first = await turn(startSession(clinicForm()), name);
+    script(callTools(record(skip("full_name", name))), callTools(answer("full_name", "Youssef Haddad", name)), ask("¿Cuándo nació?", "dob"));
+    const { session, events } = await turn(openSession(sealSession(first.session)), name);
+    expect(events).toMatchObject([{ code: "wrong_alphabet" }, { type: "saved", fieldId: "full_name" }]);
+    expect(toolResults(fake.requests[1]!)[0]).toMatchObject({ results: [{ problem: expect.stringContaining("spell a name in Latin letters yourself") }] });
+    expect(session.answers.full_name).toMatchObject({ value: "Youssef Haddad", respelled: true });
+  });
+
   it("can still write down the answer after looking something up", async () => {
     // From a real trial: the agent looked up another field, and then it was only allowed to reply. The name was lost.
     script(callTools(["getField", { field_id: "dob" }]), callTools(answer("full_name", "María López", "María López")), ask("¿Cuándo nació?", "dob"));

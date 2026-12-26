@@ -20,6 +20,8 @@ export type InterviewSession = {
   personMessages: string[];
   /** Fields the agent has asked about. "I don't know" says nothing about any other field. */
   asked: string[];
+  /** Answers that were refused only because of how the agent wrote them down, with the person's words. */
+  refused?: { fieldId: string; words: string }[];
   transcript: Step[];
   issuedAt: number;
 };
