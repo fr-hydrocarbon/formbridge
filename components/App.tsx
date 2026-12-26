@@ -234,6 +234,8 @@ export function App({ samples }: { samples: readonly Sample[] }) {
     pages.forEach((p) => URL.revokeObjectURL(p.url));
     setPages([]);
     setForm(null);
+    setFirstReading(null);
+    setSource(null);
     setMissed([]);
     setExplanations({});
     setScans({});

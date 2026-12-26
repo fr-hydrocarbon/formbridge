@@ -40,12 +40,26 @@ const pageRequest = (change: Record<string, string | Blob> = {}, headers: Record
   for (const [name, value] of Object.entries(parts)) data.set(name, value);
   return new Request(`${site}/api/extract`, { method: "POST", body: data, headers });
 };
+/** vercel.json asks for this signal. Without it, a closed tab would go on using up free requests. */
+const whoLeaves = (request: Request, when: AbortSignal) => new Request(request, { signal: when });
 const jsonRequest = (body: unknown) =>
   new Request(site, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
 
 const readPage = page([extracted({ id: "name", label: "Full name" })]);
 
 describe("POST /api/extract", () => {
+  it("asks no other model once the person has left", async () => {
+    const leaving = new AbortController();
+    let asked = 0;
+    fake.respondWith(() => {
+      asked++;
+      leaving.abort();
+      return { error: { status: 503, code: "service_unavailable" } };
+    });
+    await (await extract(whoLeaves(pageRequest(), leaving.signal))).text().catch(() => "");
+    expect(asked).toBe(1);
+  });
+
   it("streams progress and then the fields", async () => {
     fake.respondWith(() => json(readPage));
     const { status: code, lines } = await read(await extract(pageRequest()));
