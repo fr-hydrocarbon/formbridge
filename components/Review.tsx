@@ -104,6 +104,22 @@ export function Review({
   const markers = (page: number): Marker[] =>
     form.fields.filter((f) => f.page === page).map((f) => ({ id: f.id, number: numbers.get(f.id)!, tone: toneOf(f) }));
 
+  /**
+   * From the list to the place on the paper. Side by side, only the paper moves. On a phone it is far above the
+   * list, so only the number leads there. A tap on the paper leads back.
+   */
+  const showOnPaper = (id: string, isNumber: boolean) => {
+    setPicked(id);
+    const mark = document.querySelector(`.review-papers [data-id="${CSS.escape(id)}"]`);
+    const papers = mark?.closest(".review-papers");
+    if (!mark || !papers) return;
+    if (getComputedStyle(papers).position !== "sticky") {
+      if (isNumber) mark.scrollIntoView({ block: "center", behavior: gently() });
+      return;
+    }
+    const [place, all] = [mark.getBoundingClientRect(), papers.getBoundingClientRect()];
+    papers.scrollBy({ top: place.top + place.height / 2 - all.top - all.height / 2, behavior: gently() });
+  };
   const pick = (id: string) => {
     setPicked(id);
     const card = document.getElementById(`field-${id}`);
@@ -139,11 +155,12 @@ export function Review({
       field={field}
       name={nameOf(field)}
       number={numbers.get(field.id)}
+      tone={toneOf(field)}
       explanation={isSuspect && handsOff(field) !== "secret" ? undefined : explanations[field.id]}
       flags={byField.get(field.id)}
       isSuspect={isSuspect}
       isPicked={picked === field.id}
-      onPick={() => setPicked(field.id)}
+      onPick={(isNumber) => showOnPaper(field.id, isNumber)}
     >
       {children}
     </FieldItem>
@@ -382,6 +399,7 @@ function FieldItem({
   field,
   name,
   number,
+  tone,
   explanation,
   flags,
   isSuspect,
@@ -393,12 +411,14 @@ function FieldItem({
   field: FormField;
   name: string;
   number: number | undefined;
+  /** The colour of its mark on the paper. */
+  tone: Marker["tone"];
   explanation: Explanation | undefined;
   flags: readonly Flag[] | undefined;
   /** Nobody should be told to sign a form that may be a scam. */
   isSuspect: boolean;
   isPicked: boolean;
-  onPick: () => void;
+  onPick: (isNumber: boolean) => void;
   /** What there is to decide about it. */
   children?: ReactNode;
 }) {
@@ -419,16 +439,19 @@ function FieldItem({
       someone_else: null,
     }[reserved];
   return (
-    <li id={`field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`} onClick={onPick}>
+    <li id={`field-${field.id}`} className={`field ${isPicked ? "is-picked" : ""}`} onClick={() => onPick(false)}>
       {number === undefined || !field.box ? (
         <span className="field-number">{number ?? "+"}</span>
       ) : (
         <button
           type="button"
-          className="field-number"
+          className={`field-number field-number--${tone}`}
           aria-pressed={isPicked}
           aria-label={`${number}: ${t("onYourForm", { n: field.page })}`}
-          onClick={onPick}
+          onClick={(event) => {
+            event.stopPropagation();
+            onPick(true);
+          }}
         >
           {number}
         </button>

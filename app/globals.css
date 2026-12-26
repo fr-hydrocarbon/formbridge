@@ -1218,8 +1218,12 @@ button:disabled {
 }
 .paper-marker.is-focus {
   z-index: 2;
-  outline: 3px solid var(--canary);
+  outline: 3px solid var(--pen);
   outline-offset: 1px;
+}
+/* The words begin right behind the box. */
+.paper-marker--tick.is-focus {
+  outline-offset: -1px;
 }
 .ink {
   position: absolute;
@@ -1342,7 +1346,7 @@ button:disabled {
   scroll-margin-block: 6rem;
 }
 .field.is-picked {
-  box-shadow: 0 0 0 3px var(--canary);
+  box-shadow: 0 0 0 3px var(--pen);
 }
 .field-number {
   display: grid;
@@ -1358,6 +1362,19 @@ button:disabled {
 button.field-number {
   background: var(--pen-wash);
   color: var(--pen-dark);
+}
+/* The same colours as the marks on the paper. */
+button.field-number--look {
+  background: var(--look-wash);
+  color: var(--look);
+}
+button.field-number--you {
+  background: var(--pink-wash);
+  color: var(--pink-ink);
+}
+button.field-number--other {
+  background: var(--desk);
+  color: var(--ink-soft);
 }
 .field-body {
   display: grid;
